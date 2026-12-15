@@ -191,6 +191,7 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
     <h1>SSQ</h1>
     <div class="header-actions">
       <button id="injectTgBtn" class="applybtn" type="button">注入 Telegram</button>
+      <button id="tiktokBtn" class="applybtn" type="button">TikTok 美国</button>
       <span id="statusPill" class="pill hidden"></span>
     </div>
   </header>
@@ -283,7 +284,7 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
   <section class="card about-card">
     <div class="section-head">
       <h2>关于模块</h2>
-      <span class="count">v2.9</span>
+      <span class="count">v3.0</span>
     </div>
     <div class="row">
       <button id="appBtn" class="primary" type="button">代理应用</button>
@@ -1418,6 +1419,29 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
     }
   }
 
+  async function tiktokUsRegion() {
+    if (busy) return;
+    setBusy(true);
+    var btn = el("tiktokBtn");
+    if (btn) btn.textContent = "设置中…";
+    try {
+      ksuToast("正在设置 TikTok 美国地区与运营商…");
+      var r = await shell("tiktok-apply-quiet");
+      var out = (r.out || "").trim();
+      if (out === "ok") {
+        showBanner("已设置美国地区与运营商（AT&T），并重启 TikTok。保持 SSQ 代理在线即可使用。", "ok");
+        ksuToast("TikTok 美国地区已设置");
+      } else {
+        showBanner("设置失败：" + (out || "系统没有响应"), "error");
+      }
+    } catch (e) {
+      showBanner("设置失败：" + (e && e.message ? e.message : e), "error");
+    } finally {
+      if (btn) btn.textContent = "TikTok 美国";
+      setBusy(false);
+    }
+  }
+
   async function openUpdatePage() {
     var url = "https://pan.quark.cn/s/3bc0bd5c6776";
     try {
@@ -1459,6 +1483,7 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
 
   function init() {
     el("injectTgBtn").addEventListener("click", injectTelegram);
+    el("tiktokBtn").addEventListener("click", tiktokUsRegion);
     el("appBtn").addEventListener("click", openAppModal);
     el("subListBtn").addEventListener("click", openSubModal);
     el("testBtn").addEventListener("click", speedTest);

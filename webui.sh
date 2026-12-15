@@ -119,6 +119,125 @@ ensure_list() {
     fi
 }
 
+
+# ===== TikTok 美国地区 / 运营商 =====
+RP_FILE="$DATA/tiktok.props"
+TIKTOK_PKGS="com.ss.android.ugc.trill com.zhiliaoapp.musically com.ss.android.ugc.aweme"
+
+find_resetprop() {
+    for p in /data/adb/ksu/bin/resetprop /data/adb/magisk/resetprop \
+             /data/adb/ksu/bin/magisk /data/adb/magisk/magisk \
+             /data/adb/ap/bin/resetprop; do
+        if [ -x "$p" ]; then
+            case "$p" in
+                */magisk) echo "$p resetprop" ;;
+                *) echo "$p" ;;
+            esac
+            return 0
+        fi
+    done
+    return 1
+}
+
+# 写入属性：能 resetprop 就 resetprop -n，否则退回 setprop
+set_prop_any() {
+    key=$1; val=$2
+    rp=$3
+    if [ -n "$rp" ]; then
+        $rp -n "$key" "$val" >/dev/null 2>&1 && return 0
+        $rp "$key" "$val" >/dev/null 2>&1 && return 0
+    fi
+    setprop "$key" "$val" >/dev/null 2>&1
+}
+
+# 美国运营商属性（AT&T），TikTok 会读取这些值判断地区和运营商
+TIKTOK_US_PROPS='ro.product.brand=US
+ro.product.manufacturer=US
+ro.product.model=SM-S928U
+ro.product.device=SM-S928U
+ro.product.name=SM-S928U
+ro.build.product=SM-S928U
+ro.product.locale=en-US
+ro.product.locale.language=en
+ro.product.locale.region=US
+persist.sys.locale=en-US
+persist.sys.language=en
+persist.sys.country=US
+persist.sys.timezone=America/New_York
+gsm.sim.operator.alpha=AT&T
+gsm.sim.operator.numeric=310410
+gsm.operator.alpha=AT&T
+gsm.operator.numeric=310410
+gsm.operator.iso-country=us
+gsm.sim.operator.iso-country=us
+gsm.current.phone-type=1
+gsm.network.type=LTE
+gsm.operator.isroaming=false
+'
+
+cmd_tiktok_apply() {
+    rp=$(find_resetprop || true)
+    printf '%s' "$TIKTOK_US_PROPS" > "$RP_FILE"
+    chmod 600 "$RP_FILE" 2>/dev/null
+    while IFS='=' read -r k v; do
+        [ -n "$k" ] || continue
+        case "$k" in
+            \#*) continue ;;
+        esac
+        set_prop_any "$k" "$v" "$rp" || true
+    done < "$RP_FILE"
+    for pkg in $TIKTOK_PKGS; do
+        am force-stop "$pkg" >/dev/null 2>&1
+    done
+    # 打开 TikTok（若已安装）
+    for pkg in $TIKTOK_PKGS; do
+        if pm path "$pkg" >/dev/null 2>&1; then
+            monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+            break
+        fi
+    done
+    echo "ok"
+}
+
+cmd_tiktok_restore() {
+    rp=$(find_resetprop || true)
+    if [ -f "$RP_FILE" ]; then
+        while IFS='=' read -r k v; do
+            [ -n "$k" ] || continue
+            case "$k" in
+                \#*) continue ;;
+            esac
+            if [ -n "$rp" ]; then
+                $rp -p --delete "$k" >/dev/null 2>&1 || $rp --delete "$k" >/dev/null 2>&1
+            else
+                setprop "$k" "" >/dev/null 2>&1
+            fi
+        done < "$RP_FILE"
+        rm -f "$RP_FILE" 2>/dev/null
+    fi
+    for pkg in $TIKTOK_PKGS; do
+        am force-stop "$pkg" >/dev/null 2>&1
+    done
+    echo "ok"
+}
+
+cmd_tiktok_status() {
+    rp=$(find_resetprop || true)
+    if [ -f "$RP_FILE" ]; then
+        echo "applied=1"
+    else
+        echo "applied=0"
+    fi
+    if [ -n "$rp" ]; then
+        echo "resetprop=1"
+    else
+        echo "resetprop=0"
+    fi
+    echo "brand=$(getprop ro.product.brand 2>/dev/null)"
+    echo "operator=$(getprop gsm.operator.alpha 2>/dev/null)"
+    echo "country=$(getprop persist.sys.country 2>/dev/null)"
+}
+
 cmd=${1:-}
 case "$cmd" in
     get-sub)
@@ -328,6 +447,10 @@ case "$cmd" in
     log)
         tail -n 80 "$DATA/core.log" 2>/dev/null
         ;;
+    tiktok-apply) cmd_tiktok_apply; exit $? ;;
+    tiktok-apply-quiet) out=$(cmd_tiktok_apply 2>/dev/null); printf '%s\n' "$out"; exit 0 ;;
+    tiktok-restore) cmd_tiktok_restore; exit $? ;;
+    tiktok-status) cmd_tiktok_status; exit $? ;;
     *)
         echo "unknown command"
         exit 1

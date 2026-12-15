@@ -64,6 +64,11 @@ mkdir -p /sdcard/Download/DSH-Go 2>/dev/null
 # v2.9: 清理旧版本内置的那条订阅链接（只删内置的那条，自己添加的保留）
 [ -x "$MODDIR/legacy-clean.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/legacy-clean.sh" >/dev/null 2>&1
 
+# v3.0: 开机时恢复已启用的 TikTok 美国地区/运营商属性
+if [ -f "$DATA/tiktok.props" ]; then
+    TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" tiktok-apply >/dev/null 2>&1
+fi
+
 # 网络是否可用（开机后可能还要等几秒才有网）
 net_ready() {
     if [ -n "$BB" ]; then
