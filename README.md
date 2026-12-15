@@ -23,7 +23,7 @@
 
 ## 安装
 
-1. 在 [Releases](../../releases) 下载最新的 `SSQ-*.zip`。
+1. 在 [Releases](https://github.com/qiqi66013-spec/ClickFloat/releases) 下载最新的 `SSQ-*.zip`。
 2. 在 KernelSU 管理器中安装（模块 → 从本地安装），然后重启手机。
 3. 打开 KernelSU 管理器 → 模块 → SSQ → WebUI。
 4. 在「订阅管理」中添加订阅链接并保存。
