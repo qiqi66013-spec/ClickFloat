@@ -1,0 +1,6 @@
+id=tgproxy
+name=SSQ
+version=2.9
+versionCode=11
+author=ssq
+description=SSQ：本地 mihomo 代理；不再内置订阅链接；WebUI 有订阅管理、节点测速（可收起）、应用代理（系统/用户分类、已选应用查看和立即取消）、加入频道与版本更新；开机自动启动、后台检测连接并自动重试；一键注入 Telegram 代理；不依赖 DSH。

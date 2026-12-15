@@ -1,0 +1,235 @@
+#!/system/bin/sh
+# SSQ v2.9: 开机后运行 mihomo（Telegram 本地 SOCKS5 代理 127.0.0.1:7890）
+export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
+
+MODDIR=${TGPROXY_MODDIR:-${0%/*}}
+[ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
+DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
+BIN="$MODDIR/bin/mihomo"
+CFG="$DATA/config.yaml"
+LOG="$DATA/core.log"
+PIDFILE="$DATA/mihomo.pid"
+STATUS=/sdcard/Download/DSH-Go/tgproxy-status.txt
+
+BB=""
+for b in /data/adb/ksu/bin/busybox /data/adb/magisk/busybox /system/bin/busybox; do
+    if [ -x "$b" ]; then
+        BB="$b"
+        break
+    fi
+done
+
+mkdir -p "$DATA" 2>/dev/null
+chmod 700 "$DATA" 2>/dev/null
+
+# 单实例锁：避免同时启动多个 service 循环。
+# 先比较 boot_id：重启后旧锁一定作废，避免上次开机的 PID 复用时误判而卡住自启。
+CURRENT_BOOT=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
+LOCK="$DATA/service.lock"
+if [ -d "$LOCK" ]; then
+    oldboot=$(cat "$LOCK/boot_id" 2>/dev/null)
+    if [ -n "$CURRENT_BOOT" ]; then
+        if [ -z "$oldboot" ] || [ "$oldboot" != "$CURRENT_BOOT" ]; then
+            rm -rf "$LOCK"
+        fi
+    fi
+fi
+if [ -d "$LOCK" ]; then
+    oldpid=$(cat "$LOCK/pid" 2>/dev/null)
+    oldalive=0
+    if [ -n "$oldpid" ] && [ "$oldpid" != "$$" ] && [ -d "/proc/$oldpid" ]; then
+        oldcmd=$(tr '\0' ' ' < "/proc/$oldpid/cmdline" 2>/dev/null)
+        oldcwd=$(readlink "/proc/$oldpid/cwd" 2>/dev/null)
+        case "$oldcmd" in
+            *"$MODDIR/service.sh"*) oldalive=1 ;;
+            *service.sh*)
+                case "$oldcwd" in
+                    "$MODDIR"|"$MODDIR/"*) oldalive=1 ;;
+                esac
+                ;;
+        esac
+    fi
+    [ "$oldalive" = 1 ] && exit 0
+    rm -rf "$LOCK"
+fi
+mkdir "$LOCK" 2>/dev/null || exit 0
+echo "$$" > "$LOCK/pid"
+echo "$CURRENT_BOOT" > "$LOCK/boot_id"
+
+# 启动时清理同一模块遗留的 service 循环和旧 mihomo 实例，避免抢 7890/9095/TUN
+[ -x "$MODDIR/service-ctl.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/service-ctl.sh" cleanup >/dev/null 2>&1
+chmod 755 "$BIN" 2>/dev/null
+mkdir -p /sdcard/Download/DSH-Go 2>/dev/null
+
+# v2.9: 清理旧版本内置的那条订阅链接（只删内置的那条，自己添加的保留）
+[ -x "$MODDIR/legacy-clean.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/legacy-clean.sh" >/dev/null 2>&1
+
+# 网络是否可用（开机后可能还要等几秒才有网）
+net_ready() {
+    if [ -n "$BB" ]; then
+        "$BB" ping -c 1 -W 2 223.5.5.5 >/dev/null 2>&1 && return 0
+        "$BB" ping -c 1 -W 2 8.8.8.8 >/dev/null 2>&1 && return 0
+    fi
+    ping -c 1 -W 2 223.5.5.5 >/dev/null 2>&1 && return 0
+    ping -c 1 -W 2 8.8.8.8 >/dev/null 2>&1 && return 0
+    return 1
+}
+
+# 通过当前代理分组实际连一次网，判断代理是否真的可用
+health_ok() {
+    [ -n "$BB" ] || return 1
+    group_path='%F0%9F%9A%80%20%E8%8A%82%E7%82%B9%E9%80%89%E6%8B%A9'
+    for target_url in 'https%3A%2F%2Fwww.gstatic.com%2Fgenerate_204' 'https%3A%2F%2Fapi.telegram.org%2F'; do
+        body=$("$BB" wget -q -T 6 -O - "http://127.0.0.1:9095/proxies/$group_path/delay?timeout=4000&url=$target_url" 2>/dev/null)
+        case "$body" in
+            *'"delay":'*) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+# 内核起来后：
+# 1) 检查订阅 provider 是否真的拉到节点；为空就重启内核重拉。
+# 2) 启动后连续检测两次实际连通性；两次都失败就自动重启内核（等价于后台点「重启代理」）。
+# 3) 之后每 2 分钟检测一次，连续两次失败也自动重启；成功一次就清零。
+watch_core() {
+    target="$1"
+    sleep 12
+
+    # 等 provider 加载
+    i=0
+    provider_ok=0
+    while [ "$i" -lt 4 ]; do
+        [ -d "/proc/$target" ] || return 0
+        body=""
+        if [ -n "$BB" ]; then
+            body=$("$BB" wget -q -T 4 -O - "http://127.0.0.1:9095/providers/proxies/sub" 2>/dev/null)
+        fi
+        if [ -n "$body" ]; then
+            if printf '%s' "$body" | grep -q '"proxies": *\['; then
+                if ! printf '%s' "$body" | grep -q '"proxies": *\[\]'; then
+                    provider_ok=1
+                    break
+                fi
+            fi
+        fi
+        sleep 8
+        i=$((i + 1))
+    done
+    if [ "$provider_ok" != "1" ]; then
+        if [ -d "/proc/$target" ]; then
+            echo "[$(date)] provider empty, restart core" >> "$LOG"
+            kill "$target" 2>/dev/null
+        fi
+        return 0
+    fi
+
+    # 开机后连续检测两次实际连接
+    fails=0
+    j=0
+    while [ "$j" -lt 2 ]; do
+        [ -d "/proc/$target" ] || return 0
+        if health_ok; then
+            fails=0
+        else
+            fails=$((fails + 1))
+        fi
+        j=$((j + 1))
+        [ "$j" -lt 2 ] && sleep 8
+    done
+    if [ "$fails" -ge 2 ]; then
+        if [ -d "/proc/$target" ]; then
+            echo "[$(date)] health check failed twice after boot, restart core" >> "$LOG"
+            kill "$target" 2>/dev/null
+        fi
+        return 0
+    fi
+
+    # 后台持续巡检，连续两次失败才重启，避免偶发波动
+    while [ -d "/proc/$target" ]; do
+        sleep 120
+        [ -d "/proc/$target" ] || return 0
+        if health_ok; then
+            fails=0
+        else
+            fails=$((fails + 1))
+        fi
+        if [ "$fails" -ge 2 ]; then
+            echo "[$(date)] health check failed twice, restart core" >> "$LOG"
+            kill "$target" 2>/dev/null
+            return 0
+        fi
+    done
+    return 0
+}
+
+# 等系统启动完成
+i=0
+while [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ] && [ "$i" -lt 120 ]; do
+    sleep 1
+    i=$((i + 1))
+done
+sleep 2
+
+# 等网络可用，避免开机太早订阅拉不到
+net_i=0
+while [ "$net_i" -lt 6 ]; do
+    if net_ready; then
+        break
+    fi
+    sleep 2
+    net_i=$((net_i + 1))
+done
+
+while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
+    if [ ! -x "$BIN" ]; then
+        echo "missing mihomo binary" >> "$LOG"
+        sleep 5
+        continue
+    fi
+
+    # 还没有订阅链接就等待，不启动内核；WebUI 里添加后会自然启动
+    if [ ! -s "$DATA/sub_url.txt" ]; then
+        sleep 5
+        continue
+    fi
+
+    if ! TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/build-config.sh" >/dev/null 2>&1; then
+        echo "[$(date)] build config failed" >> "$LOG"
+        sleep 5
+        continue
+    fi
+
+    if [ -f "$LOG" ]; then
+        size=$(wc -c < "$LOG" 2>/dev/null | tr -d ' ')
+        case "$size" in
+            ''|*[!0-9]*) ;;
+            *) if [ "$size" -gt 2097152 ]; then : > "$LOG"; fi ;;
+        esac
+    fi
+
+    "$BIN" -d "$DATA" -f "$CFG" >> "$LOG" 2>&1 &
+    mpid=$!
+    echo "$mpid" > "$PIDFILE"
+    wpid=""
+    if [ -n "$BB" ]; then
+        watch_core "$mpid" &
+        wpid=$!
+    fi
+    sleep 2
+    {
+        echo "time=$(date)"
+        echo "boot_id=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
+        echo "pid=$mpid"
+        echo "port=127.0.0.1:7890"
+        echo "api=127.0.0.1:9095"
+        echo "--- core.log tail ---"
+        tail -n 40 "$LOG" 2>/dev/null
+    } > "$STATUS" 2>/dev/null
+    wait "$mpid"
+    if [ -n "$wpid" ]; then
+        kill "$wpid" 2>/dev/null
+    fi
+    rm -f "$PIDFILE"
+    sleep 3
+done

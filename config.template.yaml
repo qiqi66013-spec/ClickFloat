@@ -1,0 +1,47 @@
+mixed-port: 7890
+allow-lan: false
+bind-address: 127.0.0.1
+mode: rule
+log-level: info
+ipv6: true
+external-controller: 127.0.0.1:9095
+profile:
+  store-selected: true
+  store-fake-ip: false
+dns:
+  enable: true
+  ipv6: true
+  enhanced-mode: redir-host
+  default-nameserver: [223.5.5.5, 119.29.29.29]
+  nameserver: [223.5.5.5, 119.29.29.29, 223.6.6.6]
+  proxy-server-nameserver: [223.5.5.5, 119.29.29.29]
+proxy-providers:
+  sub:
+    type: http
+    url: '__SUB_URL__'
+    path: ./sub.yaml
+    interval: 21600
+    proxy: DIRECT
+proxy-groups:
+  - name: '🚀 节点选择'
+    type: select
+    proxies:
+      - '♻️ 自动选择'
+    use:
+      - sub
+  - name: '♻️ 自动选择'
+    type: url-test
+    use:
+      - sub
+    url: 'https://www.gstatic.com/generate_204'
+    interval: 300
+    tolerance: 50
+rules:
+  - 'IP-CIDR,127.0.0.0/8,DIRECT,no-resolve'
+  - 'IP-CIDR,10.0.0.0/8,DIRECT,no-resolve'
+  - 'IP-CIDR,172.16.0.0/12,DIRECT,no-resolve'
+  - 'IP-CIDR,192.168.0.0/16,DIRECT,no-resolve'
+  - 'IP-CIDR,169.254.0.0/16,DIRECT,no-resolve'
+  - 'IP-CIDR6,fc00::/7,DIRECT,no-resolve'
+  - 'IP-CIDR6,fe80::/10,DIRECT,no-resolve'
+  - 'MATCH,🚀 节点选择'

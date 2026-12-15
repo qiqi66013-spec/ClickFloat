@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SSQ</title>
+<style>
+:root {
+  --bg: #0b1120;
+  --card: #121c2e;
+  --card2: #0e1727;
+  --text: #e8f0fb;
+  --muted: #8ea0b8;
+  --line: #24324a;
+  --accent: #2aabee;
+  --ok: #32d67a;
+  --warn: #ffb020;
+  --err: #ff6b6b;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+body {
+  font-family: -apple-system, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  font-size: 14px;
+  line-height: 1.5;
+}
+#app { max-width: 780px; margin: 0 auto; padding: 18px 14px 36px; }
+header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 10px; margin: 4px 2px 14px; }
+h1 { font-size: 21px; margin: 0; letter-spacing: .5px; font-weight: 700; white-space: nowrap; }
+.header-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+button.applybtn {
+  padding: 6px 9px; border-radius: 999px;
+  border: 1px solid rgba(42, 171, 238, .55);
+  background: rgba(42, 171, 238, .15); color: #9fe0ff;
+  font-size: 11px; font-weight: 650; white-space: nowrap;
+}
+button.applybtn:active { background: rgba(42, 171, 238, .3); }
+.subtitle { color: var(--muted); font-size: 12px; margin: 2px 2px 16px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; padding: 5px 10px; border-radius: 999px;
+  background: #3a2a10; color: var(--warn); border: 1px solid #5a4318;
+  white-space: nowrap;
+}
+.pill.online { background: rgba(50, 214, 122, .12); color: var(--ok); border-color: rgba(50, 214, 122, .35); }
+.pill.offline { background: rgba(255, 107, 107, .12); color: var(--err); border-color: rgba(255, 107, 107, .35); }
+.banner {
+  margin: 0 0 12px; padding: 10px 12px; border-radius: 12px;
+  font-size: 13px; line-height: 1.45; word-break: break-word;
+  border: 1px solid var(--line); background: var(--card);
+}
+.banner.info { border-color: rgba(42, 171, 238, .35); color: #b9e3ff; }
+.banner.ok { border-color: rgba(50, 214, 122, .4); color: #b8f5d2; }
+.banner.error { border-color: rgba(255, 107, 107, .45); color: #ffc2c2; }
+.hidden { display: none !important; }
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 14px; margin-bottom: 12px;
+}
+.card h2 { font-size: 15px; margin: 0 0 10px; font-weight: 600; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.section-head h2 { margin: 0; }
+.head-actions { display: flex; align-items: center; gap: 6px; }
+.count { color: var(--muted); font-size: 12px; font-weight: 400; margin-left: 6px; }
+label { display: block; font-size: 12px; color: var(--muted); margin: 0 0 6px; }
+input[type="text"], input[type="search"] {
+  width: 100%; box-sizing: border-box; padding: 10px 11px;
+  border-radius: 10px; border: 1px solid var(--line);
+  background: var(--card2); color: var(--text); font-size: 13px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  outline: none;
+}
+input[type="text"]:focus, input[type="search"]:focus { border-color: rgba(42, 171, 238, .7); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+button {
+  appearance: none; border: 1px solid var(--line); border-radius: 10px;
+  background: #16233a; color: var(--text); padding: 9px 12px;
+  font-size: 13px; font-family: inherit; cursor: pointer;
+  transition: background .15s, border-color .15s, opacity .15s;
+  -webkit-tap-highlight-color: transparent;
+}
+button:active { background: #1d2e4b; }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #03111c; font-weight: 650; }
+button.primary:active { background: #48b9f3; }
+button.ghost { background: transparent; color: var(--muted); }
+button.ghost:active { background: #16233a; color: var(--text); }
+button.small { padding: 6px 10px; font-size: 12px; }
+.meta { color: var(--muted); font-size: 12px; margin-top: 9px; line-height: 1.55; word-break: break-word; }
+.current {
+  font-size: 14px; color: #cfe8ff; margin: 0 0 10px; padding: 9px 11px;
+  background: var(--card2); border: 1px solid var(--line); border-radius: 10px;
+  word-break: break-word;
+}
+.nodes { display: flex; flex-direction: column; gap: 7px; }
+button.node {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; text-align: left; padding: 10px 12px;
+  background: var(--card2); border: 1px solid var(--line); border-radius: 10px;
+  color: var(--text); font-size: 13px; line-height: 1.35;
+}
+.node-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.latency {
+  flex: 0 0 auto; font-size: 11px; color: var(--muted);
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.latency.fast { color: var(--ok); }
+.latency.mid { color: var(--warn); }
+.latency.slow { color: #ff9f43; }
+.latency.bad { color: var(--err); }
+button.node.auto { color: #cfe8ff; border-style: dashed; }
+button.node.selected {
+  border-color: var(--accent); background: rgba(42, 171, 238, .15);
+  color: #e9f8ff; box-shadow: inset 3px 0 0 var(--accent);
+}
+.empty { color: var(--muted); font-size: 13px; padding: 8px 2px; }
+pre.log {
+  margin: 0; padding: 10px; border-radius: 10px; background: #080d17;
+  border: 1px solid var(--line); color: #b8c7dc; font-size: 11px;
+  line-height: 1.5; max-height: 280px; overflow: auto;
+  white-space: pre-wrap; word-break: break-all;
+}
+footer { color: var(--muted); font-size: 11px; line-height: 1.6; padding: 4px 2px; }
+.hint { color: var(--muted); font-size: 11px; margin-top: 6px; line-height: 1.55; }
+.modal {
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(3, 8, 18, .74);
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 12px;
+}
+.modal-card {
+  width: 100%; max-width: 780px; max-height: 88vh; overflow: auto;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 14px; box-shadow: 0 14px 44px rgba(0, 0, 0, .5);
+}
+@media (min-width: 700px) {
+  .modal { align-items: center; }
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.modal-head h2 { margin: 0; font-size: 16px; }
+.modal-sep { height: 1px; background: var(--line); margin: 12px 0; }
+.sub-row {
+  display: flex; align-items: flex-start; gap: 10px; padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sub-url { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.45; word-break: break-all; color: #cfe8ff; }
+.sub-actions { flex: none; display: flex; gap: 6px; }
+.badge-current {
+  display: inline-block; font-size: 10px; color: var(--ok);
+  border: 1px solid rgba(50, 214, 122, .35); background: rgba(50, 214, 122, .1);
+  border-radius: 999px; padding: 1px 7px; margin-bottom: 4px;
+}
+.app-cats { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; }
+button.catbtn {
+  padding: 6px 10px; border-radius: 999px; font-size: 12px;
+  background: transparent; color: var(--muted);
+}
+button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(42, 171, 238, .55); color: #9fe0ff; }
+.app-tools { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.app-tools button { flex: none; }
+.app-tools input[type="search"] { flex: 1 1 auto; font-family: inherit; }
+.app-list {
+  max-height: 48vh; overflow: auto; border: 1px solid var(--line);
+  border-radius: 10px; padding: 2px 10px; background: var(--card2);
+}
+.app-row {
+  display: flex; align-items: flex-start; gap: 10px; padding: 9px 0;
+  border-bottom: 1px solid var(--line); cursor: pointer;
+}
+.app-row:last-child { border-bottom: 0; }
+.app-row.static { cursor: default; }
+.app-row input[type="checkbox"] { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+.app-text { flex: 1 1 auto; min-width: 0; }
+.app-label { display: block; font-size: 13px; color: var(--text); word-break: break-word; }
+.app-pkg {
+  display: block; font-size: 11px; color: var(--muted); word-break: break-all;
+  margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.app-tag {
+  flex: none; font-size: 10px; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 999px; padding: 1px 6px; margin-top: 2px;
+}
+.empty-row { text-align: center; color: var(--muted); padding: 18px 0; font-size: 13px; }
+.about-text { color: var(--muted); font-size: 12px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>SSQ</h1>
+    <div class="header-actions">
+      <button id="injectTgBtn" class="applybtn" type="button">注入 Telegram</button>
+      <span id="statusPill" class="pill hidden"></span>
+    </div>
+  </header>
+
+  <div id="banner" class="banner hidden" role="status" aria-live="polite"></div>
+
+  <section class="card">
+    <div class="section-head">
+      <h2>订阅</h2>
+      <button id="subListBtn" class="ghost small" type="button">订阅管理</button>
+    </div>
+    <div id="subMeta" class="meta">读取订阅状态…</div>
+  </section>
+
+  <section class="card">
+    <div class="section-head">
+      <h2>节点选择<span id="nodeCount" class="count"></span></h2>
+      <div class="head-actions">
+        <button id="nodeToggleBtn" class="ghost small" type="button">展开</button>
+        <button id="testBtn" class="ghost small" type="button">测速</button>
+      </div>
+    </div>
+    <div id="current" class="current">当前节点：读取中…</div>
+    <div id="nodeListWrap" class="hidden">
+      <div id="nodeList" class="nodes"></div>
+      <div id="nodeEmpty" class="empty">正在等待代理启动并读取节点…</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="section-head">
+      <h2>日志</h2>
+      <button id="logBtn" class="ghost small" type="button">查看日志</button>
+    </div>
+    <pre id="logBox" class="log hidden"></pre>
+  </section>
+
+  <div id="subModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="subModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="subModalTitle">订阅管理</h2>
+        <button id="subModalClose" class="ghost small" type="button">关闭</button>
+      </div>
+      <div id="subList" class="sub-list"></div>
+      <div class="modal-sep"></div>
+      <label for="subUrl">订阅链接</label>
+      <input id="subUrl" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://...">
+      <div class="row">
+        <button id="saveBtn" class="primary" type="button">保存并应用</button>
+        <button id="refreshBtn" type="button">更新订阅</button>
+        <button id="restartBtn" class="ghost" type="button">重启代理</button>
+      </div>
+      <div class="modal-sep"></div>
+      <label for="newSubUrl">添加到列表（不切换）</label>
+      <input id="newSubUrl" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://...">
+      <div class="row">
+        <button id="addSubBtn" class="primary" type="button">添加</button>
+      </div>
+      <div id="subModalMsg" class="hint"></div>
+      <div class="hint">点「使用」会切换并重启代理；当前正在使用的订阅不能删除。</div>
+    </div>
+  </div>
+
+  <div id="appModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="appModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="appModalTitle">代理应用</h2>
+        <button id="appModalClose" class="ghost small" type="button">关闭</button>
+      </div>
+      <div class="hint">勾选的应用会通过 root TUN 自动走代理，未勾选的应用直连。Telegram 原本的本地代理（127.0.0.1:7890）继续有效。</div>
+      <div class="app-cats">
+        <button id="appCatUser" class="catbtn active" type="button">用户应用</button>
+        <button id="appCatSystem" class="catbtn" type="button">系统应用</button>
+      </div>
+      <div class="app-tools">
+        <input id="appSearch" type="search" placeholder="搜索应用名或包名" autocomplete="off" spellcheck="false">
+        <button id="appSelectedBtn" class="ghost small" type="button">已选应用（0）</button>
+      </div>
+      <div id="appList" class="app-list"></div>
+      <div id="appMsg" class="hint"></div>
+      <div class="row">
+        <button id="appApplyBtn" class="primary" type="button">应用</button>
+        <button id="appClearBtn" class="ghost" type="button">全部取消</button>
+        <button id="appCancelBtn" class="ghost" type="button">取消</button>
+      </div>
+      <div class="hint">⚠ 这是 root TUN 模式；如果某个应用或网络异常，取消勾选并再点「应用」即可恢复。KernelSU 管理器和 DSH 已自动隐藏；不要勾选系统界面、设置等关键应用。</div>
+    </div>
+  </div>
+
+  <section class="card about-card">
+    <div class="section-head">
+      <h2>关于模块</h2>
+      <span class="count">v2.9</span>
+    </div>
+    <div class="row">
+      <button id="appBtn" class="primary" type="button">代理应用</button>
+      <button id="channelBtn" type="button">加入频道</button>
+      <button id="updateBtn" class="primary" type="button">版本更新</button>
+    </div>
+  </section>
+
+  <div id="selModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="selModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="selModalTitle">已选应用</h2>
+        <button id="selModalClose" class="ghost small" type="button">返回</button>
+      </div>
+      <div id="selAppsList" class="app-list hidden"></div>
+      <div id="selAppsEmpty" class="empty-row">还没有选择应用</div>
+      <div class="row">
+        <button id="selClearBtn" class="ghost" type="button">全部取消</button>
+      </div>
+      <div id="selMsg" class="hint"></div>
+      <div class="hint">点「取消」会立即断开该应用的代理；其他修改仍要返回点「应用」生效。</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var WEBUI_SH = window.TGPROXY_WEBUI_SH || "/data/adb/modules/tgproxy/webui.sh";
+  var GROUP_FALLBACK = "🚀 节点选择";
+  var AUTO_NAME = "♻️ 自动选择";
+
+  var busy = false;
+  var selecting = false;
+  var loading = false;
+  var latestGroup = null;
+  var latestProxies = null;
+  var providerInfo = null;
+  var latestDelays = {};
+  var tested = false;
+  var nodesExpanded = false;
+  var lastNodeSig = "";
+  var lastSubMetaText = "";
+  var currentSubUrl = "";
+  var connChecking = false;
+  var connLast = 0;
+  var appQuery = "";
+  var allApps = [];
+  var selectedApps = {};
+  var appsLoading = false;
+  var appsLoaded = false;
+  var appCategory = "user";
+  var cmdChain = Promise.resolve();
+
+  function el(id) { return document.getElementById(id); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function anyModalOpen() {
+    var a = el("subModal"), b = el("appModal"), c = el("selModal");
+    return (a && !a.classList.contains("hidden")) || (b && !b.classList.contains("hidden")) ||
+      (c && !c.classList.contains("hidden"));
+  }
+
+  function showBanner(text, kind) {
+    var b = el("banner");
+    b.textContent = text;
+    b.className = "banner " + (kind || "info");
+    b.hidden = false;
+    b.setAttribute("data-kind", kind || "info");
+    if (kind !== "error") {
+      window.clearTimeout(showBanner._t);
+      showBanner._t = window.setTimeout(function () {
+        if (b.getAttribute("data-kind") !== "error") b.hidden = true;
+      }, 5000);
+    }
+  }
+
+  function setStatus(online) {
+    var p = el("statusPill");
+    if (online) {
+      p.textContent = "代理在线";
+      p.className = "pill online";
+    } else {
+      p.textContent = "";
+      p.className = "pill hidden";
+    }
+  }
+
+  function setBusy(v) {
+    busy = v;
+    ["saveBtn", "refreshBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn"].forEach(function (id) {
+      var b = el(id);
+      if (b) b.disabled = v;
+    });
+    var sel = el("selModal");
+    if (sel) {
+      var sbs = sel.querySelectorAll("button");
+      for (var i = 0; i < sbs.length; i++) sbs[i].disabled = v;
+    }
+  }
+
+  function rootExec(cmd) {
+    // 串行执行 root 命令，避免多个 ksu.exec 同时跑造成卡顿
+    var run = function () {
+      return new Promise(function (resolve, reject) {
+        if (!window.ksu || typeof window.ksu.exec !== "function") {
+          reject(new Error("请从 KernelSU 管理器的 WebUI 打开这个页面"));
+          return;
+        }
+        var name = "__tgproxy_cb_" + Date.now() + "_" + Math.floor(Math.random() * 1e9);
+        var done = false;
+        var timer = window.setTimeout(function () {
+          if (done) return;
+          done = true;
+          try { delete window[name]; } catch (e) { }
+          reject(new Error("命令执行超时"));
+        }, 30000);
+        window[name] = function (code, out, err) {
+          if (done) return;
+          done = true;
+          window.clearTimeout(timer);
+          try { delete window[name]; } catch (e) { }
+          resolve({
+            code: typeof code === "number" ? code : (code || 0),
+            out: out || "",
+            err: err || ""
+          });
+        };
+        try {
+          window.ksu.exec(cmd, name);
+        } catch (e) {
+          done = true;
+          window.clearTimeout(timer);
+          try { delete window[name]; } catch (x) { }
+          reject(e);
+        }
+      });
+    };
+    var p = cmdChain.then(run, run);
+    cmdChain = p.then(function () { }, function () { });
+    return p;
+  }
+
+  function shell(sub) {
+    return rootExec("sh " + WEBUI_SH + " " + sub);
+  }
+
+  async function apiGet(path) {
+    var r = await shell("api GET '" + path + "'");
+    var out = (r.out || "").trim();
+    if (!out) throw new Error("代理接口无响应");
+    try {
+      return JSON.parse(out);
+    } catch (e) {
+      throw new Error("代理接口返回异常");
+    }
+  }
+
+  function apiStatus(out) {
+    var m = /^HTTP\/[0-9.]+\s+(\d+)/.exec((out || "").trim());
+    return m ? Number(m[1]) : 0;
+  }
+
+  async function apiPut(path, body) {
+    var cmd = "api PUT '" + path + "'";
+    if (body !== undefined && body !== null) {
+      var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(body))));
+      cmd += " '" + b64 + "'";
+    }
+    var r = await shell(cmd);
+    var code = apiStatus(r.out);
+    if (code < 200 || code >= 300) {
+      throw new Error("HTTP " + (code || "无响应"));
+    }
+    return code;
+  }
+
+  function fmtBytes(n) {
+    n = Number(n) || 0;
+    var units = ["B", "KB", "MB", "GB", "TB"];
+    var i = 0;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return (i === 0 ? n.toFixed(0) : n.toFixed(1)) + " " + units[i];
+  }
+
+  function parseTime(s) {
+    if (!s || String(s).indexOf("0001-") === 0) return 0;
+    var t = Date.parse(String(s).replace(/(\.\d{3})\d+/, "$1"));
+    return isNaN(t) ? 0 : t;
+  }
+
+  function fmtTime(ms) {
+    if (!ms) return "";
+    var d = new Date(ms);
+    try {
+      return d.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    } catch (e) {
+      return d.toLocaleString();
+    }
+  }
+
+  function groupName() {
+    return (latestGroup && latestGroup.name) || GROUP_FALLBACK;
+  }
+
+  function findGroup(proxies) {
+    var preferred = proxies[GROUP_FALLBACK];
+    if (preferred && preferred.all) return preferred;
+    var names = Object.keys(proxies || {});
+    for (var i = 0; i < names.length; i++) {
+      var p = proxies[names[i]];
+      if (p && p.type === "Selector" && p.all && names[i].indexOf("节点") >= 0) return p;
+    }
+    for (var j = 0; j < names.length; j++) {
+      var q = proxies[names[j]];
+      if (q && q.type === "Selector" && names[j] !== "GLOBAL" && q.all) return q;
+    }
+    return null;
+  }
+
+  function nodeStateSig() {
+    var g = latestGroup;
+    if (!g) return "";
+    var auto = latestProxies && latestProxies[AUTO_NAME];
+    return (g.name || "") + "|" + (g.now || "") + "|" + (g.all || []).join("\u0001") + "|" +
+      ((auto && auto.now) || "") + "|" + (tested ? JSON.stringify(latestDelays) : "");
+  }
+
+  function applyNodeVisibility() {
+    var wrap = el("nodeListWrap");
+    if (wrap) wrap.classList.toggle("hidden", !nodesExpanded);
+    var btn = el("nodeToggleBtn");
+    if (btn) btn.textContent = nodesExpanded ? "收起" : "展开";
+  }
+
+  function renderNodes() {
+    var g = latestGroup;
+    if (!g) return;
+    var names = g.all || [];
+    var auto = latestProxies && latestProxies[AUTO_NAME];
+    var cur = "当前节点：" + (g.now || "—");
+    if (g.now === AUTO_NAME && auto && auto.now) cur = "当前节点：自动选择 → " + auto.now;
+    el("current").textContent = cur;
+    el("nodeCount").textContent = names.length ? "（" + names.length + " 个）" : "";
+    el("nodeEmpty").hidden = names.length > 0;
+    lastNodeSig = nodeStateSig();
+    // 节点列表收起时不重建 DOM，展开时再生成，避免每次轮询都重绘几十个按钮
+    if (!nodesExpanded) return;
+    var list = el("nodeList");
+    while (list.firstChild) list.removeChild(list.firstChild);
+    names.forEach(function (name) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "node" + (name === g.now ? " selected" : "") + (name === AUTO_NAME ? " auto" : "");
+      b.title = name;
+      var label = document.createElement("span");
+      label.className = "node-name";
+      label.textContent = name === AUTO_NAME ? "自动选择（延迟最低的节点）" : name;
+      b.appendChild(label);
+      if (tested) {
+        var lat = document.createElement("span");
+        lat.className = "latency";
+        if (Object.prototype.hasOwnProperty.call(latestDelays, name)) {
+          var d = Number(latestDelays[name]);
+          lat.textContent = d + " ms";
+          lat.className += d <= 150 ? " fast" : (d <= 400 ? " mid" : " slow");
+        } else {
+          lat.textContent = "超时";
+          lat.className += " bad";
+        }
+        b.appendChild(lat);
+      }
+      b.addEventListener("click", function () { selectNode(name); });
+      list.appendChild(b);
+    });
+  }
+
+  function renderSubMeta(p) {
+    var text;
+    if (!p) {
+      text = "订阅状态：等待内核启动并下载订阅…";
+    } else {
+      var inf = p.subscriptionInfo || {};
+      var parts = [];
+      var up = Number(inf.Upload) || 0;
+      var down = Number(inf.Download) || 0;
+      var total = Number(inf.Total) || 0;
+      if (total > 0) parts.push("流量 " + fmtBytes(up + down) + " / " + fmtBytes(total));
+      var exp = Number(inf.Expire) || 0;
+      if (exp > 0) parts.push("到期 " + fmtTime(exp * 1000));
+      var updated = parseTime(p.updatedAt);
+      if (updated) parts.push("更新于 " + fmtTime(updated));
+      if (p.proxies && p.proxies.length) parts.push("节点 " + p.proxies.length + " 个");
+      text = parts.length ? parts.join(" · ") : "订阅状态：已连接";
+    }
+    if (text !== lastSubMetaText) {
+      el("subMeta").textContent = text;
+      lastSubMetaText = text;
+    }
+  }
+
+  async function loadState(withProvider) {
+    if (loading) return false;
+    loading = true;
+    try {
+      var data = await apiGet("/proxies");
+      var proxies = (data && data.proxies) || {};
+      var g = findGroup(proxies);
+      if (!g) throw new Error("还没有找到节点组");
+      latestProxies = proxies;
+      latestGroup = g;
+      if (withProvider) {
+        try {
+          providerInfo = await apiGet("/providers/proxies/sub");
+        } catch (e) {
+          providerInfo = providerInfo || null;
+        }
+      }
+      if (nodeStateSig() !== lastNodeSig) renderNodes();
+      renderSubMeta(providerInfo);
+      window.setTimeout(function () {
+        if (!busy) refreshConnectionStatus(false);
+      }, 50);
+      return true;
+    } catch (e) {
+      setStatus(false);
+      if (!latestGroup) el("nodeEmpty").textContent = "代理还没就绪，正在等待启动…";
+      return false;
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function waitProviderChange(before, timeoutMs, minDelayMs) {
+    var start = Date.now();
+    if (minDelayMs) await sleep(minDelayMs);
+    while (Date.now() - start < timeoutMs) {
+      try {
+        var p = await apiGet("/providers/proxies/sub");
+        var key = p && p.updatedAt ? String(p.updatedAt) : "";
+        if (key && key !== before) {
+          await loadState(true);
+          return true;
+        }
+      } catch (e) {
+        // 内核重启中，继续等
+      }
+      await sleep(1000);
+    }
+    await loadState(true);
+    return false;
+  }
+
+  async function selectNode(name) {
+    if (busy || selecting || !latestGroup) return;
+    selecting = true;
+    try {
+      await apiPut("/proxies/" + encodeURIComponent(groupName()), { name: name });
+      await sleep(300);
+      await loadState(false);
+      refreshConnectionStatus(true);
+      showBanner(name === AUTO_NAME ? "已切换到自动选择" : "已切换到 " + name, "ok");
+    } catch (e) {
+      showBanner("切换节点失败：" + (e && e.message ? e.message : e), "error");
+    } finally {
+      selecting = false;
+    }
+  }
+
+  async function loadSubUrl() {
+    try {
+      var r = await shell("get-sub");
+      var url = (r.out || "").trim();
+      if (url) {
+        el("subUrl").value = url;
+        currentSubUrl = url;
+      }
+    } catch (e) {
+      // KSU WebUI 不可用时仍允许查看节点
+    }
+  }
+
+  function ksuToast(msg) {
+    try {
+      if (window.ksu && typeof window.ksu.toast === "function") window.ksu.toast(msg);
+    } catch (e) { }
+  }
+
+  async function checkProxyDelay(timeoutMs) {
+    // 订阅 provider 的节点不会出现在 /proxies 里，所以用当前分组测延迟
+    var path = "/proxies/" + encodeURIComponent(groupName()) +
+      "/delay?timeout=" + (timeoutMs || 4000) + "&url=https%3A%2F%2Fwww.gstatic.com%2Fgenerate_204";
+    try {
+      var r = await apiGet(path);
+      return (r && typeof r.delay === "number") ? r.delay : -1;
+    } catch (e) {
+      return -1;
+    }
+  }
+
+  async function refreshConnectionStatus(force) {
+    if (!latestGroup || connChecking) return;
+    if (!force && (busy || anyModalOpen())) return;
+    var now = Date.now();
+    if (!force && now - connLast < 30000) return;
+    connLast = now;
+    connChecking = true;
+    try {
+      var delay = await checkProxyDelay(2500);
+      setStatus(delay >= 0);
+    } catch (e) {
+      setStatus(false);
+    } finally {
+      connChecking = false;
+    }
+  }
+
+  async function launchTelegramDeepLink() {
+    // tg://socks 会由 Telegram 接管：写入本地 SOCKS5 代理并打开 Telegram
+    var r = await rootExec("am start --user 0 -a android.intent.action.VIEW -d 'tg://socks?server=127.0.0.1&port=7890'");
+    var text = ((r.out || "") + "\n" + (r.err || "")).trim();
+    var failed = false;
+    if (r.code && r.code !== 0) failed = true;
+    if (/(Error:|Failed transaction|Permission Denial|unable to resolve|No activities found|Error type|Exception)/i.test(text)) failed = true;
+    if (!failed) return { ok: true, method: "deep-link", text: text };
+    // 某些 ColorOS 会挡住 root 的 am；退回 KernelSU WebUI 的外部链接能力
+    try {
+      if (window.ksu_download && typeof window.ksu_download.openExternal === "function") {
+        window.ksu_download.openExternal("https://t.me/socks?server=127.0.0.1&port=7890");
+        return { ok: true, method: "external", text: text };
+      }
+    } catch (e) { }
+    return { ok: false, text: text };
+  }
+
+  async function injectTelegram() {
+    if (busy) return;
+    if (!latestGroup) {
+      showBanner("代理还没就绪，请稍等再点。", "error");
+      return;
+    }
+    setBusy(true);
+    var btn = el("injectTgBtn");
+    btn.textContent = "注入中…";
+    try {
+      ksuToast("正在注入代理并打开 Telegram…");
+      var results = await Promise.all([launchTelegramDeepLink(), checkProxyDelay(3000)]);
+      var openRes = results[0];
+      var delay = results[1];
+      if (!openRes.ok) {
+        showBanner("打开 Telegram 失败：" + (openRes.text || "系统没有响应"), "error");
+        return;
+      }
+      if (delay >= 0) {
+        setStatus(true);
+        if (openRes.method === "external") {
+          showBanner("已尝试打开 Telegram，网络连接成功（" + delay + " ms）", "ok");
+          ksuToast("网络连接成功");
+        } else {
+          showBanner("已注入代理并打开 Telegram，网络连接成功（" + delay + " ms）", "ok");
+          ksuToast("代理注入成功，网络连接正常");
+        }
+      } else {
+        setStatus(false);
+        showBanner("已打开 Telegram，但当前节点连接超时，请在节点列表换一个再试。", "error");
+        ksuToast("已打开 Telegram，但节点连接超时");
+      }
+    } catch (e) {
+      showBanner("注入失败：" + (e && e.message ? e.message : e), "error");
+    } finally {
+      btn.textContent = "注入 Telegram";
+      setBusy(false);
+    }
+  }
+
+  function validSubUrl(url) {
+    return /^https?:\/\//i.test(url) && !/[\s"'\\]/.test(url);
+  }
+
+  function b64url(url) {
+    return btoa(unescape(encodeURIComponent(url)));
+  }
+
+  function renderSubList(urls, active) {
+    var list = el("subList");
+    while (list.firstChild) list.removeChild(list.firstChild);
+    if (!urls.length) {
+      var empty = document.createElement("div");
+      empty.className = "empty-row";
+      empty.textContent = "还没有保存的订阅";
+      list.appendChild(empty);
+      return;
+    }
+    urls.forEach(function (url) {
+      var row = document.createElement("div");
+      row.className = "sub-row";
+      var left = document.createElement("div");
+      left.style.flex = "1";
+      left.style.minWidth = "0";
+      if (url === active) {
+        var badge = document.createElement("span");
+        badge.className = "badge-current";
+        badge.textContent = "当前使用";
+        left.appendChild(badge);
+      }
+      var u = document.createElement("div");
+      u.className = "sub-url";
+      u.textContent = url;
+      left.appendChild(u);
+      var actions = document.createElement("div");
+      actions.className = "sub-actions";
+      var useBtn = document.createElement("button");
+      useBtn.type = "button";
+      useBtn.className = "small";
+      useBtn.textContent = url === active ? "使用中" : "使用";
+      useBtn.disabled = url === active;
+      useBtn.addEventListener("click", function () { useSavedSub(url); });
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "ghost small";
+      delBtn.textContent = "删除";
+      delBtn.disabled = url === active;
+      delBtn.addEventListener("click", function () { deleteSavedSub(url); });
+      actions.appendChild(useBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(left);
+      row.appendChild(actions);
+      list.appendChild(row);
+    });
+  }
+
+  async function refreshSubList() {
+    var urls = [];
+    var active = currentSubUrl;
+    try {
+      var a = await shell("get-sub");
+      active = (a.out || "").trim();
+      currentSubUrl = active;
+      el("subUrl").value = active;
+    } catch (e) { }
+    try {
+      var r = await shell("list-subs");
+      urls = (r.out || "").trim().split(/\r?\n/).filter(function (x) { return x.trim().length > 0; });
+      renderSubList(urls, active);
+    } catch (e) {
+      el("subModalMsg").textContent = "读取订阅列表失败：" + (e && e.message ? e.message : e);
+    }
+  }
+
+  async function openSubModal() {
+    if (busy) return;
+    el("subModal").classList.remove("hidden");
+    el("subModalMsg").textContent = "";
+    el("newSubUrl").value = "";
+    await refreshSubList();
+  }
+
+  function closeSubModal() {
+    el("subModal").classList.add("hidden");
+  }
+
+  async function addSubFromModal() {
+    if (busy) return;
+    var url = el("newSubUrl").value.trim();
+    if (!validSubUrl(url)) {
+      el("subModalMsg").textContent = "订阅链接格式不对（需 http(s) 开头，不能有空格/引号/反斜杠）";
+      return;
+    }
+    try {
+      var r = await shell("add-sub '" + b64url(url) + "'");
+      var out = (r.out || "").trim();
+      if (out !== "ok" && out !== "exists") throw new Error(out || "添加失败");
+      el("newSubUrl").value = "";
+      el("subModalMsg").textContent = out === "exists" ? "这个订阅已经在列表里了" : "已添加，点「使用」切换过去";
+      await refreshSubList();
+    } catch (e) {
+      el("subModalMsg").textContent = "添加失败：" + (e && e.message ? e.message : e);
+    }
+  }
+
+  async function useSavedSub(url) {
+    if (busy) return;
+    closeSubModal();
+    el("subUrl").value = url;
+    await saveSub();
+  }
+
+  async function deleteSavedSub(url) {
+    if (busy) return;
+    try {
+      var r = await shell("del-sub '" + b64url(url) + "'");
+      var out = (r.out || "").trim();
+      if (out === "active") {
+        el("subModalMsg").textContent = "当前使用中的订阅不能删除，先切换到别的订阅";
+        return;
+      }
+      if (out !== "ok") throw new Error(out || "删除失败");
+      el("subModalMsg").textContent = "已删除";
+      await refreshSubList();
+    } catch (e) {
+      el("subModalMsg").textContent = "删除失败：" + (e && e.message ? e.message : e);
+    }
+  }
+
+  function getAppsFromKsu() {
+    try {
+      var k = window.ksu;
+      if (!k) return null;
+      var names = null;
+      if (typeof k.listAllPackages === "function") {
+        names = JSON.parse(k.listAllPackages());
+      } else if (typeof k.listPackages === "function") {
+        names = JSON.parse(k.listPackages("all"));
+      } else if (typeof k.listUserPackages === "function") {
+        names = JSON.parse(k.listUserPackages());
+        if (typeof k.listSystemPackages === "function") {
+          names = names.concat(JSON.parse(k.listSystemPackages()));
+        }
+      }
+      if (!Array.isArray(names) || !names.length) return null;
+      var infos = null;
+      if (typeof k.getPackagesInfo === "function") {
+        infos = JSON.parse(k.getPackagesInfo(JSON.stringify(names)));
+      }
+      if (Array.isArray(infos) && infos.length) {
+        var out = [];
+        infos.forEach(function (x) {
+          if (!x || !x.packageName || x.error) return;
+          out.push({
+            packageName: x.packageName,
+            appLabel: x.appLabel || x.packageName,
+            isSystem: !!x.isSystem
+          });
+        });
+        if (out.length) return out;
+      }
+      return names.map(function (n) {
+        return { packageName: n, appLabel: n, isSystem: false };
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function getAppsFromShell() {
+    var userNames = [];
+    var sysNames = [];
+    try {
+      var r = await rootExec("pm list packages -3 2>/dev/null; echo __SYS__; pm list packages -s 2>/dev/null");
+      var mode = "user";
+      (r.out || "").split(/\r?\n/).forEach(function (line) {
+        line = line.trim();
+        if (line === "__SYS__") { mode = "sys"; return; }
+        if (line.indexOf("package:") === 0) {
+          var pkg = line.substring(8);
+          if (mode === "sys") sysNames.push(pkg);
+          else userNames.push(pkg);
+        }
+      });
+    } catch (e) { }
+
+    if (!userNames.length && !sysNames.length) {
+      var names = [];
+      try {
+        var r2 = await rootExec("pm list packages 2>/dev/null");
+        (r2.out || "").split(/\r?\n/).forEach(function (line) {
+          line = line.trim();
+          if (line.indexOf("package:") === 0) names.push(line.substring(8));
+        });
+      } catch (e) { }
+      if (!names.length) {
+        try {
+          var r3 = await rootExec("cat /data/system/packages.list 2>/dev/null");
+          (r3.out || "").split(/\r?\n/).forEach(function (line) {
+            line = line.trim();
+            if (!line) return;
+            var p = line.split(/\s+/)[0];
+            if (p) names.push(p);
+          });
+        } catch (e) { }
+      }
+      return names.map(function (n) {
+        return { packageName: n, appLabel: n, isSystem: false };
+      });
+    }
+
+    var out = [];
+    userNames.forEach(function (n) {
+      out.push({ packageName: n, appLabel: n, isSystem: false });
+    });
+    sysNames.forEach(function (n) {
+      out.push({ packageName: n, appLabel: n, isSystem: true });
+    });
+    return out;
+  }
+
+  function normalizeApps(infos) {
+    var seen = {};
+    var out = [];
+    (infos || []).forEach(function (x) {
+      if (!x || !x.packageName) return;
+      var pkg = String(x.packageName);
+      if (seen[pkg]) return;
+      var labelText = String(x.appLabel || pkg);
+      if (/kernelsu|ksunext/i.test(pkg) || /^io\.github\.ccch1mneyyy\.dsh_app/.test(pkg) ||
+          /KernelSU|DSH Run/i.test(labelText)) return;
+      seen[pkg] = 1;
+      out.push({
+        packageName: pkg,
+        appLabel: x.appLabel ? String(x.appLabel) : pkg,
+        isSystem: !!x.isSystem
+      });
+    });
+    out.sort(function (a, b) {
+      return String(a.appLabel).localeCompare(String(b.appLabel));
+    });
+    return out;
+  }
+
+  async function loadAppsForModal() {
+    if (appsLoading) return;
+    appsLoading = true;
+    try {
+      if (!appsLoaded) {
+        el("appMsg").textContent = "正在读取应用列表…";
+        el("appList").textContent = "";
+        var infos = getAppsFromKsu();
+        if (!infos) {
+          try { infos = await getAppsFromShell(); } catch (e) { infos = []; }
+        }
+        allApps = normalizeApps(infos);
+        appsLoaded = allApps.length > 0;
+        el("appMsg").textContent = allApps.length ? "" : "没有读到应用列表；请确认 KernelSU 管理器是最新版。";
+      } else {
+        el("appMsg").textContent = "";
+      }
+      var selected = {};
+      try {
+        var r = await shell("get-apps");
+        (r.out || "").split(/\r?\n/).forEach(function (line) {
+          line = line.trim();
+          if (line) selected[line] = true;
+        });
+      } catch (e) { }
+      selectedApps = selected;
+      var known = {};
+      allApps.forEach(function (x) { known[x.packageName] = 1; });
+      Object.keys(selectedApps).forEach(function (pkg) {
+        if (!known[pkg]) {
+          allApps.push({ packageName: pkg, appLabel: pkg, isSystem: false });
+          known[pkg] = 1;
+        }
+      });
+    } finally {
+      appsLoading = false;
+    }
+    updateAppCategoryLabels();
+    renderAppList();
+    updateAppCount();
+  }
+
+  function updateAppCategoryLabels() {
+    var userCount = 0, sysCount = 0;
+    allApps.forEach(function (a) {
+      if (a.isSystem) sysCount++;
+      else userCount++;
+    });
+    el("appCatUser").textContent = "用户应用（" + userCount + "）";
+    el("appCatSystem").textContent = "系统应用（" + sysCount + "）";
+    el("appCatUser").classList.toggle("active", appCategory === "user");
+    el("appCatSystem").classList.toggle("active", appCategory === "system");
+  }
+
+  function renderAppList() {
+    var list = el("appList");
+    while (list.firstChild) list.removeChild(list.firstChild);
+    var q = (appQuery || "").trim().toLowerCase();
+    var arr = allApps.filter(function (a) {
+      return appCategory === "system" ? !!a.isSystem : !a.isSystem;
+    });
+    arr.sort(function (a, b) {
+      return String(a.appLabel).localeCompare(String(b.appLabel));
+    });
+    var shown = 0;
+    arr.forEach(function (item) {
+      var pkg = item.packageName;
+      var label = item.appLabel || pkg;
+      if (q && String(label).toLowerCase().indexOf(q) < 0 && String(pkg).toLowerCase().indexOf(q) < 0) return;
+      shown++;
+      var row = document.createElement("label");
+      row.className = "app-row";
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !!selectedApps[pkg];
+      cb.addEventListener("change", function () {
+        if (cb.checked) selectedApps[pkg] = true;
+        else delete selectedApps[pkg];
+        updateAppCount();
+      });
+      var text = document.createElement("span");
+      text.className = "app-text";
+      var lab = document.createElement("span");
+      lab.className = "app-label";
+      lab.textContent = label;
+      var p = document.createElement("span");
+      p.className = "app-pkg";
+      p.textContent = pkg;
+      text.appendChild(lab);
+      text.appendChild(p);
+      row.appendChild(cb);
+      row.appendChild(text);
+      if (item.isSystem) {
+        var tag = document.createElement("span");
+        tag.className = "app-tag";
+        tag.textContent = "系统";
+        row.appendChild(tag);
+      }
+      list.appendChild(row);
+    });
+    if (!shown) {
+      var empty = document.createElement("div");
+      empty.className = "empty-row";
+      empty.textContent = q ? "没有匹配的应用" : (allApps.length ? "这一分类还没有应用" : "没有读到应用列表");
+      list.appendChild(empty);
+    }
+    updateAppCount();
+  }
+
+  function updateAppCount() {
+    el("appSelectedBtn").textContent = "已选应用（" + Object.keys(selectedApps).length + "）";
+  }
+
+  function appInfoFor(pkg) {
+    for (var i = 0; i < allApps.length; i++) {
+      if (allApps[i].packageName === pkg) return allApps[i];
+    }
+    return { packageName: pkg, appLabel: pkg, isSystem: false };
+  }
+
+  function renderSelectedApps() {
+    var list = el("selAppsList");
+    while (list.firstChild) list.removeChild(list.firstChild);
+    var items = Object.keys(selectedApps).map(function (pkg) { return appInfoFor(pkg); });
+    items.sort(function (a, b) {
+      return String(a.appLabel).localeCompare(String(b.appLabel));
+    });
+    el("selAppsEmpty").classList.toggle("hidden", items.length > 0);
+    list.classList.toggle("hidden", items.length === 0);
+    items.forEach(function (item) {
+      var row = document.createElement("div");
+      row.className = "app-row static";
+      var text = document.createElement("span");
+      text.className = "app-text";
+      var lab = document.createElement("span");
+      lab.className = "app-label";
+      lab.textContent = item.appLabel || item.packageName;
+      var p = document.createElement("span");
+      p.className = "app-pkg";
+      p.textContent = item.packageName;
+      text.appendChild(lab);
+      text.appendChild(p);
+      row.appendChild(text);
+      var tag = document.createElement("span");
+      tag.className = "app-tag";
+      tag.textContent = item.isSystem ? "系统" : "用户";
+      row.appendChild(tag);
+      var cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "ghost small";
+      cancelBtn.textContent = "取消";
+      cancelBtn.addEventListener("click", function () {
+        if (busy) return;
+        var pkg = item.packageName;
+        var prev = Object.assign({}, selectedApps);
+        delete selectedApps[pkg];
+        updateAppCount();
+        renderSelectedApps();
+        renderAppList();
+        el("selMsg").textContent = "正在断开该应用的代理…";
+        applyApps(false).then(function (ok) {
+          if (!ok) {
+            selectedApps = prev;
+            updateAppCount();
+            renderSelectedApps();
+            renderAppList();
+            el("selMsg").textContent = "断开失败，已恢复选择";
+          } else {
+            el("selMsg").textContent = "已取消，该应用的代理已断开";
+          }
+        });
+      });
+      row.appendChild(cancelBtn);
+      list.appendChild(row);
+    });
+  }
+
+  function openSelModal() {
+    renderSelectedApps();
+    el("selMsg").textContent = "";
+    el("selModal").classList.remove("hidden");
+  }
+
+  function closeSelModal() {
+    el("selModal").classList.add("hidden");
+  }
+
+  function openAppModal() {
+    if (busy) return;
+    el("appModal").classList.remove("hidden");
+    el("selModal").classList.add("hidden");
+    el("appMsg").textContent = "";
+    el("appSearch").value = "";
+    el("appApplyBtn").disabled = false;
+    el("appApplyBtn").textContent = "应用";
+    appQuery = "";
+    appCategory = "user";
+    updateAppCategoryLabels();
+    loadAppsForModal();
+  }
+
+  function closeAppModal() {
+    el("appModal").classList.add("hidden");
+    el("selModal").classList.add("hidden");
+  }
+
+  async function applyApps(closeModal) {
+    if (busy) return false;
+    var pkgs = Object.keys(selectedApps).sort();
+    var count = pkgs.length;
+    setBusy(true);
+    el("appApplyBtn").disabled = true;
+    el("appApplyBtn").textContent = "应用中…";
+    el("appMsg").textContent = "正在写入应用名单并重启代理…";
+    try {
+      var b64 = btoa(unescape(encodeURIComponent(pkgs.join("\n"))));
+      var r = await shell("set-apps '" + b64 + "'");
+      var out = (r.out || "").trim();
+      if (out !== "ok") throw new Error(out || "应用失败");
+      if (closeModal !== false) closeAppModal();
+      showBanner(count ? "已开启应用代理：" + count + " 个应用会走 TUN；正在重启代理…" : "已关闭应用代理；正在重启代理…", "info");
+      await sleep(4000);
+      var ok = await loadState(true);
+      if (ok) {
+        await refreshConnectionStatus(true);
+        if (closeModal === false) {
+          showBanner(count ? "应用代理已更新（当前 " + count + " 个应用）" : "应用代理已关闭", "ok");
+        } else {
+          showBanner(count ? "应用代理已开启（" + count + " 个应用）" : "应用代理已关闭", "ok");
+        }
+      }
+      return true;
+    } catch (e) {
+      var emsg = "应用失败：" + (e && e.message ? e.message : e);
+      el("appMsg").textContent = emsg;
+      if (closeModal === false) el("selMsg").textContent = emsg;
+      el("appApplyBtn").disabled = false;
+      el("appApplyBtn").textContent = "应用";
+      return false;
+    } finally {
+      el("appApplyBtn").disabled = false;
+      el("appApplyBtn").textContent = "应用";
+      setBusy(false);
+    }
+  }
+
+  async function speedTest() {
+    if (busy) return;
+    if (!latestGroup) {
+      showBanner("节点还没加载出来，请稍等再测速。", "error");
+      return;
+    }
+    setBusy(true);
+    var btn = el("testBtn");
+    btn.textContent = "测速中…";
+    try {
+      var path = "/group/" + encodeURIComponent(groupName()) +
+        "/delay?timeout=1500&url=https%3A%2F%2Fwww.gstatic.com%2Fgenerate_204";
+      var res = await apiGet(path);
+      var map = {};
+      var count = 0;
+      var best = -1;
+      if (res && typeof res === "object") {
+        Object.keys(res).forEach(function (k) {
+          var v = Number(res[k]);
+          if (isFinite(v)) {
+            map[k] = Math.round(v);
+            count++;
+            if (best < 0 || v < best) best = v;
+          }
+        });
+      }
+      latestDelays = map;
+      tested = true;
+      if (!nodesExpanded) {
+        nodesExpanded = true;
+        applyNodeVisibility();
+      }
+      renderNodes();
+      if (count > 0) {
+        showBanner("测速完成：" + count + " 个节点有响应" + (best >= 0 ? "，最快 " + Math.round(best) + " ms" : ""), "ok");
+      } else {
+        showBanner("测速没有拿到可用节点，请稍后重试或更换订阅。", "error");
+      }
+    } catch (e) {
+      showBanner("测速失败：" + (e && e.message ? e.message : e), "error");
+    } finally {
+      btn.textContent = "测速";
+      setBusy(false);
+    }
+  }
+
+  async function saveSub() {
+    if (busy) return;
+    var url = el("subUrl").value.trim();
+    if (!validSubUrl(url)) {
+      var bad = "订阅链接需要以 http:// 或 https:// 开头，且不能包含空格/引号/反斜杠";
+      el("subModalMsg").textContent = bad;
+      showBanner(bad, "error");
+      return;
+    }
+    setBusy(true);
+    try {
+      var before = "";
+      try {
+        var p = await apiGet("/providers/proxies/sub");
+        before = p && p.updatedAt ? String(p.updatedAt) : "";
+      } catch (e) { }
+      var b64 = b64url(url);
+      var r = await shell("set-sub '" + b64 + "'");
+      var out = (r.out || "").trim();
+      if (out !== "ok") throw new Error(out || r.err || "保存失败");
+      latestDelays = {};
+      tested = false;
+      el("subModalMsg").textContent = "已保存，正在重启代理并下载新订阅…";
+      showBanner("已保存，正在重启代理并下载新订阅…", "info");
+      var ok = await waitProviderChange(before, 30000, 3500);
+      if (ok) showBanner("订阅已生效，节点列表已更新。", "ok");
+      else showBanner("订阅暂时没加载出来，请查看日志。", "error");
+      await loadSubUrl();
+      refreshSubList();
+      refreshConnectionStatus(true);
+      closeSubModal();
+    } catch (e) {
+      var msg = "保存失败：" + (e && e.message ? e.message : e);
+      el("subModalMsg").textContent = msg;
+      showBanner(msg, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function refreshSub() {
+    if (busy) return;
+    setBusy(true);
+    el("subModalMsg").textContent = "正在更新订阅…";
+    var before = "";
+    try {
+      var p = await apiGet("/providers/proxies/sub");
+      before = p && p.updatedAt ? String(p.updatedAt) : "";
+    } catch (e) { }
+    try {
+      await apiPut("/providers/proxies/sub", null);
+      latestDelays = {};
+      tested = false;
+      renderNodes();
+      showBanner("正在更新订阅…", "info");
+      var ok = await waitProviderChange(before, 25000, 300);
+      if (ok) {
+        el("subModalMsg").textContent = "订阅已更新";
+        showBanner("订阅已更新。", "ok");
+      } else {
+        el("subModalMsg").textContent = "订阅更新超时，可以点「重启代理」后重试";
+        showBanner("订阅更新超时，可以点「重启代理」后重试。", "error");
+      }
+    } catch (e) {
+      try {
+        await shell("refresh");
+        el("subModalMsg").textContent = "已重启代理来拉取订阅…";
+        showBanner("已重启代理来拉取订阅…", "info");
+        var ok2 = await waitProviderChange(before, 30000, 3500);
+        if (ok2) {
+          el("subModalMsg").textContent = "订阅已更新";
+          showBanner("订阅已更新。", "ok");
+        } else {
+          el("subModalMsg").textContent = "订阅更新超时，请查看日志";
+          showBanner("订阅更新超时，请查看日志。", "error");
+        }
+      } catch (e2) {
+        el("subModalMsg").textContent = "更新订阅失败：" + (e2 && e2.message ? e2.message : e2);
+        showBanner("更新订阅失败：" + (e2 && e2.message ? e2.message : e2), "error");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restartCore() {
+    if (busy) return;
+    setBusy(true);
+    el("subModalMsg").textContent = "正在重启代理…";
+    try {
+      await shell("restart");
+      showBanner("正在重启代理…", "info");
+      await sleep(4000);
+      await loadState(true);
+      await refreshConnectionStatus(true);
+      el("subModalMsg").textContent = "代理已重启";
+      showBanner("代理已重启。", "ok");
+    } catch (e) {
+      el("subModalMsg").textContent = "重启失败：" + (e && e.message ? e.message : e);
+      showBanner("重启失败：" + (e && e.message ? e.message : e), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleLog() {
+    var box = el("logBox");
+    if (!box.classList.contains("hidden")) {
+      box.classList.add("hidden");
+      el("logBtn").textContent = "查看日志";
+      return;
+    }
+    try {
+      var r = await shell("log");
+      box.textContent = (r.out || "").trim() || "(暂无日志)";
+      box.classList.remove("hidden");
+      el("logBtn").textContent = "隐藏日志";
+    } catch (e) {
+      showBanner("读取日志失败：" + (e && e.message ? e.message : e), "error");
+    }
+  }
+
+  async function openUpdatePage() {
+    var url = "https://pan.quark.cn/s/3bc0bd5c6776";
+    try {
+      if (window.ksu_download && typeof window.ksu_download.openExternal === "function") {
+        window.ksu_download.openExternal(url);
+        return;
+      }
+    } catch (e) { }
+    try {
+      var r = await rootExec("am start --user 0 -a android.intent.action.VIEW -d '" + url + "'");
+      var text = ((r.out || "") + "\n" + (r.err || "")).trim();
+      var failed = false;
+      if (r.code && r.code !== 0) failed = true;
+      if (/(Error:|Failed transaction|Permission Denial|unable to resolve|No activities found|Error type|Exception)/i.test(text)) failed = true;
+      if (!failed) return;
+    } catch (e) { }
+    try { window.open(url, "_blank"); } catch (e) { }
+  }
+
+  async function openChannel() {
+    var deep = "tg://resolve?domain=SSQDL";
+    var web = "https://t.me/SSQDL";
+    try {
+      var r = await rootExec("am start --user 0 -a android.intent.action.VIEW -d '" + deep + "'");
+      var text = ((r.out || "") + "\n" + (r.err || "")).trim();
+      var failed = false;
+      if (r.code && r.code !== 0) failed = true;
+      if (/(Error:|Failed transaction|Permission Denial|unable to resolve|No activities found|Error type|Exception)/i.test(text)) failed = true;
+      if (!failed) return;
+    } catch (e) { }
+    try {
+      if (window.ksu_download && typeof window.ksu_download.openExternal === "function") {
+        window.ksu_download.openExternal(web);
+        return;
+      }
+    } catch (e) { }
+    try { window.open(web, "_blank"); } catch (e) { }
+  }
+
+  function init() {
+    el("injectTgBtn").addEventListener("click", injectTelegram);
+    el("appBtn").addEventListener("click", openAppModal);
+    el("subListBtn").addEventListener("click", openSubModal);
+    el("testBtn").addEventListener("click", speedTest);
+    el("saveBtn").addEventListener("click", saveSub);
+    el("refreshBtn").addEventListener("click", refreshSub);
+    el("restartBtn").addEventListener("click", restartCore);
+    el("logBtn").addEventListener("click", toggleLog);
+    el("nodeToggleBtn").addEventListener("click", function () {
+      nodesExpanded = !nodesExpanded;
+      applyNodeVisibility();
+      if (nodesExpanded) renderNodes();
+    });
+    el("updateBtn").addEventListener("click", openUpdatePage);
+    el("channelBtn").addEventListener("click", openChannel);
+
+    el("subModalClose").addEventListener("click", closeSubModal);
+    el("addSubBtn").addEventListener("click", addSubFromModal);
+    el("subModal").addEventListener("click", function (e) {
+      if (e.target === el("subModal")) closeSubModal();
+    });
+
+    el("appModalClose").addEventListener("click", closeAppModal);
+    el("appCancelBtn").addEventListener("click", closeAppModal);
+    el("appApplyBtn").addEventListener("click", function () { applyApps(true); });
+    el("appSelectedBtn").addEventListener("click", openSelModal);
+    el("appCatUser").addEventListener("click", function () {
+      appCategory = "user";
+      updateAppCategoryLabels();
+      renderAppList();
+    });
+    el("appCatSystem").addEventListener("click", function () {
+      appCategory = "system";
+      updateAppCategoryLabels();
+      renderAppList();
+    });
+    el("appClearBtn").addEventListener("click", function () {
+      selectedApps = {};
+      updateAppCount();
+      renderSelectedApps();
+      renderAppList();
+      el("appMsg").textContent = "已清空勾选，点「应用」后生效";
+    });
+    el("selModalClose").addEventListener("click", closeSelModal);
+    el("selModal").addEventListener("click", function (e) {
+      if (e.target === el("selModal")) closeSelModal();
+    });
+    el("selClearBtn").addEventListener("click", function () {
+      if (busy) return;
+      var prev = Object.assign({}, selectedApps);
+      selectedApps = {};
+      updateAppCount();
+      renderSelectedApps();
+      renderAppList();
+      el("selMsg").textContent = "正在断开所选应用的代理…";
+      applyApps(false).then(function (ok) {
+        if (!ok) {
+          selectedApps = prev;
+          updateAppCount();
+          renderSelectedApps();
+          renderAppList();
+          el("selMsg").textContent = "操作失败，已恢复选择";
+        } else {
+          el("selMsg").textContent = "已取消，所选应用的代理已断开";
+        }
+      });
+    });
+    el("appSearch").addEventListener("input", function () {
+      appQuery = el("appSearch").value || "";
+      renderAppList();
+    });
+    el("appModal").addEventListener("click", function (e) {
+      if (e.target === el("appModal")) closeAppModal();
+    });
+
+    if (!window.ksu || typeof window.ksu.exec !== "function") {
+      showBanner("请在 KernelSU 管理器的模块 WebUI 里打开这个页面。", "error");
+    }
+
+    applyNodeVisibility();
+    loadState(true);
+    // 不再后台定时轮询：所有 root 命令串行执行，回到页面时才更新一次
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden || busy || anyModalOpen()) return;
+      loadState(false);
+      refreshConnectionStatus(true);
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+schemaVersion: 1
+id: tgproxy
+name: 声声柒代理
+summary: 基于 mihomo 的本地代理与应用分流（TUN），需要 KernelSU Root 和 arm64 设备。
+description: README.md
+license: GPL-3.0-only
+homepage: https://github.com/qiqi66013-spec/ClickFloat
+support: https://t.me/SSQDL
+tags: [network, proxy, tools]
+compatibility:
+  architectures: [arm64-v8a]
+authors:
+  - name: ssq
+    url: https://t.me/SSQDL
+release:
+  assetPattern: "SSQ-*.zip"
