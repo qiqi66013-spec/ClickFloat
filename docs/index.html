@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>声声柒代理（SSQ）— KernelSU mihomo 模块</title>
+  <meta name="description" content="声声柒代理（SSQ）是一个 KernelSU 模块：在 Android 上以 root 运行 mihomo，提供本地 SOCKS5 代理、按应用 TUN 分流、订阅管理、节点测速和 Telegram 一键注入。">
+  <meta property="og:title" content="声声柒代理（SSQ）— KernelSU mihomo 模块">
+  <meta property="og:description" content="把 mihomo 装进 KernelSU：订阅导入、节点测速、按应用分流、开机自启。">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="./"><img src="favicon.svg" alt="">声声柒代理 <span>SSQ</span></a>
+      <nav class="nav-links">
+        <a class="hide-sm" href="#features">功能</a>
+        <a class="hide-sm" href="#install">安装</a>
+        <a class="hide-sm" href="tutorial.html">Nano 教程</a>
+        <a class="hide-sm" href="#faq">FAQ</a>
+        <a class="gh" href="https://github.com/qiqi66013-spec/ClickFloat" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="wrap hero">
+      <div class="pill">KernelSU · arm64-v8a · GPL-3.0-only</div>
+      <h1>声声柒代理 <span>SSQ</span></h1>
+      <p class="lead">把 mihomo 装进 KernelSU。订阅导入、节点测速、按应用 root TUN 分流和 Telegram 一键注入，都放在一个本地 WebUI 里。</p>
+      <div class="actions">
+        <a id="downloadBtn" class="btn primary" href="https://github.com/qiqi66013-spec/ClickFloat/releases/latest" target="_blank" rel="noopener">下载最新版 <span id="versionLabel">v2.9</span></a>
+        <a class="btn" href="https://github.com/qiqi66013-spec/ClickFloat" target="_blank" rel="noopener">查看源码</a>
+        <a class="btn" href="tutorial.html">Nano 2 元订阅教程</a>
+      </div>
+      <p id="downloadMeta" class="meta">当前版本 v2.9 · 附件 SSQ-v2.9.zip · 安装前请确认设备为 arm64 且已安装 KernelSU</p>
+    </section>
+
+    <section id="features" class="wrap section">
+      <h2>功能</h2>
+      <p class="sub">一个模块，把代理内核、订阅、节点和分流放进 KernelSU 管理器。</p>
+      <div class="grid">
+        <div class="card"><div class="ico">🛰️</div><h3>本地代理内核</h3><p>开机后以 root 运行 mihomo，提供 127.0.0.1:7890 本地 SOCKS5 代理。</p></div>
+        <div class="card"><div class="ico">🧩</div><h3>按应用 TUN 分流</h3><p>在「代理应用」里勾选要代理的 App；未勾选的应用直连，不占 Android 的 VPN 槽位。</p></div>
+        <div class="card"><div class="ico">📡</div><h3>订阅管理</h3><p>保存多个订阅链接，一键切换；每 6 小时自动更新，也可手动更新。</p></div>
+        <div class="card"><div class="ico">⚡</div><h3>节点测速</h3><p>展开节点列表、测延迟、点选切换，默认自动选择延迟最低的节点。</p></div>
+        <div class="card"><div class="ico">✈️</div><h3>注入 Telegram</h3><p>一键把本地代理写入 Telegram 并打开，同时检测当前节点是否可用。</p></div>
+        <div class="card"><div class="ico">🔄</div><h3>开机自启 + 巡检</h3><p>服务自启，后台连续检测失败会自动重启内核；WebUI 完全在本地，代理异常也能操作。</p></div>
+      </div>
+    </section>
+
+    <section id="install" class="wrap section">
+      <h2>安装与使用</h2>
+      <p class="sub">模块不内置任何订阅链接，需要自备节点或订阅。</p>
+      <div class="split">
+        <ol class="steps">
+          <li><strong>安装模块</strong><span>从 <a href="https://github.com/qiqi66013-spec/ClickFloat/releases" target="_blank" rel="noopener">Releases</a> 下载最新的 <code>SSQ-*.zip</code>，在 KernelSU 管理器里安装后重启手机。</span></li>
+          <li><strong>打开 WebUI</strong><span>KernelSU 管理器 → 模块 → SSQ → WebUI。</span></li>
+          <li><strong>导入订阅</strong><span>点「订阅管理」，粘贴自己的订阅链接，点「保存并应用」，等待订阅生效。</span></li>
+          <li><strong>选择节点</strong><span>点「展开」→「测速」，选择延迟低的节点；不选则默认自动选择。</span></li>
+          <li><strong>开始使用</strong><span>Telegram 用「注入 Telegram」；其他 App 在「关于模块」→「代理应用」里勾选后点「应用」。之后模块开机自启，无需再打开 VPN。</span></li>
+        </ol>
+        <div class="card">
+          <h3>Nano 2 元订阅怎么导入？</h3>
+          <p>我们已经写好从 Nano 购买最低档订阅、复制订阅链接到导入 SSQ 的完整教程，含按钮名称和注意事项。</p>
+          <p style="margin-top:12px"><a class="btn primary" href="tutorial.html">查看教程 →</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section">
+      <div class="tut">
+        <div>
+          <h3>不用开 VPN，也能常驻代理</h3>
+          <p>SSQ 由 KernelSU 以 root 运行 mihomo，TUN 路由只接管你在「代理应用」里勾选的应用，不占用 Android 的 VPN 槽位；模块开机自启，后台自动巡检。</p>
+        </div>
+        <a class="btn" href="tutorial.html">看完整教程</a>
+      </div>
+      <div class="note" style="margin-top:16px">
+        注意：SSQ 是<strong>按应用</strong>分流，不是全局代理。只有「代理应用」里勾选的应用会走代理；Telegram 也可以选择「注入 Telegram」单独走本地 SOCKS5。TUN 模式不要和其他 TUN/VPN 模块同时启用。
+      </div>
+    </section>
+
+    <section id="faq" class="wrap section">
+      <h2>常见问题</h2>
+      <p class="sub">安装前先看这几条，少走弯路。</p>
+      <details open>
+        <summary>需要什么设备环境？</summary>
+        <p>需要 KernelSU Root，且设备为 arm64-v8a。其他 Root 方案、32 位设备或模拟器不适用。</p>
+      </details>
+      <details>
+        <summary>为什么导入订阅后节点没出来？</summary>
+        <p>首次开通节点需要同步时间。等 1–3 分钟，点「更新订阅」或「重启代理」；仍不行就检查订阅是否过期、流量是否用完，以及订阅链接是否完整。</p>
+      </details>
+      <details>
+        <summary>节点数量比官方客户端少？</summary>
+        <p>SSQ 使用 mihomo 内核读取通用订阅，节点数量可能比 Nano 官方客户端（sing-box + 加密订阅）少一些，属正常现象。</p>
+      </details>
+      <details>
+        <summary>订阅链接可以分享吗？</summary>
+        <p>不可以。订阅链接里通常包含你的 token，公开分享可能导致账号被限速或封禁。请只在自己的设备上使用。</p>
+      </details>
+      <details>
+        <summary>我要怎么关闭或卸载？</summary>
+        <p>临时关闭：WebUI →「代理应用」→「全部取消」→「应用」。彻底停用：在 KernelSU 中禁用模块并重启。卸载：在 KernelSU 中卸载，<code>uninstall.sh</code> 会清理数据和进程。</p>
+      </details>
+      <details>
+        <summary>这个项目提供订阅或节点吗？</summary>
+        <p>不提供。SSQ 只负责运行代理内核和提供 WebUI；你需要自己准备订阅服务，并遵守所在地法律法规。</p>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="links">
+        <a href="https://github.com/qiqi66013-spec/ClickFloat" target="_blank" rel="noopener">GitHub 源码</a>
+        <a href="https://github.com/qiqi66013-spec/ClickFloat/releases" target="_blank" rel="noopener">GitHub Releases</a>
+        <a href="https://github.com/qiqi66013-spec/ClickFloat/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0 许可证</a>
+        <a href="https://t.me/SSQDL" target="_blank" rel="noopener">Telegram 频道</a>
+      </div>
+      <p>声声柒代理（SSQ）· 作者 ssq · 基于 mihomo（GPL-3.0，详见仓库 THIRD-PARTY-NOTICES.md）。本站只提供项目说明和下载入口，不提供订阅或网络服务。</p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var repo = 'qiqi66013-spec/ClickFloat';
+      var btn = document.getElementById('downloadBtn');
+      var versionLabel = document.getElementById('versionLabel');
+      var meta = document.getElementById('downloadMeta');
+      if (!btn) return;
+      fetch('https://api.github.com/repos/' + repo + '/releases/latest')
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('rate limited')); })
+        .then(function (d) {
+          var asset = (d.assets || []).filter(function (a) { return /^SSQ-.*\.zip$/.test(a.name); })[0];
+          if (!asset) return;
+          btn.href = asset.browser_download_url;
+          if (versionLabel) versionLabel.textContent = d.tag_name || '';
+          if (meta) {
+            meta.textContent = '当前版本 ' + (d.tag_name || '') + ' · 附件 ' + asset.name +
+              ' · ' + Math.round(asset.size / 1024 / 1024) + ' MB · 安装前请确认设备为 arm64 且已安装 KernelSU';
+          }
+        })
+        .catch(function () { /* 保持静态下载入口 */ });
+    })();
+  </script>
+</body>
+</html>

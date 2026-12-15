@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nano 2 元订阅导入 SSQ 教程 — 声声柒代理（SSQ）</title>
+  <meta name="description" content="从 Nano 购买 2 元订阅、复制订阅链接并导入 SSQ 模块，实现不开 VPN 的常驻代理。">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="./"><img src="favicon.svg" alt="">声声柒代理 <span>SSQ</span></a>
+      <nav class="nav-links">
+        <a class="hide-sm" href="./#features">功能</a>
+        <a class="hide-sm" href="./#install">安装</a>
+        <a class="hide-sm" href="./#faq">FAQ</a>
+        <a class="gh" href="https://github.com/qiqi66013-spec/ClickFloat" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap section" style="padding-top:44px">
+    <div class="pill">教程 · Nano → SSQ</div>
+    <h2 style="margin-top:16px">Nano 2 元订阅导入 SSQ，不用开 VPN 也能常驻代理</h2>
+    <p class="sub">下面这段可直接复制。按钮名称按 Nano 网页控制台和 SSQ v2.9 的实际界面编写；价格、入口和活动以页面为准。</p>
+
+    <div class="copybar">
+      <span class="meta">完整教程</span>
+      <button id="copyBtn" class="btn primary" type="button">复制教程全文</button>
+    </div>
+    <pre id="tutorialText" class="copytext">【教程】Nano 2 元订阅导入 SSQ，不用开 VPN 也能常驻代理
+
+适用：已安装 KernelSU 的 arm64 安卓手机
+准备：Nano 账号；SSQ v2.9 模块（如已安装，可跳过「二、1」）
+
+一、购买 Nano 订阅
+1. 打开 Nano 客户端，或 Nano 发布页：https://nanoapi.github.io （会自动跳转最新地址），注册并登录。
+2. 在网页控制台左侧点「购买订阅」→ 选最便宜的「猎户座」→「月付」→ 下单。
+   （用 Nano 客户端买也行，在商店里选最便宜的月付套餐即可。）
+3. 按页面提示付款，约 2 元/月，实际以结算页为准。
+4. 支付后等订单显示「已完成」；第一次开通大约等 5 分钟，等节点同步。
+5. 回到控制台首页，点「订阅链接」→ 弹窗里点「复制订阅链接」，看到「复制成功」即可。
+   也可以从左侧「订阅 / 配置订阅」进入。注意要用「复制订阅链接」，不是「一键导入」。
+   * 订阅链接里含你的 token，不要发给别人。
+   * 用 Nano App 购买的，用同一账号登录网页控制台，也能复制这条链接。
+
+二、导入 SSQ
+1. 安装 SSQ v2.9 模块（KernelSU 管理器 → 模块 → 安装本地 zip），装完重启手机。
+2. 打开 KernelSU 管理器 → 模块 → SSQ → WebUI。
+3. 点「订阅管理」→ 把刚复制的链接粘贴到「订阅链接」→ 点「保存并应用」。
+4. 等提示「订阅已生效，节点列表已更新」，关闭弹窗。
+5. 「节点选择」点「展开」→「测速」→ 选一个延迟低的节点（不选的话，会自动选择）。
+6. 页面显示「代理在线」，说明已经连上。
+
+三、不用 VPN，后台常驻
+- SSQ 是 KernelSU 模块：开机自动启动、后台常驻；不用每次开 VPN，也不用开着 Nano 客户端。
+- 只让 Telegram 走：点顶部「注入 Telegram」，按提示打开 Telegram，确认能联网。
+- 让其他 App 走：页面最下方「关于模块」→「代理应用」→「用户应用」→ 勾选要走的 App → 点「应用」。
+  没勾的 App 会直连；点「全部取消」再点「应用」，就会关闭代理。
+- 想让常用 App 都走：把要用的用户应用都勾上即可；系统应用不要乱勾（设置、系统界面等）。
+- 已经点过「注入 Telegram」的话，不用再把 Telegram 加进代理应用；两种方式二选一。
+
+注意事项
+- 不要同时开 Nano 客户端的「连接/VPN」，也不要和其他 TUN 模块、旧代理 App 同时开，会冲突。
+- SSQ 按应用分流，不按网站分流：勾了的 App 访问国内网站也会走代理；不需要的不要勾。
+- SSQ 用 mihomo 内核，导入的是通用明文订阅，节点数量可能比 Nano 官方 App 少，属正常。
+- 2 元的猎户座是最低档，官方不保速、无售后，适合备用；追求稳定可以选更高档。
+- 节点没出来：等 1–3 分钟，点「更新订阅」或「重启代理」；仍不行检查订阅是否到期、流量是否用完。
+- 订阅到期或流量用完要回 Nano 续费；每天在 Telegram @NanoAir_bot 签到还能领流量。
+- 官网打不开：先用 Nano 客户端连接一下，再打开网页控制台复制订阅链接；复制完关掉 Nano 的 VPN。
+- SSQ 需要 KernelSU + arm64；手机重启后模块会自动启动。</pre>
+    <p id="copyStatus" class="meta" role="status" aria-live="polite"></p>
+
+    <div class="note" style="margin-top:20px">
+      教程里的 Nano 入口使用不带邀请码的发布页；如需挂自己的邀请链接，替换第一步的链接即可。付款和登录需要本人在 Nano 中完成。
+    </div>
+
+    <p style="margin-top:22px"><a class="btn" href="./">← 返回模块首页</a></p>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="links">
+        <a href="./">项目首页</a>
+        <a href="https://github.com/qiqi66013-spec/ClickFloat/releases" target="_blank" rel="noopener">下载 SSQ</a>
+        <a href="https://t.me/SSQDL" target="_blank" rel="noopener">Telegram 频道</a>
+      </div>
+      <p>声声柒代理（SSQ）· 作者 ssq · 教程仅供配置参考，请遵守当地法律法规。</p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('copyBtn');
+      var text = document.getElementById('tutorialText');
+      var status = document.getElementById('copyStatus');
+      if (!btn || !text) return;
+      function done(ok) {
+        status.textContent = ok ? '已复制到剪贴板，可以直接粘贴。' : '复制失败，请长按上方文字手动全选复制。';
+        if (ok) setTimeout(function () { status.textContent = ''; }, 4000);
+      }
+      btn.addEventListener('click', function () {
+        var txt = text.innerText;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () { done(true); }, function () { done(false); });
+        } else {
+          try {
+            var range = document.createRange();
+            range.selectNodeContents(text);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            done(document.execCommand('copy'));
+          } catch (e) { done(false); }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -7,6 +7,7 @@
 - 模块 ID：`tgproxy`
 - 许可证：[GPL-3.0-only](LICENSE)
 - 频道：[t.me/SSQDL](https://t.me/SSQDL)
+- 在线说明与教程：[qiqi66013-spec.github.io/ClickFloat](https://qiqi66013-spec.github.io/ClickFloat/)
 
 > 本模块不提供订阅、节点或网络服务，需要你自行准备订阅链接。请遵守所在地区的法律法规。
 

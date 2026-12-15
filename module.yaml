@@ -4,7 +4,7 @@ name: 声声柒代理
 summary: 基于 mihomo 的本地代理与应用分流（TUN），需要 KernelSU Root 和 arm64 设备。
 description: README.md
 license: GPL-3.0-only
-homepage: https://github.com/qiqi66013-spec/ClickFloat
+homepage: https://qiqi66013-spec.github.io/ClickFloat/
 support: https://t.me/SSQDL
 tags: [network, proxy, tools]
 compatibility:
