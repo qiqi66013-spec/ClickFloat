@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# SSQ v3.2: 开机后运行 mihomo（Telegram 本地 SOCKS5 代理 127.0.0.1:7890）
+# SSQ v3.3: 开机后运行 mihomo（Telegram 本地 SOCKS5 代理 127.0.0.1:7890）
 export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
