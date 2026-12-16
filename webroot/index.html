@@ -183,6 +183,57 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
 }
 .empty-row { text-align: center; color: var(--muted); padding: 18px 0; font-size: 13px; }
 .about-text { color: var(--muted); font-size: 12px; line-height: 1.7; }
+
+select {
+  width: 100%; box-sizing: border-box; padding: 10px 11px;
+  border-radius: 10px; border: 1px solid var(--line);
+  background: var(--card2); color: var(--text); font-size: 13px;
+  font-family: inherit; outline: none;
+}
+select:focus { border-color: rgba(42, 171, 238, .7); }
+#app { padding-bottom: 92px; }
+.bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 80;
+  display: flex; justify-content: center; gap: 8px;
+  padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: rgba(11, 17, 32, .94); border-top: 1px solid var(--line);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.bottom-nav .tab {
+  flex: 1 1 0; max-width: 360px; padding: 10px 14px; border-radius: 999px;
+  border: 1px solid transparent; background: transparent; color: var(--muted);
+  font-size: 13px; font-weight: 600;
+}
+.bottom-nav .tab.active {
+  background: rgba(42, 171, 238, .15); color: #9fe0ff;
+  border-color: rgba(42, 171, 238, .55);
+}
+.switch-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 12px 0; border-top: 1px solid var(--line);
+}
+.switch-row:first-of-type { border-top: 0; padding-top: 0; }
+.switch-copy { min-width: 0; flex: 1 1 auto; }
+.switch-title { font-size: 14px; font-weight: 600; }
+.switch {
+  position: relative; display: inline-block; width: 46px; height: 26px; flex: 0 0 auto;
+}
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.switch .slider {
+  position: absolute; inset: 0; border-radius: 999px; background: #334155;
+  transition: background .18s ease;
+}
+.switch .slider:before {
+  content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px;
+  border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+  transition: transform .18s ease;
+}
+.switch input:checked + .slider { background: var(--accent); }
+.switch input:checked + .slider:before { transform: translateX(20px); }
+.hint.error { color: var(--err); white-space: pre-line; }
+@media (max-width: 420px) {
+  .bottom-nav .tab { max-width: none; }
+}
 </style>
 </head>
 <body>
@@ -198,7 +249,7 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
 
   <div id="banner" class="banner hidden" role="status" aria-live="polite"></div>
 
-  <section class="card">
+  <section class="card" id="subCard">
     <div class="section-head">
       <h2>订阅</h2>
       <button id="subListBtn" class="ghost small" type="button">订阅管理</button>
@@ -206,7 +257,7 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
     <div id="subMeta" class="meta">读取订阅状态…</div>
   </section>
 
-  <section class="card">
+  <section class="card" id="nodeCard">
     <div class="section-head">
       <h2>节点选择<span id="nodeCount" class="count"></span></h2>
       <div class="head-actions">
@@ -221,7 +272,7 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
     </div>
   </section>
 
-  <section class="card">
+  <section class="card" id="logCard">
     <div class="section-head">
       <h2>日志</h2>
       <button id="logBtn" class="ghost small" type="button">查看日志</button>
@@ -244,6 +295,22 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
         <button id="refreshBtn" type="button">更新订阅</button>
         <button id="restartBtn" class="ghost" type="button">重启代理</button>
       </div>
+      <div class="modal-sep"></div>
+      <label for="subUa">订阅请求 User-Agent（遇到 403 可切换）</label>
+      <select id="subUa">
+        <option value="ClashMetaForAndroid/2.11.38">Clash Meta for Android（默认）</option>
+        <option value="clash-verge/v2.0.0">Clash Verge</option>
+        <option value="mihomo/1.19.35">mihomo</option>
+        <option value="Clash/1.18.0">Clash for Windows</option>
+        <option value="v2rayN/6.45">v2rayN</option>
+        <option value="browser">浏览器 UA</option>
+        <option value="custom">自定义…</option>
+      </select>
+      <input id="subUaCustom" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="自定义 User-Agent" class="hidden">
+      <div class="row">
+        <button id="saveUaBtn" type="button">保存 UA 并更新订阅</button>
+      </div>
+      <div id="subError" class="hint error"></div>
       <div class="modal-sep"></div>
       <label for="newSubUrl">添加到列表（不切换）</label>
       <input id="newSubUrl" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://...">
@@ -281,10 +348,39 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
     </div>
   </div>
 
-  <section class="card about-card">
+  <section class="card hidden" id="settingsCard">
+    <div class="section-head">
+      <h2>设置</h2>
+      <span class="count">第二页</span>
+    </div>
+    <div class="switch-row">
+      <div class="switch-copy">
+        <div class="switch-title">切换网络自动重启代理</div>
+        <div class="hint">Wi-Fi / 移动数据切换后自动重启 mihomo</div>
+      </div>
+      <label class="switch" aria-label="切换网络自动重启代理">
+        <input id="netAutoRestart" type="checkbox">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="switch-row">
+      <div class="switch-copy">
+        <div class="switch-title">热点共享代理</div>
+        <div class="hint">允许连接本机热点的设备通过 HTTP/SOCKS5 使用代理</div>
+      </div>
+      <label class="switch" aria-label="热点共享代理">
+        <input id="hotspotProxy" type="checkbox">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div id="hotspotInfo" class="hint">开启后，连接本机热点的设备把 HTTP/SOCKS5 代理设为「本机热点地址:7890」即可。</div>
+    <div class="hint">提示：热点共享会监听局域网端口 7890，仅建议在可信热点下开启；关闭后恢复仅本机 127.0.0.1:7890。</div>
+  </section>
+
+  <section class="card about-card hidden" id="aboutCard">
     <div class="section-head">
       <h2>关于模块</h2>
-      <span class="count">v3.0</span>
+      <span class="count">v3.1</span>
     </div>
     <div class="row">
       <button id="appBtn" class="primary" type="button">代理应用</button>
@@ -309,6 +405,11 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
     </div>
   </div>
 
+
+  <nav id="bottomNav" class="bottom-nav" aria-label="页面切换">
+    <button id="tabMain" class="tab active" type="button">代理</button>
+    <button id="tabSettings" class="tab" type="button">设置</button>
+  </nav>
 </div>
 
 <script>
@@ -318,6 +419,8 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
   var WEBUI_SH = window.TGPROXY_WEBUI_SH || "/data/adb/modules/tgproxy/webui.sh";
   var GROUP_FALLBACK = "🚀 节点选择";
   var AUTO_NAME = "♻️ 自动选择";
+  var BROWSER_UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
+  var currentPage = "main";
 
   var busy = false;
   var selecting = false;
@@ -376,7 +479,7 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
 
   function setBusy(v) {
     busy = v;
-    ["saveBtn", "refreshBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn"].forEach(function (id) {
+    ["saveBtn", "refreshBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "tiktokBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings"].forEach(function (id) {
       var b = el(id);
       if (b) b.disabled = v;
     });
@@ -619,6 +722,23 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
     }
   }
 
+  async function forceProviderUpdate() {
+    try {
+      await apiPut("/providers/proxies/sub", null);
+    } catch (e) { }
+  }
+
+  async function forceAndWaitProvider(before, timeoutMs) {
+    await sleep(3500);
+    await forceProviderUpdate();
+    var ok = await waitProviderChange(before, timeoutMs, 500);
+    if (!ok) {
+      await forceProviderUpdate();
+      ok = await waitProviderChange(before, 12000, 500);
+    }
+    return ok;
+  }
+
   async function waitProviderChange(before, timeoutMs, minDelayMs) {
     var start = Date.now();
     if (minDelayMs) await sleep(minDelayMs);
@@ -835,12 +955,206 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
     }
   }
 
+  function showPage(page) {
+    currentPage = page === "settings" ? "settings" : "main";
+    ["subCard", "nodeCard", "logCard"].forEach(function (id) {
+      var n = el(id);
+      if (n) n.classList.toggle("hidden", currentPage !== "main");
+    });
+    ["settingsCard", "aboutCard"].forEach(function (id) {
+      var n = el(id);
+      if (n) n.classList.toggle("hidden", currentPage !== "settings");
+    });
+    var tm = el("tabMain"), ts = el("tabSettings");
+    if (tm) tm.classList.toggle("active", currentPage === "main");
+    if (ts) ts.classList.toggle("active", currentPage === "settings");
+    if (currentPage === "settings") {
+      loadFlags();
+      loadLanInfo();
+    }
+    try { window.scrollTo(0, 0); } catch (e) { }
+  }
+
+  async function loadFlags() {
+    try {
+      var r = await shell("get-flags");
+      var map = {};
+      (r.out || "").split(/\r?\n/).forEach(function (line) {
+        var m = /^([a-z_]+)=(\d+)/.exec(line);
+        if (m) map[m[1]] = m[2];
+      });
+      var n = el("netAutoRestart");
+      if (n) n.checked = map.net_auto !== "0";
+      var h = el("hotspotProxy");
+      if (h) h.checked = map.hotspot === "1";
+    } catch (e) { }
+  }
+
+  async function loadLanInfo() {
+    var box = el("hotspotInfo");
+    var h = el("hotspotProxy");
+    if (!box || !h) return;
+    if (!h.checked) {
+      box.textContent = "开启后，连接本机热点的设备把 HTTP/SOCKS5 代理设为「本机热点地址:7890」即可。";
+      return;
+    }
+    try {
+      var r = await shell("lan-info");
+      var ips = (r.out || "").trim().split(/\r?\n/).filter(function (x) { return x.trim().length > 0; });
+      if (ips.length) {
+        box.textContent = "共享地址：" + ips.join(" / ") + "（连接本机热点的设备把 HTTP/SOCKS5 代理设为该地址）";
+      } else {
+        box.textContent = "已开启；未检测到局域网地址。请确认热点已开启，或稍后重新进入设置页。";
+      }
+    } catch (e) {
+      box.textContent = "已开启；读取本机地址失败。热点设备可尝试用 192.168.43.1:7890 或 172.20.10.1:7890。";
+    }
+  }
+
+  async function setNetAuto(enabled) {
+    if (busy) { await loadFlags(); return; }
+    setBusy(true);
+    try {
+      var r = await shell("set-net-auto '" + (enabled ? "1" : "0") + "'");
+      var out = (r.out || "").trim();
+      if (out !== "ok") throw new Error(out || r.err || "保存失败");
+      showBanner(enabled ? "已开启：切换网络后自动重启代理。" : "已关闭：切换网络不自动重启代理。", "ok");
+    } catch (e) {
+      showBanner("保存设置失败：" + (e && e.message ? e.message : e), "error");
+    } finally {
+      setBusy(false);
+      await loadFlags();
+    }
+  }
+
+  async function setHotspot(enabled) {
+    if (busy) { await loadFlags(); return; }
+    setBusy(true);
+    try {
+      var r = await shell("set-hotspot '" + (enabled ? "1" : "0") + "'");
+      var out = (r.out || "").trim();
+      if (out !== "ok") throw new Error(out || r.err || "保存失败");
+      showBanner(enabled ? "热点共享已开启，正在重启代理…" : "热点共享已关闭，正在恢复仅本机代理…", "info");
+      await sleep(2500);
+      await loadState(true);
+    } catch (e) {
+      showBanner("热点共享设置失败：" + (e && e.message ? e.message : e), "error");
+    } finally {
+      setBusy(false);
+      await loadFlags();
+      await loadLanInfo();
+    }
+  }
+
+  async function loadSubUa() {
+    var sel = el("subUa"), custom = el("subUaCustom");
+    if (!sel || !custom) return;
+    try {
+      var r = await shell("get-sub-ua");
+      var ua = (r.out || "").trim();
+      if (ua === BROWSER_UA) {
+        sel.value = "browser";
+        custom.value = "";
+      } else {
+        var known = false;
+        for (var i = 0; i < sel.options.length; i++) {
+          var v = sel.options[i].value;
+          if (v !== "custom" && v !== "browser" && v === ua) {
+            sel.value = v;
+            known = true;
+            break;
+          }
+        }
+        if (!known) {
+          sel.value = "custom";
+          custom.value = ua;
+        } else {
+          custom.value = "";
+        }
+      }
+    } catch (e) { }
+    custom.classList.toggle("hidden", sel.value !== "custom");
+  }
+
+  function subUaValue() {
+    var sel = el("subUa");
+    if (!sel) return "";
+    if (sel.value === "browser") return BROWSER_UA;
+    if (sel.value === "custom") return (el("subUaCustom").value || "").trim();
+    return sel.value;
+  }
+
+  async function loadSubError() {
+    var box = el("subError");
+    if (!box) return;
+    try {
+      var r = await shell("sub-error");
+      var raw = (r.out || "").trim();
+      if (!raw) {
+        box.textContent = "";
+        return;
+      }
+      if (/403/.test(raw)) {
+        raw = "403：订阅链接可能已失效（如返回 token is error）或被 UA 限制。请先在浏览器打开订阅链接确认；失效就到机场后台重新复制，仍不行再切换 UA。\n" + raw;
+      }
+      box.textContent = raw;
+    } catch (e) {
+      box.textContent = "";
+    }
+  }
+
+  async function saveSubUa() {
+    if (busy) return;
+    var ua = subUaValue();
+    if (!ua) {
+      el("subModalMsg").textContent = "请先填写 User-Agent";
+      return;
+    }
+    if (ua.length > 300 || /[\r\n'"]/.test(ua)) {
+      el("subModalMsg").textContent = "User-Agent 不能为空、不能包含换行/引号，且不超过 300 字符";
+      return;
+    }
+    setBusy(true);
+    el("subModalMsg").textContent = "正在保存 UA 并更新订阅…";
+    var before = "";
+    try {
+      var p = await apiGet("/providers/proxies/sub");
+      before = p && p.updatedAt ? String(p.updatedAt) : "";
+    } catch (e) { }
+    try {
+      var r = await shell("set-sub-ua '" + b64url(ua) + "'");
+      var out = (r.out || "").trim();
+      if (out !== "ok") throw new Error(out || r.err || "保存失败");
+      showBanner("已保存 UA，正在重新下载订阅…", "info");
+      var ok = await forceAndWaitProvider(before, 25000);
+      if (ok) {
+        el("subModalMsg").textContent = "UA 已保存，订阅已更新";
+        if (el("subError")) el("subError").textContent = "";
+        showBanner("UA 已保存，订阅已更新。", "ok");
+      } else {
+        el("subModalMsg").textContent = "UA 已保存，但订阅还没有更新";
+        showBanner("订阅还没有更新，请查看错误信息或日志。", "error");
+        await loadSubError();
+      }
+      await loadState(true);
+      await loadSubUa();
+    } catch (e) {
+      el("subModalMsg").textContent = "保存 UA 失败：" + (e && e.message ? e.message : e);
+      showBanner("保存 UA 失败：" + (e && e.message ? e.message : e), "error");
+      await loadSubError();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function openSubModal() {
     if (busy) return;
     el("subModal").classList.remove("hidden");
     el("subModalMsg").textContent = "";
     el("newSubUrl").value = "";
     await refreshSubList();
+    await loadSubUa();
+    await loadSubError();
   }
 
   function closeSubModal() {
@@ -1321,9 +1635,14 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
       tested = false;
       el("subModalMsg").textContent = "已保存，正在重启代理并下载新订阅…";
       showBanner("已保存，正在重启代理并下载新订阅…", "info");
-      var ok = await waitProviderChange(before, 30000, 3500);
-      if (ok) showBanner("订阅已生效，节点列表已更新。", "ok");
-      else showBanner("订阅暂时没加载出来，请查看日志。", "error");
+      var ok = await forceAndWaitProvider(before, 25000);
+      if (ok) {
+        showBanner("订阅已生效，节点列表已更新。", "ok");
+        if (el("subError")) el("subError").textContent = "";
+      } else {
+        showBanner("订阅暂时没加载出来，请查看错误信息或日志。", "error");
+        await loadSubError();
+      }
       await loadSubUrl();
       refreshSubList();
       refreshConnectionStatus(true);
@@ -1355,23 +1674,27 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
       var ok = await waitProviderChange(before, 25000, 300);
       if (ok) {
         el("subModalMsg").textContent = "订阅已更新";
+        if (el("subError")) el("subError").textContent = "";
         showBanner("订阅已更新。", "ok");
       } else {
         el("subModalMsg").textContent = "订阅更新超时，可以点「重启代理」后重试";
         showBanner("订阅更新超时，可以点「重启代理」后重试。", "error");
+        await loadSubError();
       }
     } catch (e) {
       try {
         await shell("refresh");
         el("subModalMsg").textContent = "已重启代理来拉取订阅…";
         showBanner("已重启代理来拉取订阅…", "info");
-        var ok2 = await waitProviderChange(before, 30000, 3500);
+        var ok2 = await forceAndWaitProvider(before, 25000);
         if (ok2) {
           el("subModalMsg").textContent = "订阅已更新";
+          if (el("subError")) el("subError").textContent = "";
           showBanner("订阅已更新。", "ok");
         } else {
           el("subModalMsg").textContent = "订阅更新超时，请查看日志";
           showBanner("订阅更新超时，请查看日志。", "error");
+          await loadSubError();
         }
       } catch (e2) {
         el("subModalMsg").textContent = "更新订阅失败：" + (e2 && e2.message ? e2.message : e2);
@@ -1484,6 +1807,20 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
   function init() {
     el("injectTgBtn").addEventListener("click", injectTelegram);
     el("tiktokBtn").addEventListener("click", tiktokUsRegion);
+    el("tabMain").addEventListener("click", function () { if (!busy) showPage("main"); });
+    el("tabSettings").addEventListener("click", function () { if (!busy) showPage("settings"); });
+    el("netAutoRestart").addEventListener("change", function () {
+      if (busy) { this.checked = !this.checked; return; }
+      setNetAuto(this.checked);
+    });
+    el("hotspotProxy").addEventListener("change", function () {
+      if (busy) { this.checked = !this.checked; return; }
+      setHotspot(this.checked);
+    });
+    el("subUa").addEventListener("change", function () {
+      el("subUaCustom").classList.toggle("hidden", this.value !== "custom");
+    });
+    el("saveUaBtn").addEventListener("click", saveSubUa);
     el("appBtn").addEventListener("click", openAppModal);
     el("subListBtn").addEventListener("click", openSubModal);
     el("testBtn").addEventListener("click", speedTest);
@@ -1563,6 +1900,8 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
     }
 
     applyNodeVisibility();
+    showPage("main");
+    loadFlags();
     loadState(true);
     // 不再后台定时轮询：所有 root 命令串行执行，回到页面时才更新一次
     document.addEventListener("visibilitychange", function () {

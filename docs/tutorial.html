@@ -24,7 +24,7 @@
   <main class="wrap section" style="padding-top:44px">
     <div class="pill">教程 · Nano → SSQ</div>
     <h2 style="margin-top:16px">Nano 2 元订阅导入 SSQ，不用开 VPN 也能常驻代理</h2>
-    <p class="sub">下面这段可直接复制。按钮名称按 Nano 网页控制台和 SSQ v2.9 的实际界面编写；价格、入口和活动以页面为准。</p>
+    <p class="sub">下面这段可直接复制。按钮名称按 Nano 网页控制台和 SSQ v3.1 的实际界面编写；价格、入口和活动以页面为准。</p>
 
     <div class="copybar">
       <span class="meta">完整教程</span>
@@ -33,7 +33,7 @@
     <pre id="tutorialText" class="copytext">【教程】Nano 2 元订阅导入 SSQ，不用开 VPN 也能常驻代理
 
 适用：已安装 KernelSU 的 arm64 安卓手机
-准备：Nano 账号；SSQ v2.9 模块（如已安装，可跳过「二、1」）
+准备：Nano 账号；SSQ v3.1 模块（如已安装，可跳过「二、1」）
 
 一、购买 Nano 订阅
 1. 打开 Nano 客户端，或 Nano 发布页：https://nanoapi.github.io （会自动跳转最新地址），注册并登录。
@@ -47,7 +47,7 @@
    * 用 Nano App 购买的，用同一账号登录网页控制台，也能复制这条链接。
 
 二、导入 SSQ
-1. 安装 SSQ v2.9 模块（KernelSU 管理器 → 模块 → 安装本地 zip），装完重启手机。
+1. 安装 SSQ v3.1 模块（KernelSU 管理器 → 模块 → 安装本地 zip），装完重启手机。
 2. 打开 KernelSU 管理器 → 模块 → SSQ → WebUI。
 3. 点「订阅管理」→ 把刚复制的链接粘贴到「订阅链接」→ 点「保存并应用」。
 4. 等提示「订阅已生效，节点列表已更新」，关闭弹窗。
@@ -57,7 +57,7 @@
 三、不用 VPN，后台常驻
 - SSQ 是 KernelSU 模块：开机自动启动、后台常驻；不用每次开 VPN，也不用开着 Nano 客户端。
 - 只让 Telegram 走：点顶部「注入 Telegram」，按提示打开 Telegram，确认能联网。
-- 让其他 App 走：页面最下方「关于模块」→「代理应用」→「用户应用」→ 勾选要走的 App → 点「应用」。
+- 让其他 App 走：底部「设置」→「代理应用」→「用户应用」→ 勾选要走的 App → 点「应用」。
   没勾的 App 会直连；点「全部取消」再点「应用」，就会关闭代理。
 - 想让常用 App 都走：把要用的用户应用都勾上即可；系统应用不要乱勾（设置、系统界面等）。
 - 已经点过「注入 Telegram」的话，不用再把 Telegram 加进代理应用；两种方式二选一。

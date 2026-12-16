@@ -7,6 +7,7 @@ MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
 TEMPLATE="$MODDIR/config.template.yaml"
 SUBURL_FILE="$DATA/sub_url.txt"
+SUB_UA_FILE="$DATA/sub_ua.txt"
 APPS_FILE="$DATA/tun_apps.txt"
 CFG="$DATA/config.yaml"
 
@@ -34,12 +35,44 @@ if printf '%s' "$URL" | grep -q '\\'; then
 fi
 
 ESC=$(printf '%s' "$URL" | sed 's/[\\&|]/\\&/g') || exit 1
+
+SUB_UA=""
+if [ -f "$SUB_UA_FILE" ]; then
+    SUB_UA=$(cat "$SUB_UA_FILE" 2>/dev/null)
+else
+    SUB_UA="ClashMetaForAndroid/2.11.38"
+fi
+SUB_UA=$(printf '%s' "$SUB_UA" | tr -d '\r\n')
+[ -n "$SUB_UA" ] || SUB_UA="ClashMetaForAndroid/2.11.38"
+ESC_UA=$(printf '%s' "$SUB_UA" | sed 's/[\\&|]/\\&/g') || exit 1
+
+ALLOW_LAN="false"
+BIND_ADDRESS="127.0.0.1"
+HOTSPOT="0"
+if [ -f "$DATA/hotspot" ]; then
+    HOTSPOT=$(cat "$DATA/hotspot" 2>/dev/null)
+fi
+if [ "$HOTSPOT" = "1" ]; then
+    ALLOW_LAN="true"
+    BIND_ADDRESS="'*'"
+fi
 TMP="$CFG.tmp"
-if ! sed "s|__SUB_URL__|$ESC|g" "$TEMPLATE" > "$TMP"; then
+if ! sed "s|__SUB_URL__|$ESC|g; s|__ALLOW_LAN__|$ALLOW_LAN|g; s|__BIND_ADDRESS__|$BIND_ADDRESS|g; s|__SUB_UA__|$ESC_UA|g" "$TEMPLATE" > "$TMP"; then
     rm -f "$TMP"
     echo "build config failed" >&2
     exit 1
 fi
+if [ "$HOTSPOT" = "1" ]; then
+    {
+        printf '\nlan-allowed-ips:\n'
+        printf '  - 127.0.0.0/8\n'
+        printf '  - 10.0.0.0/8\n'
+        printf '  - 172.16.0.0/12\n'
+        printf '  - 192.168.0.0/16\n'
+        printf '  - "::1/128"\n'
+    } >> "$TMP"
+fi
+
 # 勾选了应用就追加 root TUN 段，只路由这些应用的流量
 if [ -s "$APPS_FILE" ]; then
     LIST_TMP="$DATA/.tun_packages.$$"

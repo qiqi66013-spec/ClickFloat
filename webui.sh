@@ -9,6 +9,9 @@ PIDFILE="$DATA/mihomo.pid"
 SUBURL_FILE="$DATA/sub_url.txt"
 LIST_FILE="$DATA/sub_list.txt"
 APPS_FILE="$DATA/tun_apps.txt"
+SUB_UA_FILE="$DATA/sub_ua.txt"
+NET_AUTO_FILE="$DATA/net_auto_restart"
+HOTSPOT_FILE="$DATA/hotspot"
 API_HOST=${TGPROXY_API_HOST:-127.0.0.1}
 API_PORT=${TGPROXY_API_PORT:-9095}
 
@@ -66,6 +69,19 @@ restart_service() {
     fi
     kill_core
     return 0
+}
+
+
+sub_ua_default() {
+    printf '%s' 'ClashMetaForAndroid/2.11.38'
+}
+
+sub_ua_read() {
+    if [ -f "$SUB_UA_FILE" ]; then
+        cat "$SUB_UA_FILE" 2>/dev/null
+    else
+        sub_ua_default
+    fi
 }
 
 validate_url() {
@@ -322,12 +338,15 @@ case "$cmd" in
         if ! list_has "$URL"; then
             printf '%s\n' "$URL" >> "$LIST_FILE"
         fi
+        oldurl=$(cat "$SUBURL_FILE" 2>/dev/null)
         printf '%s\n' "$URL" > "$SUBURL_FILE"
         if ! rebuild; then
             echo "config error"
             exit 1
         fi
-        rm -f "$DATA/sub.yaml"
+        if [ "$oldurl" != "$URL" ]; then
+            rm -f "$DATA/sub.yaml"
+        fi
         restart_service
         echo "ok"
         ;;
@@ -436,7 +455,6 @@ case "$cmd" in
         exit 0
         ;;
     refresh)
-        rm -f "$DATA/sub.yaml"
         restart_service
         echo "ok"
         ;;
@@ -446,6 +464,71 @@ case "$cmd" in
         ;;
     log)
         tail -n 80 "$DATA/core.log" 2>/dev/null
+        ;;
+    get-flags)
+        v=$(cat "$NET_AUTO_FILE" 2>/dev/null)
+        case "$v" in 0) echo "net_auto=0" ;; *) echo "net_auto=1" ;; esac
+        v=$(cat "$HOTSPOT_FILE" 2>/dev/null)
+        [ "$v" = "1" ] && echo "hotspot=1" || echo "hotspot=0"
+        ;;
+    set-net-auto)
+        v=${2:-}
+        case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
+        printf '%s' "$v" > "$NET_AUTO_FILE"
+        echo "ok"
+        ;;
+    set-hotspot)
+        v=${2:-}
+        case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
+        old=$(cat "$HOTSPOT_FILE" 2>/dev/null)
+        printf '%s' "$v" > "$HOTSPOT_FILE"
+        if [ -s "$SUBURL_FILE" ]; then
+            if ! rebuild; then
+                printf '%s' "$old" > "$HOTSPOT_FILE"
+                echo "config error"
+                exit 1
+            fi
+            restart_service
+        fi
+        echo "ok"
+        ;;
+    lan-info)
+        ip -4 addr show 2>/dev/null | awk '/inet /{print $2}' | cut -d/ -f1 | grep -E '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)' | sort -u | sed 's/$/:7890/'
+        ;;
+    get-sub-ua)
+        sub_ua_read
+        ;;
+    set-sub-ua)
+        b64=${2:-}
+        if [ -z "$b64" ]; then
+            echo "missing ua"
+            exit 1
+        fi
+        ua=$(decode_b64 "$b64")
+        ua=$(printf '%s' "$ua" | tr -d '\r\n')
+        if [ -z "$ua" ]; then
+            echo "empty ua"
+            exit 1
+        fi
+        if [ "${#ua}" -gt 300 ]; then
+            echo "ua too long"
+            exit 1
+        fi
+        case "$ua" in
+            *"'"*|*'"'*|*\\*) echo "invalid ua"; exit 1 ;;
+        esac
+        printf '%s' "$ua" > "$SUB_UA_FILE"
+        if [ -s "$SUBURL_FILE" ]; then
+            if ! rebuild; then
+                echo "config error"
+                exit 1
+            fi
+            restart_service
+        fi
+        echo "ok"
+        ;;
+    sub-error)
+        grep -E 'sub pull error|initial proxy provider sub error|proxy provider.*error|403 Forbidden|404 Not Found' "$DATA/core.log" 2>/dev/null | tail -n 5
         ;;
     tiktok-apply) cmd_tiktok_apply; exit $? ;;
     tiktok-apply-quiet) out=$(cmd_tiktok_apply 2>/dev/null); printf '%s\n' "$out"; exit 0 ;;

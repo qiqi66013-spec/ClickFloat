@@ -31,11 +31,11 @@
       <h1>声声柒代理 <span>SSQ</span></h1>
       <p class="lead">把 mihomo 装进 KernelSU。订阅导入、节点测速、按应用 root TUN 分流和 Telegram 一键注入，都放在一个本地 WebUI 里。</p>
       <div class="actions">
-        <a id="downloadBtn" class="btn primary" href="https://github.com/qiqi66013-spec/ClickFloat/releases/latest" target="_blank" rel="noopener">下载最新版 <span id="versionLabel">v2.9</span></a>
+        <a id="downloadBtn" class="btn primary" href="https://github.com/qiqi66013-spec/ClickFloat/releases/latest" target="_blank" rel="noopener">下载最新版 <span id="versionLabel">v3.1</span></a>
         <a class="btn" href="https://github.com/qiqi66013-spec/ClickFloat" target="_blank" rel="noopener">查看源码</a>
         <a class="btn" href="tutorial.html">Nano 2 元订阅教程</a>
       </div>
-      <p id="downloadMeta" class="meta">当前版本 v2.9 · 附件 SSQ-v2.9.zip · 安装前请确认设备为 arm64 且已安装 KernelSU</p>
+      <p id="downloadMeta" class="meta">当前版本 v3.1 · 附件 SSQ-v3.1.zip · 安装前请确认设备为 arm64 且已安装 KernelSU</p>
     </section>
 
     <section id="features" class="wrap section">
@@ -48,6 +48,9 @@
         <div class="card"><div class="ico">⚡</div><h3>节点测速</h3><p>展开节点列表、测延迟、点选切换，默认自动选择延迟最低的节点。</p></div>
         <div class="card"><div class="ico">✈️</div><h3>注入 Telegram</h3><p>一键把本地代理写入 Telegram 并打开，同时检测当前节点是否可用。</p></div>
         <div class="card"><div class="ico">🔄</div><h3>开机自启 + 巡检</h3><p>服务自启，后台连续检测失败会自动重启内核；WebUI 完全在本地，代理异常也能操作。</p></div>
+        <div class="card"><div class="ico">🌐</div><h3>切换网络自动重启</h3><p>Wi-Fi / 移动数据切换后自动重启 mihomo，减少断网后的连接失效。</p></div>
+        <div class="card"><div class="ico">📶</div><h3>热点共享代理</h3><p>开启后，连接本机热点的设备把 HTTP/SOCKS5 代理设为手机热点网关:7890 即可共享代理。</p></div>
+        <div class="card"><div class="ico">🔄</div><h3>订阅 UA 兼容</h3><p>订阅请求可切换 User-Agent，保留缓存；遇到 403 会提示检查订阅链接是否失效。</p></div>
       </div>
     </section>
 
@@ -60,7 +63,7 @@
           <li><strong>打开 WebUI</strong><span>KernelSU 管理器 → 模块 → SSQ → WebUI。</span></li>
           <li><strong>导入订阅</strong><span>点「订阅管理」，粘贴自己的订阅链接，点「保存并应用」，等待订阅生效。</span></li>
           <li><strong>选择节点</strong><span>点「展开」→「测速」，选择延迟低的节点；不选则默认自动选择。</span></li>
-          <li><strong>开始使用</strong><span>Telegram 用「注入 Telegram」；其他 App 在「关于模块」→「代理应用」里勾选后点「应用」。之后模块开机自启，无需再打开 VPN。</span></li>
+          <li><strong>开始使用</strong><span>Telegram 用「注入 Telegram」；其他 App 在底部「设置」→「代理应用」里勾选后点「应用」。之后模块开机自启，无需再打开 VPN。</span></li>
         </ol>
         <div class="card">
           <h3>Nano 2 元订阅怎么导入？</h3>

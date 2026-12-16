@@ -1,10 +1,11 @@
 mixed-port: 7890
-allow-lan: false
-bind-address: 127.0.0.1
+allow-lan: __ALLOW_LAN__
+bind-address: __BIND_ADDRESS__
 mode: rule
 log-level: info
 ipv6: true
 external-controller: 127.0.0.1:9095
+global-ua: '__SUB_UA__'
 profile:
   store-selected: true
   store-fake-ip: false

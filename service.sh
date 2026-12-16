@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# SSQ v2.9: 开机后运行 mihomo（Telegram 本地 SOCKS5 代理 127.0.0.1:7890）
+# SSQ v3.1: 开机后运行 mihomo（Telegram 本地 SOCKS5 代理 127.0.0.1:7890）
 export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
@@ -93,6 +93,53 @@ health_ok() {
     return 1
 }
 
+provider_has_nodes() {
+    [ -n "$BB" ] || return 1
+    body=$("$BB" wget -q -T 4 -O - "http://127.0.0.1:9095/providers/proxies/sub" 2>/dev/null)
+    [ -n "$body" ] || return 1
+    printf '%s' "$body" | grep -q '"proxies": *\[' || return 1
+    printf '%s' "$body" | grep -q '"proxies": *\[\]' && return 1
+    return 0
+}
+
+# 读取当前默认网络（Wi-Fi/移动数据）；用于切换网络后自动重启代理
+net_sig() {
+    sig=$(dumpsys connectivity 2>/dev/null | sed -n 's/^[[:space:]]*Active default network:[[:space:]]*//p' | head -n 1)
+    [ -n "$sig" ] || sig="none"
+    printf '%s' "$sig"
+}
+
+# 开关打开时监视默认网络变化；变化后杀掉当前内核，由主循环重启
+net_watch() {
+    target="$1"
+    last=""
+    first=1
+    while [ -d "/proc/$target" ]; do
+        sleep 8
+        [ -d "/proc/$target" ] || return 0
+        flag=$(cat "$DATA/net_auto_restart" 2>/dev/null)
+        if [ "$flag" = "0" ]; then
+            last=""
+            first=1
+            continue
+        fi
+        sig=$(net_sig)
+        if [ "$first" = "1" ]; then
+            last="$sig"
+            first=0
+            continue
+        fi
+        if [ "$sig" != "$last" ]; then
+            if [ "$sig" != "none" ]; then
+                echo "[$(date)] network changed: [$last] -> [$sig], restart core" >> "$LOG"
+                kill "$target" 2>/dev/null
+                return 0
+            fi
+            last="$sig"
+        fi
+    done
+}
+
 # 内核起来后：
 # 1) 检查订阅 provider 是否真的拉到节点；为空就重启内核重拉。
 # 2) 启动后连续检测两次实际连通性；两次都失败就自动重启内核（等价于后台点「重启代理」）。
@@ -106,27 +153,24 @@ watch_core() {
     provider_ok=0
     while [ "$i" -lt 4 ]; do
         [ -d "/proc/$target" ] || return 0
-        body=""
-        if [ -n "$BB" ]; then
-            body=$("$BB" wget -q -T 4 -O - "http://127.0.0.1:9095/providers/proxies/sub" 2>/dev/null)
-        fi
-        if [ -n "$body" ]; then
-            if printf '%s' "$body" | grep -q '"proxies": *\['; then
-                if ! printf '%s' "$body" | grep -q '"proxies": *\[\]'; then
-                    provider_ok=1
-                    break
-                fi
-            fi
+        if provider_has_nodes; then
+            provider_ok=1
+            break
         fi
         sleep 8
         i=$((i + 1))
     done
     if [ "$provider_ok" != "1" ]; then
-        if [ -d "/proc/$target" ]; then
-            echo "[$(date)] provider empty, restart core" >> "$LOG"
+        echo "[$(date)] provider empty, wait 90s before restart" >> "$LOG"
+        sleep 90
+        [ -d "/proc/$target" ] || return 0
+        if provider_has_nodes; then
+            provider_ok=1
+        else
+            echo "[$(date)] provider still empty, restart core" >> "$LOG"
             kill "$target" 2>/dev/null
+            return 0
         fi
-        return 0
     fi
 
     # 开机后连续检测两次实际连接
@@ -221,6 +265,8 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
         watch_core "$mpid" &
         wpid=$!
     fi
+    net_watch "$mpid" &
+    npid=$!
     sleep 2
     {
         echo "time=$(date)"
@@ -234,6 +280,9 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
     wait "$mpid"
     if [ -n "$wpid" ]; then
         kill "$wpid" 2>/dev/null
+    fi
+    if [ -n "$npid" ]; then
+        kill "$npid" 2>/dev/null
     fi
     rm -f "$PIDFILE"
     sleep 3
