@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://qiqi66013-spec.github.io/ClickFloat/sitemap.xml

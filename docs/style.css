@@ -111,3 +111,9 @@ code { background: rgba(148, 197, 235, .14); padding: 2px 6px; border-radius: 6p
   border: 1px solid var(--line); border-radius: 14px; padding: 18px;
   background: rgba(7, 17, 31, .6); color: #d9e7f3; font-family: inherit; font-size: .95rem; line-height: 1.75;
 }
+
+/* Tutorial page headings and lists */
+.section h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.2; margin: 18px 0 14px; letter-spacing: .2px; }
+.section ul { padding-left: 1.25em; color: var(--muted); margin: 10px 0 0; }
+.section ul li { margin: 6px 0; }
+.section ul strong { color: var(--text); }
