@@ -1,4 +1,4 @@
-SSQ v3.1（KernelSU 模块）
+SSQ v3.2（KernelSU 模块）
 作者：ssq
 
 作用：开机后在 Android 里以 root 运行 mihomo，提供
@@ -17,7 +17,7 @@ WebUI 功能（KernelSU 管理器 → 模块 → SSQ → WebUI）：
 - 订阅：订阅链接收纳在「订阅管理」里，可以保存多个订阅链接，添加 / 使用 / 删除；
   「更新订阅」立即拉取，每 6 小时自动更新。订阅请求可切换 User-Agent（默认
   ClashMetaForAndroid/2.11.38）；订阅失败会显示 403 等错误线索；已下载的订阅缓存会保留，
-  不会因为一次拉取失败就清空。
+  不会因为一次拉取失败就清空。当前正在使用的订阅也可以删除；删除当前订阅会停止代理。
   如果提示 403 / token is error，说明订阅链接本身已失效（过期、被重置或流量用完），
   需要到机场后台重新复制订阅链接；切换 UA 只能解决 UA 被拒的情况。
 - 节点：节点列表默认收起，点「展开」查看；点「测速」测当前分组的全部节点，
@@ -25,8 +25,12 @@ WebUI 功能（KernelSU 管理器 → 模块 → SSQ → WebUI）：
 - 状态：只有当前节点实际连接成功时才显示「代理在线」；未连接时不显示文字。
 - 注入 Telegram：标题右边的「注入 Telegram」按钮会直接把 127.0.0.1:7890 注入 Telegram
   并打开 Telegram，同时检测当前节点是否连得通。
-- 底部有两个标签：「代理」和「设置」。设置页包含「切换网络自动重启代理」「热点共享代理」
-  两个开关，以及「代理应用」「加入频道」「版本更新」三个按钮。
+- 底部有两个标签：「代理」和「设置」。设置页同一张卡片包含「切换网络自动重启代理」
+  「热点共享代理」两个开关，以及「代理应用」「加入频道」「版本更新」三个按钮。
+- 主页日志上方有「快捷」卡片：「TikTok 切换运营商」和「机场地址」。
+  「TikTok 切换运营商」可选择 40 个国家/运营商（美国 AT&T、英国 Vodafone、日本 NTT Docomo 等），
+  写入对应系统地区/语言/时区/运营商属性并重启 TikTok；需要对应地区的节点。
+  「机场地址」右侧标注「2元一月速度杠杠的」，点击用浏览器打开该地址。
 - 代理应用：在底部「设置」页里点「代理应用」勾选需要走代理的应用后点「应用」。
   应用分为「用户应用 / 系统应用」两组；「已选应用」按钮可以查看当前勾选了哪些应用，
   每个已选应用后面可以单独点「取消」。点「取消」会立即保存并重启 TUN，被取消的应用
@@ -61,6 +65,8 @@ WebUI 功能（KernelSU 管理器 → 模块 → SSQ → WebUI）：
   /data/adb/tgproxy/hotspot         热点共享开关（1 开启）
   /data/adb/tgproxy/net_auto_restart 切换网络自动重启开关（0 关闭，默认开启）
   /data/adb/tgproxy/tun_apps.txt    勾选走代理的应用包名
+  /data/adb/tgproxy/tiktok.props    当前 TikTok 运营商属性
+  /data/adb/tgproxy/tiktok.country  当前 TikTok 国家代码
   /data/adb/tgproxy/config.yaml     当前生成的配置
   /data/adb/tgproxy/core.log        内核日志
   /sdcard/Download/DSH-Go/tgproxy-status.txt  每次启动时的状态快照

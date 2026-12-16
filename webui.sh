@@ -136,9 +136,18 @@ ensure_list() {
 }
 
 
-# ===== TikTok 美国地区 / 运营商 =====
+# ===== TikTok 地区 / 运营商 =====
 RP_FILE="$DATA/tiktok.props"
+TIKTOK_COUNTRY_FILE="$DATA/tiktok.country"
+TIKTOK_PROFILES="$MODDIR/tiktok-profiles.txt"
 TIKTOK_PKGS="com.ss.android.ugc.trill com.zhiliaoapp.musically com.ss.android.ugc.aweme"
+TIKTOK_DEVICE_PROPS='ro.product.brand=US
+ro.product.manufacturer=US
+ro.product.model=SM-S928U
+ro.product.device=SM-S928U
+ro.product.name=SM-S928U
+ro.build.product=SM-S928U
+'
 
 find_resetprop() {
     for p in /data/adb/ksu/bin/resetprop /data/adb/magisk/resetprop \
@@ -166,35 +175,9 @@ set_prop_any() {
     setprop "$key" "$val" >/dev/null 2>&1
 }
 
-# 美国运营商属性（AT&T），TikTok 会读取这些值判断地区和运营商
-TIKTOK_US_PROPS='ro.product.brand=US
-ro.product.manufacturer=US
-ro.product.model=SM-S928U
-ro.product.device=SM-S928U
-ro.product.name=SM-S928U
-ro.build.product=SM-S928U
-ro.product.locale=en-US
-ro.product.locale.language=en
-ro.product.locale.region=US
-persist.sys.locale=en-US
-persist.sys.language=en
-persist.sys.country=US
-persist.sys.timezone=America/New_York
-gsm.sim.operator.alpha=AT&T
-gsm.sim.operator.numeric=310410
-gsm.operator.alpha=AT&T
-gsm.operator.numeric=310410
-gsm.operator.iso-country=us
-gsm.sim.operator.iso-country=us
-gsm.current.phone-type=1
-gsm.network.type=LTE
-gsm.operator.isroaming=false
-'
-
-cmd_tiktok_apply() {
+apply_tiktok_props() {
+    [ -f "$RP_FILE" ] || return 0
     rp=$(find_resetprop || true)
-    printf '%s' "$TIKTOK_US_PROPS" > "$RP_FILE"
-    chmod 600 "$RP_FILE" 2>/dev/null
     while IFS='=' read -r k v; do
         [ -n "$k" ] || continue
         case "$k" in
@@ -202,16 +185,71 @@ cmd_tiktok_apply() {
         esac
         set_prop_any "$k" "$v" "$rp" || true
     done < "$RP_FILE"
+    return 0
+}
+
+cmd_tiktok_profiles() {
+    [ -f "$TIKTOK_PROFILES" ] && cat "$TIKTOK_PROFILES"
+}
+
+cmd_tiktok_apply() {
+    code=${1:-}
+    case "$code" in
+        ''|*[!a-z0-9]*) echo "invalid country"; return 1 ;;
+    esac
+    [ -f "$TIKTOK_PROFILES" ] || { echo "missing profiles"; return 1; }
+    line=$(awk -F'|' -v c="$code" '$1==c {print; exit}' "$TIKTOK_PROFILES" 2>/dev/null)
+    [ -n "$line" ] || { echo "unknown country"; return 1; }
+    IFS='|' read -r pcode pname pcarrier pmcc plocale ptz <<EOF
+$line
+EOF
+    [ -n "$pcode" ] || { echo "bad profile"; return 1; }
+    lang=${plocale%%-*}
+    region=${plocale##*-}
+    tmp="$RP_FILE.$$"
+    {
+        printf '%s' "$TIKTOK_DEVICE_PROPS"
+        printf 'ro.product.locale=%s\n' "$plocale"
+        printf 'ro.product.locale.language=%s\n' "$lang"
+        printf 'ro.product.locale.region=%s\n' "$region"
+        printf 'persist.sys.locale=%s\n' "$plocale"
+        printf 'persist.sys.language=%s\n' "$lang"
+        printf 'persist.sys.country=%s\n' "$region"
+        printf 'persist.sys.timezone=%s\n' "$ptz"
+        printf 'gsm.sim.operator.alpha=%s\n' "$pcarrier"
+        printf 'gsm.sim.operator.numeric=%s\n' "$pmcc"
+        printf 'gsm.operator.alpha=%s\n' "$pcarrier"
+        printf 'gsm.operator.numeric=%s\n' "$pmcc"
+        printf 'gsm.operator.iso-country=%s\n' "$pcode"
+        printf 'gsm.sim.operator.iso-country=%s\n' "$pcode"
+        printf 'gsm.current.phone-type=1\n'
+        printf 'gsm.network.type=LTE\n'
+        printf 'gsm.operator.isroaming=false\n'
+    } > "$tmp" || { rm -f "$tmp"; echo "write failed"; return 1; }
+    chmod 600 "$tmp" 2>/dev/null
+    if ! mv -f "$tmp" "$RP_FILE"; then
+        rm -f "$tmp"
+        echo "write failed"
+        return 1
+    fi
+    printf '%s' "$pcode" > "$TIKTOK_COUNTRY_FILE" 2>/dev/null
+    apply_tiktok_props
     for pkg in $TIKTOK_PKGS; do
         am force-stop "$pkg" >/dev/null 2>&1
     done
-    # 打开 TikTok（若已安装）
     for pkg in $TIKTOK_PKGS; do
         if pm path "$pkg" >/dev/null 2>&1; then
             monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
             break
         fi
     done
+    echo "ok"
+}
+
+# 开机时只恢复上次选中的属性，不重新打开 TikTok
+cmd_tiktok_reapply() {
+    [ -f "$RP_FILE" ] || return 0
+    apply_tiktok_props
     echo "ok"
 }
 
@@ -231,6 +269,7 @@ cmd_tiktok_restore() {
         done < "$RP_FILE"
         rm -f "$RP_FILE" 2>/dev/null
     fi
+    rm -f "$TIKTOK_COUNTRY_FILE" 2>/dev/null
     for pkg in $TIKTOK_PKGS; do
         am force-stop "$pkg" >/dev/null 2>&1
     done
@@ -249,7 +288,11 @@ cmd_tiktok_status() {
     else
         echo "resetprop=0"
     fi
-    echo "brand=$(getprop ro.product.brand 2>/dev/null)"
+    sel=$(cat "$TIKTOK_COUNTRY_FILE" 2>/dev/null)
+    if [ -z "$sel" ] && [ -f "$RP_FILE" ]; then
+        sel="us"
+    fi
+    echo "selected=$sel"
     echo "operator=$(getprop gsm.operator.alpha 2>/dev/null)"
     echo "country=$(getprop persist.sys.country 2>/dev/null)"
 }
@@ -299,10 +342,6 @@ case "$cmd" in
         ensure_list
         active=$(cat "$SUBURL_FILE" 2>/dev/null)
         active=$(printf '%s' "$active" | tr -d '\r')
-        if [ "$URL" = "$active" ]; then
-            echo "active"
-            exit 1
-        fi
         tmp="$LIST_FILE.$$"
         : > "$tmp"
         found=0
@@ -315,7 +354,13 @@ case "$cmd" in
         done < "$LIST_FILE"
         if [ "$found" = 1 ]; then
             mv -f "$tmp" "$LIST_FILE"
-            echo "ok"
+            if [ "$URL" = "$active" ]; then
+                rm -f "$SUBURL_FILE" "$DATA/sub.yaml" "$DATA/sub.yaml.bak"
+                restart_service
+                echo "ok_active"
+            else
+                echo "ok"
+            fi
         else
             rm -f "$tmp"
             echo "missing"
@@ -530,10 +575,11 @@ case "$cmd" in
     sub-error)
         grep -E 'sub pull error|initial proxy provider sub error|proxy provider.*error|403 Forbidden|404 Not Found' "$DATA/core.log" 2>/dev/null | tail -n 5
         ;;
-    tiktok-apply) cmd_tiktok_apply; exit $? ;;
-    tiktok-apply-quiet) out=$(cmd_tiktok_apply 2>/dev/null); printf '%s\n' "$out"; exit 0 ;;
+    tiktok-apply) cmd_tiktok_apply "${2:-}"; exit $? ;;
+    tiktok-reapply) cmd_tiktok_reapply; exit $? ;;
     tiktok-restore) cmd_tiktok_restore; exit $? ;;
     tiktok-status) cmd_tiktok_status; exit $? ;;
+    tiktok-profiles) cmd_tiktok_profiles ;;
     *)
         echo "unknown command"
         exit 1

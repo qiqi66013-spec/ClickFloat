@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# SSQ v3.1: 开机后运行 mihomo（Telegram 本地 SOCKS5 代理 127.0.0.1:7890）
+# SSQ v3.2: 开机后运行 mihomo（Telegram 本地 SOCKS5 代理 127.0.0.1:7890）
 export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
@@ -66,7 +66,7 @@ mkdir -p /sdcard/Download/DSH-Go 2>/dev/null
 
 # v3.0: 开机时恢复已启用的 TikTok 美国地区/运营商属性
 if [ -f "$DATA/tiktok.props" ]; then
-    TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" tiktok-apply >/dev/null 2>&1
+    TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" tiktok-reapply >/dev/null 2>&1
 fi
 
 # 网络是否可用（开机后可能还要等几秒才有网）
