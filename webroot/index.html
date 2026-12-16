@@ -419,7 +419,7 @@ button.country-btn.selected {
       <button id="channelBtn" type="button">加入频道</button>
       <button id="updateBtn" class="primary" type="button">版本更新</button>
     </div>
-    <div class="hint" style="text-align:center">SSQ v3.3</div>
+    <div class="hint" style="text-align:center">SSQ v3.4</div>
   </section>
 
 
@@ -429,10 +429,11 @@ button.country-btn.selected {
         <h2 id="tiktokModalTitle">TikTok 切换运营商</h2>
         <button id="tiktokModalClose" class="ghost small" type="button">关闭</button>
       </div>
-      <div class="hint">选择国家/运营商后会修改系统地区、语言、时区和 SIM 运营商属性，并重启 TikTok。请保持 SSQ 代理在线，并选择对应地区的节点。</div>
+      <div class="hint">选择国家/运营商后会修改系统地区、语言和 SIM 运营商属性，并重启 TikTok；不会修改系统时区。如果当前时间不对，可点「恢复北京时间」。请保持 SSQ 代理在线，并选择对应地区的节点。</div>
       <div id="tiktokCountryList" class="country-grid"></div>
       <div class="row">
         <button id="tiktokResetBtn" class="ghost" type="button">恢复默认属性</button>
+        <button id="tiktokTimeBtn" class="ghost" type="button">恢复北京时间</button>
       </div>
       <div id="tiktokModalMsg" class="hint"></div>
     </div>
@@ -531,7 +532,7 @@ button.country-btn.selected {
 
   function setBusy(v) {
     busy = v;
-    ["saveBtn", "refreshBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "tiktokBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "tiktokResetBtn"].forEach(function (id) {
+    ["saveBtn", "refreshBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "tiktokBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "tiktokResetBtn", "tiktokTimeBtn"].forEach(function (id) {
       var b = el(id);
       if (b) b.disabled = v;
     });
@@ -1938,6 +1939,22 @@ button.country-btn.selected {
     }
   }
 
+  async function restoreBeijingTime() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      var r = await shell("tiktok-timezone");
+      var out = (r.out || "").trim();
+      if (out !== "ok") throw new Error(out || "系统没有响应");
+      el("tiktokModalMsg").textContent = "已恢复北京时间（Asia/Shanghai）。";
+      showBanner("已恢复北京时间（Asia/Shanghai）。", "ok");
+    } catch (e) {
+      el("tiktokModalMsg").textContent = "恢复时区失败：" + (e && e.message ? e.message : e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function openAirport() {
     var url = "https://16.76.177.124/auth/register?code=TmcsFIOg";
     try {
@@ -2003,6 +2020,7 @@ button.country-btn.selected {
     el("airportBtn").addEventListener("click", openAirport);
     el("tiktokModalClose").addEventListener("click", closeTiktokModal);
     el("tiktokResetBtn").addEventListener("click", resetTiktokProps);
+    el("tiktokTimeBtn").addEventListener("click", restoreBeijingTime);
     el("tiktokModal").addEventListener("click", function (e) {
       if (e.target === el("tiktokModal")) closeTiktokModal();
     });

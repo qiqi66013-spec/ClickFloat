@@ -181,6 +181,7 @@ apply_tiktok_props() {
     while IFS='=' read -r k v; do
         [ -n "$k" ] || continue
         case "$k" in
+            persist.sys.timezone) continue ;;
             \#*) continue ;;
         esac
         set_prop_any "$k" "$v" "$rp" || true
@@ -215,7 +216,6 @@ EOF
         printf 'persist.sys.locale=%s\n' "$plocale"
         printf 'persist.sys.language=%s\n' "$lang"
         printf 'persist.sys.country=%s\n' "$region"
-        printf 'persist.sys.timezone=%s\n' "$ptz"
         printf 'gsm.sim.operator.alpha=%s\n' "$pcarrier"
         printf 'gsm.sim.operator.numeric=%s\n' "$pmcc"
         printf 'gsm.operator.alpha=%s\n' "$pcarrier"
@@ -259,6 +259,7 @@ cmd_tiktok_restore() {
         while IFS='=' read -r k v; do
             [ -n "$k" ] || continue
             case "$k" in
+                persist.sys.timezone) continue ;;
                 \#*) continue ;;
             esac
             if [ -n "$rp" ]; then
@@ -273,6 +274,12 @@ cmd_tiktok_restore() {
     for pkg in $TIKTOK_PKGS; do
         am force-stop "$pkg" >/dev/null 2>&1
     done
+    echo "ok"
+}
+
+cmd_tiktok_timezone() {
+    rp=$(find_resetprop || true)
+    set_prop_any persist.sys.timezone Asia/Shanghai "$rp" || true
     echo "ok"
 }
 
@@ -580,6 +587,7 @@ case "$cmd" in
     tiktok-restore) cmd_tiktok_restore; exit $? ;;
     tiktok-status) cmd_tiktok_status; exit $? ;;
     tiktok-profiles) cmd_tiktok_profiles ;;
+    tiktok-timezone) cmd_tiktok_timezone; exit $? ;;
     *)
         echo "unknown command"
         exit 1
