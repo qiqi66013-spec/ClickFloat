@@ -267,7 +267,6 @@ button.country-btn.selected {
   <header>
     <h1>SSQ</h1>
     <div class="header-actions">
-      <button id="injectTgBtn" class="applybtn" type="button">注入 Telegram</button>
       <span id="statusPill" class="pill hidden"></span>
     </div>
   </header>
@@ -304,6 +303,10 @@ button.country-btn.selected {
     <div class="quick-row">
       <button id="tiktokBtn" class="primary" type="button">TikTok 切换运营商</button>
       <span id="tiktokNow" class="quick-note">当前：读取中…</span>
+    </div>
+    <div class="quick-row">
+      <button id="injectTgBtn" class="primary" type="button">注入 Telegram</button>
+      <span class="quick-note">一键注入本地代理并打开 Telegram</span>
     </div>
     <div class="quick-row">
       <button id="airportBtn" class="primary" type="button">机场地址</button>
@@ -1976,7 +1979,7 @@ button.country-btn.selected {
   }
 
   async function openUpdatePage() {
-    var url = "https://pan.quark.cn/s/3bc0bd5c6776";
+    var url = "https://qiqi66013-spec.github.io/ClickFloat/";
     try {
       if (window.ksu_download && typeof window.ksu_download.openExternal === "function") {
         window.ksu_download.openExternal(url);

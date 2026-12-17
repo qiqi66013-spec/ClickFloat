@@ -1,14 +1,14 @@
 #!/system/bin/sh
-# SSQ v3.4: 开机后运行 mihomo（Telegram 本地 SOCKS5 代理 127.0.0.1:7890）
+# SSQ eBPF test: 开机后运行 sing-box（eBPF 入站 + 本地 mixed 7890）
 export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
 DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
-BIN="$MODDIR/bin/mihomo"
-CFG="$DATA/config.yaml"
+BIN="$MODDIR/bin/sing-box"
+CFG="$DATA/config.json"
 LOG="$DATA/core.log"
-PIDFILE="$DATA/mihomo.pid"
+PIDFILE="$DATA/sing-box.pid"
 STATUS=/sdcard/Download/DSH-Go/tgproxy-status.txt
 
 BB=""
@@ -232,7 +232,7 @@ done
 
 while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
     if [ ! -x "$BIN" ]; then
-        echo "missing mihomo binary" >> "$LOG"
+        echo "missing sing-box binary" >> "$LOG"
         sleep 5
         continue
     fi
@@ -257,7 +257,7 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
         esac
     fi
 
-    "$BIN" -d "$DATA" -f "$CFG" >> "$LOG" 2>&1 &
+    "$BIN" run -c "$CFG" >> "$LOG" 2>&1 &
     mpid=$!
     echo "$mpid" > "$PIDFILE"
     wpid=""

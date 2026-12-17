@@ -5,7 +5,7 @@ export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
 DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
-PIDFILE="$DATA/mihomo.pid"
+PIDFILE="$DATA/sing-box.pid"
 SUBURL_FILE="$DATA/sub_url.txt"
 LIST_FILE="$DATA/sub_list.txt"
 APPS_FILE="$DATA/tun_apps.txt"
@@ -47,14 +47,14 @@ mkdir -p "$DATA" 2>/dev/null
 [ -x "$MODDIR/legacy-clean.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/legacy-clean.sh" >/dev/null 2>&1
 
 kill_core() {
-    # 杀掉本模块启动的所有 mihomo 实例（不只 PID 文件里的那一个），
+    # 杀掉本模块启动的所有 sing-box 实例（不只 PID 文件里的那一个），
     # 避免升级/切换后旧实例继续占着 7890/9095。
     for p in /proc/[0-9]*; do
         pid=${p#/proc/}
         [ -d "$p" ] || continue
         cmdline=$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)
         case "$cmdline" in
-            *"$MODDIR/bin/mihomo"*|*"/tgproxy/bin/mihomo"*)
+            *"$MODDIR/bin/sing-box"*|*"/tgproxy/bin/sing-box"*)
                 kill "$pid" 2>/dev/null
                 ;;
         esac

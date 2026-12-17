@@ -1,11 +1,11 @@
 #!/system/bin/sh
-# 管理本模块的 service 循环和 mihomo 实例，避免多个旧实例抢端口/TUN。
+# 管理本模块的 service 循环和 sing-box 实例。
 export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
 DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
-BIN="$MODDIR/bin/mihomo"
+BIN="$MODDIR/bin/sing-box"
 
 # 记录自己和所有祖先进程，清理时不能杀到调用者
 ancestors=""
@@ -49,14 +49,14 @@ kill_service_loops() {
     done
 }
 
-kill_mihomo() {
+kill_core() {
     for pd in /proc/[0-9]*; do
         pid=${pd#/proc/}
         [ -d "$pd" ] || continue
         cmd=$(tr '\0' ' ' < "$pd/cmdline" 2>/dev/null)
         case "$cmd" in
             *"$BIN"*) kill "$pid" 2>/dev/null ;;
-            *"/tgproxy/bin/mihomo"*) kill "$pid" 2>/dev/null ;;
+            *"/tgproxy/bin/sing-box"*) kill "$pid" 2>/dev/null ;;
         esac
     done
 }
@@ -83,13 +83,13 @@ case "${1:-}" in
     cleanup)
         kill_service_loops
         sleep 1
-        kill_mihomo
+        kill_core
         ;;
     restart)
         kill_service_loops
-        kill_mihomo
+        kill_core
         sleep 1
-        kill_mihomo
+        kill_core
         sleep 1
         rm -rf "$DATA/service.lock"
         start_service
