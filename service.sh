@@ -5,6 +5,7 @@ export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
 DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
+[ -s "$DATA/cn-domains.txt" ] || cp "$MODDIR/cn-domains.txt" "$DATA/cn-domains.txt" 2>/dev/null
 BIN="$MODDIR/bin/mihomo"
 CFG="$DATA/config.yaml"
 LOG="$DATA/core.log"

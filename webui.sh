@@ -12,6 +12,11 @@ APPS_FILE="$DATA/tun_apps.txt"
 SUB_UA_FILE="$DATA/sub_ua.txt"
 NET_AUTO_FILE="$DATA/net_auto_restart"
 HOTSPOT_FILE="$DATA/hotspot"
+RULE_CN_FILE="$DATA/rule_cn_direct"
+RULE_DIRECT_FILE="$DATA/rule_direct.txt"
+RULE_PROXY_FILE="$DATA/rule_proxy.txt"
+RULE_REJECT_FILE="$DATA/rule_reject.txt"
+CN_DOMAINS_FILE="$DATA/cn-domains.txt"
 API_HOST=${TGPROXY_API_HOST:-127.0.0.1}
 API_PORT=${TGPROXY_API_PORT:-9095}
 
@@ -43,6 +48,8 @@ fi
 [ -n "$NC" ] || NC="nc"
 
 mkdir -p "$DATA" 2>/dev/null
+ensure_cn_domains() { [ -s "$CN_DOMAINS_FILE" ] || cp "$MODDIR/cn-domains.txt" "$CN_DOMAINS_FILE" 2>/dev/null; }
+ensure_cn_domains
 # 升级后首次使用时也清理旧内置订阅
 [ -x "$MODDIR/legacy-clean.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/legacy-clean.sh" >/dev/null 2>&1
 
@@ -305,6 +312,52 @@ cmd_tiktok_status() {
 }
 
 cmd=${1:-}
+
+rule_valid() {
+    case "$1" in
+        ""|*[!A-Za-z0-9._:/-]*) return 1 ;;
+    esac
+    return 0
+}
+
+rule_match_list() {
+    f="$1"; q="$2"
+    [ -s "$f" ] || return 1
+    while :; do
+        if grep -Fxq "$q" "$f" 2>/dev/null; then return 0; fi
+        case "$q" in
+            *.*) q=${q#*.} ;;
+            *) return 1 ;;
+        esac
+    done
+}
+
+rule_encode_file() {
+    f="$1"
+    [ -s "$f" ] || return 0
+    if base64 "$f" 2>/dev/null; then return 0; fi
+    if [ -n "$BB" ]; then "$BB" base64 "$f" 2>/dev/null && return 0; fi
+    return 1
+}
+
+rule_write_list() {
+    out="$1"; b64="$2"; tmp="$DATA/.rule.$$"; raw="$DATA/.rule.raw.$$"
+    : > "$tmp"
+    if [ -n "$b64" ]; then
+        decode_b64 "$b64" > "$raw" 2>/dev/null || { rm -f "$tmp" "$raw"; return 1; }
+        while IFS= read -r line; do
+            line=$(printf '%s' "$line" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+            [ -n "$line" ] || continue
+            line=$(printf '%s' "$line" | sed 's/^+\.//;s/^\*\.//')
+            rule_valid "$line" || { rm -f "$tmp" "$raw"; return 1; }
+            printf '%s\n' "$line" >> "$tmp"
+        done < "$raw"
+    fi
+    rm -f "$raw"
+    mv -f "$tmp" "$out" || { rm -f "$tmp" "$raw"; return 1; }
+    return 0
+}
+
 case "$cmd" in
     get-sub)
         ensure_list
@@ -401,6 +454,36 @@ case "$cmd" in
         fi
         restart_service
         echo "ok"
+        ;;
+
+    get-rules)
+        echo "cn_direct=$(cat "$RULE_CN_FILE" 2>/dev/null || echo 0)"
+        echo "direct_b64=$(rule_encode_file "$RULE_DIRECT_FILE" | tr -d '\n')"
+        echo "proxy_b64=$(rule_encode_file "$RULE_PROXY_FILE" | tr -d '\n')"
+        echo "reject_b64=$(rule_encode_file "$RULE_REJECT_FILE" | tr -d '\n')"
+        ;;
+    set-rules)
+        cn=${2:-0}; d=${3:-}; p=${4:-}; r=${5:-}
+        [ "$cn" = "1" ] || cn=0
+        rule_write_list "$RULE_DIRECT_FILE" "$d" || { echo "invalid direct rule"; exit 1; }
+        rule_write_list "$RULE_PROXY_FILE" "$p" || { echo "invalid proxy rule"; exit 1; }
+        rule_write_list "$RULE_REJECT_FILE" "$r" || { echo "invalid reject rule"; exit 1; }
+        printf '%s' "$cn" > "$RULE_CN_FILE"
+        if ! rebuild; then echo "config error"; exit 1; fi
+        restart_service
+        echo ok
+        ;;
+    rule-test)
+        d=$(printf '%s' "${2:-}" | tr 'A-Z' 'a-z' | tr -d '\r')
+        rule_valid "$d" || { echo invalid; exit 1; }
+        if rule_match_list "$RULE_REJECT_FILE" "$d"; then echo reject; exit 0; fi
+        if rule_match_list "$RULE_DIRECT_FILE" "$d"; then echo direct; exit 0; fi
+        if rule_match_list "$RULE_PROXY_FILE" "$d"; then echo proxy; exit 0; fi
+        if [ "$(cat "$RULE_CN_FILE" 2>/dev/null)" = "1" ]; then
+            case "$d" in *.cn|cn) echo direct; exit 0 ;; esac
+            if rule_match_list "$CN_DOMAINS_FILE" "$d"; then echo direct; exit 0; fi
+        fi
+        echo proxy
         ;;
     get-apps)
         cat "$APPS_FILE" 2>/dev/null

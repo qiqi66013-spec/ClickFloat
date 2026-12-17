@@ -6,12 +6,12 @@
 <title>SSQ</title>
 <style>
 :root {
-  --bg: #0b1120;
-  --card: #121c2e;
-  --card2: #0e1727;
+  --bg: #000000;
+  --card: #000000;
+  --card2: #0b0b0b;
   --text: #e8f0fb;
   --muted: #8ea0b8;
-  --line: #24324a;
+  --line: #222222;
   --accent: #2aabee;
   --ok: #32d67a;
   --warn: #ffb020;
@@ -71,7 +71,8 @@ input[type="text"], input[type="search"] {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   outline: none;
 }
-input[type="text"]:focus, input[type="search"]:focus { border-color: rgba(42, 171, 238, .7); }
+input[type="text"]:focus, input[type="search"]:focus, textarea:focus { border-color: rgba(42, 171, 238, .7); }
+textarea { width: 100%; box-sizing: border-box; padding: 10px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); color: var(--text); font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; outline: none; resize: vertical; min-height: 76px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 button {
   appearance: none; border: 1px solid var(--line); border-radius: 10px;
@@ -84,6 +85,9 @@ button:active { background: #1d2e4b; }
 button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #03111c; font-weight: 650; }
 button.primary:active { background: #48b9f3; }
+button.green { background: var(--ok); border-color: var(--ok); color: #041109; font-weight: 650; }
+button.green:active { background: #4ae391; }
+button.submanage { font-size: 17px; padding: 10px 15px; border-radius: 12px; color: var(--ok); border-color: rgba(50, 214, 122, .55); background: rgba(50, 214, 122, .08); font-weight: 700; }
 button.ghost { background: transparent; color: var(--muted); }
 button.ghost:active { background: #16233a; color: var(--text); }
 button.small { padding: 6px 10px; font-size: 12px; }
@@ -116,7 +120,7 @@ button.node.selected {
 }
 .empty { color: var(--muted); font-size: 13px; padding: 8px 2px; }
 pre.log {
-  margin: 0; padding: 10px; border-radius: 10px; background: #080d17;
+  margin: 0; padding: 10px; border-radius: 10px; background: #050505;
   border: 1px solid var(--line); color: #b8c7dc; font-size: 11px;
   line-height: 1.5; max-height: 280px; overflow: auto;
   white-space: pre-wrap; word-break: break-all;
@@ -125,7 +129,7 @@ footer { color: var(--muted); font-size: 11px; line-height: 1.6; padding: 4px 2p
 .hint { color: var(--muted); font-size: 11px; margin-top: 6px; line-height: 1.55; }
 .modal {
   position: fixed; inset: 0; z-index: 100;
-  background: rgba(3, 8, 18, .74);
+  background: rgba(0, 0, 0, .78);
   display: flex; align-items: flex-end; justify-content: center;
   padding: 12px;
 }
@@ -196,7 +200,7 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 80;
   display: flex; justify-content: center; gap: 8px;
   padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px));
-  background: rgba(11, 17, 32, .94); border-top: 1px solid var(--line);
+  background: rgba(0, 0, 0, .94); border-top: 1px solid var(--line);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
 .bottom-nav .tab {
@@ -276,7 +280,7 @@ button.country-btn.selected {
   <section class="card" id="subCard">
     <div class="section-head">
       <h2>订阅</h2>
-      <button id="subListBtn" class="ghost small" type="button">订阅管理</button>
+      <button id="subListBtn" class="submanage" type="button">管理订阅</button>
     </div>
     <div id="subMeta" class="meta">读取订阅状态…</div>
   </section>
@@ -418,13 +422,45 @@ button.country-btn.selected {
     <div class="hint">提示：热点共享会监听局域网端口 7890，仅建议在可信热点下开启；关闭后恢复仅本机 127.0.0.1:7890。</div>
     <div class="modal-sep"></div>
     <div class="row">
-      <button id="appBtn" class="primary" type="button">代理应用</button>
-      <button id="channelBtn" type="button">加入频道</button>
-      <button id="updateBtn" class="primary" type="button">版本更新</button>
+      <button id="appBtn" class="green" type="button">代理应用</button>
+      <button id="ruleBtn" class="green" type="button">代理规则</button>
+      <button id="channelBtn" class="green" type="button">加入频道</button>
+      <button id="updateBtn" class="green" type="button">版本更新</button>
     </div>
-    <div class="hint" style="text-align:center">SSQ v3.4</div>
   </section>
 
+
+  <div id="ruleModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ruleModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="ruleModalTitle">代理规则</h2>
+        <button id="ruleModalClose" class="ghost small" type="button">关闭</button>
+      </div>
+      <div class="switch-row">
+        <div class="switch-copy">
+          <div class="switch-title">国内直连 / 国外代理</div>
+          <div class="hint">开启后国内常用域名直连，其余走代理；自定义规则优先。</div>
+        </div>
+        <label class="switch" aria-label="国内直连"><input id="ruleCnDirect" type="checkbox"><span class="slider"></span></label>
+      </div>
+      <label for="ruleDirect">直连域名/IP（每行一个，例如 baidu.com、10.0.0.0/8）</label>
+      <textarea id="ruleDirect" spellcheck="false" placeholder="baidu.com&#10;qq.com&#10;10.0.0.0/8"></textarea>
+      <label for="ruleProxy" style="margin-top:10px">代理域名/IP（每行一个）</label>
+      <textarea id="ruleProxy" spellcheck="false" placeholder="google.com&#10;youtube.com"></textarea>
+      <label for="ruleReject" style="margin-top:10px">拒绝域名/IP（每行一个）</label>
+      <textarea id="ruleReject" spellcheck="false" placeholder="ads.example.com"></textarea>
+      <div class="row"><button id="ruleSaveBtn" class="green" type="button">保存并应用</button></div>
+      <div id="ruleMsg" class="hint"></div>
+      <div class="modal-sep"></div>
+      <label for="ruleTestDomain">测试域名（看会命中哪类规则）</label>
+      <div class="app-tools">
+        <input id="ruleTestDomain" type="text" autocomplete="off" spellcheck="false" placeholder="baidu.com">
+        <button id="ruleTestBtn" type="button">测试</button>
+      </div>
+      <div id="ruleTestResult" class="hint"></div>
+      <div class="hint">说明：测试只按自定义列表、.cn 和内置国内域名库判断；最终以内核分流结果为准。</div>
+    </div>
+  </div>
 
   <div id="tiktokModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tiktokModalTitle">
     <div class="modal-card">
@@ -503,9 +539,82 @@ button.country-btn.selected {
   function el(id) { return document.getElementById(id); }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function anyModalOpen() {
-    var a = el("subModal"), b = el("appModal"), c = el("selModal"), d = el("tiktokModal");
+    var a = el("subModal"), b = el("appModal"), c = el("selModal"), d = el("tiktokModal"), r = el("ruleModal");
     return (a && !a.classList.contains("hidden")) || (b && !b.classList.contains("hidden")) ||
-      (c && !c.classList.contains("hidden")) || (d && !d.classList.contains("hidden"));
+      (c && !c.classList.contains("hidden")) || (d && !d.classList.contains("hidden")) ||
+      (r && !r.classList.contains("hidden"));
+  }
+
+
+  function decodeB64Text(v) {
+    try { return decodeURIComponent(escape(atob(v || ""))); } catch (e) { return ""; }
+  }
+
+  async function loadRules() {
+    try {
+      var r = await shell("get-rules");
+      var map = {};
+      (r.out || "").split(/\r?\n/).forEach(function (line) {
+        var i = line.indexOf("=");
+        if (i > 0) map[line.slice(0, i)] = line.slice(i + 1);
+      });
+      el("ruleCnDirect").checked = map.cn_direct === "1";
+      el("ruleDirect").value = decodeB64Text(map.direct_b64);
+      el("ruleProxy").value = decodeB64Text(map.proxy_b64);
+      el("ruleReject").value = decodeB64Text(map.reject_b64);
+      el("ruleMsg").textContent = "";
+      el("ruleTestResult").textContent = "";
+    } catch (e) {
+      el("ruleMsg").textContent = "读取规则失败：" + (e && e.message ? e.message : e);
+    }
+  }
+
+  function openRuleModal() {
+    if (busy) return;
+    el("ruleModal").classList.remove("hidden");
+    loadRules();
+  }
+
+  function closeRuleModal() {
+    el("ruleModal").classList.add("hidden");
+  }
+
+  async function saveRules() {
+    if (busy) return;
+    setBusy(true);
+    el("ruleMsg").textContent = "正在保存并应用规则…";
+    try {
+      var cn = el("ruleCnDirect").checked ? "1" : "0";
+      var d = b64url(el("ruleDirect").value || "");
+      var p = b64url(el("ruleProxy").value || "");
+      var x = b64url(el("ruleReject").value || "");
+      var r = await shell("set-rules '" + cn + "' '" + d + "' '" + p + "' '" + x + "'");
+      var out = (r.out || "").trim();
+      if (out !== "ok") throw new Error(out || r.err || "保存失败");
+      el("ruleMsg").textContent = "规则已保存并应用";
+      showBanner("代理规则已保存并应用。", "ok");
+    } catch (e) {
+      el("ruleMsg").textContent = "保存失败：" + (e && e.message ? e.message : e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function testRule() {
+    var domain = (el("ruleTestDomain").value || "").trim().toLowerCase();
+    if (!/^[a-z0-9._:/-]+$/.test(domain)) {
+      el("ruleTestResult").textContent = "请输入域名，例如 baidu.com";
+      return;
+    }
+    el("ruleTestResult").textContent = "测试中…";
+    try {
+      var r = await shell("rule-test '" + domain + "'");
+      var out = (r.out || "").trim();
+      var label = out === "direct" ? "直连" : out === "proxy" ? "代理" : out === "reject" ? "拒绝" : out;
+      el("ruleTestResult").textContent = domain + " → " + label;
+    } catch (e) {
+      el("ruleTestResult").textContent = "测试失败：" + (e && e.message ? e.message : e);
+    }
   }
 
   function showBanner(text, kind) {
@@ -535,7 +644,7 @@ button.country-btn.selected {
 
   function setBusy(v) {
     busy = v;
-    ["saveBtn", "refreshBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "tiktokBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "tiktokResetBtn", "tiktokTimeBtn"].forEach(function (id) {
+    ["saveBtn", "refreshBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "tiktokBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "tiktokResetBtn", "tiktokTimeBtn", "ruleBtn", "ruleSaveBtn", "ruleTestBtn"].forEach(function (id) {
       var b = el(id);
       if (b) b.disabled = v;
     });
@@ -2031,6 +2140,11 @@ button.country-btn.selected {
   }
 
   function init() {
+    el("ruleBtn").addEventListener("click", openRuleModal);
+    el("ruleModalClose").addEventListener("click", closeRuleModal);
+    el("ruleSaveBtn").addEventListener("click", saveRules);
+    el("ruleTestBtn").addEventListener("click", testRule);
+    el("ruleModal").addEventListener("click", function (e) { if (e.target === el("ruleModal")) closeRuleModal(); });
     el("injectTgBtn").addEventListener("click", injectTelegram);
     el("tiktokBtn").addEventListener("click", openTiktokModal);
     el("airportBtn").addEventListener("click", openAirport);

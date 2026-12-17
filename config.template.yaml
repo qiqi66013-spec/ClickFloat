@@ -23,6 +23,12 @@ proxy-providers:
     path: ./sub.yaml
     interval: 21600
     proxy: DIRECT
+rule-providers:
+  cn-domains:
+    type: file
+    behavior: domain
+    format: text
+    path: ./cn-domains.txt
 proxy-groups:
   - name: '🚀 节点选择'
     type: select
@@ -45,4 +51,5 @@ rules:
   - 'IP-CIDR,169.254.0.0/16,DIRECT,no-resolve'
   - 'IP-CIDR6,fc00::/7,DIRECT,no-resolve'
   - 'IP-CIDR6,fe80::/10,DIRECT,no-resolve'
+  __CUSTOM_RULES__
   - 'MATCH,🚀 节点选择'

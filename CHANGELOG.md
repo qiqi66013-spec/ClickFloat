@@ -5,6 +5,13 @@
 - 新增配套模块「SSQ热安装」（`hot_install_helper`，作者声声柒）：自动把待生效的 KernelSU 模块热应用，无需重启即可运行模块脚本、`system.prop` 与 `sepolicy`。
 - 发布地址：https://github.com/qiqi66013-spec/ClickFloat/releases/tag/hotinstall-v1.0.2
 
+## v3.6
+- 新增「代理规则」：国内直连/国外代理开关，自定义直连、代理、拒绝域名/IP，域名规则测试
+- 设置页四按钮统一绿色：代理应用、代理规则、加入频道、版本更新
+- 放大「管理订阅」按钮并改为绿色字体
+- 整个 WebUI 背景改为纯黑
+- 移除设置页底部版本号页脚
+
 ## v3.5
 
 - 「注入 Telegram」从顶部移到主页快捷卡片，与「TikTok 切换运营商」「机场地址」同色。

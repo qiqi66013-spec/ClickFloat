@@ -62,6 +62,50 @@ if ! sed "s|__SUB_URL__|$ESC|g; s|__ALLOW_LAN__|$ALLOW_LAN|g; s|__BIND_ADDRESS__
     echo "build config failed" >&2
     exit 1
 fi
+
+# 自定义规则 / 国内域名直连
+CN_DIRECT=$(cat "$DATA/rule_cn_direct" 2>/dev/null)
+case "$CN_DIRECT" in 1) ;; *) CN_DIRECT=0 ;; esac
+RULE_FRAG="$DATA/.rules.$$"
+: > "$RULE_FRAG"
+rule_emit() {
+    rf="$1"; act="$2"
+    [ -s "$rf" ] || return 0
+    while IFS= read -r rline; do
+        rline=$(printf '%s' "$rline" | tr -d '\r')
+        [ -n "$rline" ] || continue
+        case "$rline" in
+            */*)
+                if printf '%s' "$rline" | grep -q ':'; then
+                    printf "  - 'IP-CIDR6,%s,%s,no-resolve'\n" "$rline" "$act" >> "$RULE_FRAG"
+                else
+                    printf "  - 'IP-CIDR,%s,%s,no-resolve'\n" "$rline" "$act" >> "$RULE_FRAG"
+                fi
+                ;;
+            *)
+                printf "  - 'DOMAIN-SUFFIX,%s,%s'\n" "$rline" "$act" >> "$RULE_FRAG"
+                ;;
+        esac
+    done < "$rf"
+}
+rule_emit "$DATA/rule_reject.txt" 'REJECT'
+rule_emit "$DATA/rule_direct.txt" 'DIRECT'
+rule_emit "$DATA/rule_proxy.txt" '🚀 节点选择'
+if [ "$CN_DIRECT" = "1" ]; then
+    printf "  - 'RULE-SET,cn-domains,DIRECT'\n" >> "$RULE_FRAG"
+fi
+TMP_RULE="$CFG.rules.$$"
+if [ -s "$RULE_FRAG" ]; then
+    awk -v f="$RULE_FRAG" '
+        $0 == "  __CUSTOM_RULES__" { while ((getline line < f) > 0) print line; next }
+        { print }
+    ' "$TMP" > "$TMP_RULE" || { rm -f "$TMP" "$TMP_RULE" "$RULE_FRAG"; echo "rule build failed" >&2; exit 1; }
+else
+    grep -v '^  __CUSTOM_RULES__$' "$TMP" > "$TMP_RULE" || { rm -f "$TMP" "$TMP_RULE" "$RULE_FRAG"; echo "rule build failed" >&2; exit 1; }
+fi
+rm -f "$RULE_FRAG"
+if ! mv -f "$TMP_RULE" "$TMP"; then rm -f "$TMP_RULE"; echo "write config failed" >&2; exit 1; fi
+
 if [ "$HOTSPOT" = "1" ]; then
     {
         printf '\nlan-allowed-ips:\n'
