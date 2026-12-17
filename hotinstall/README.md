@@ -1,15 +1,15 @@
-# SSQ免重启热安装（KernelSU 模块）
+# SSQ热安装（KernelSU 模块）
 
 安装一个模块，之后在 KernelSU 管理器里新装/更新的模块**不用重启**就能生效。
 
 ## 怎么用
 
-1. 在 KernelSU 管理器里刷入 `SSQ免重启热安装-v1.0.zip`。
+1. 在 KernelSU 管理器里刷入 `SSQ热安装-v1.0.zip`。
    - 新版 KernelSU（支持热安装）会直接生效；
    - 旧版 KernelSU 请重启一次，让本模块启动守护进程。
 2. 之后照常安装别的模块，**不要点重启**：
    - 守护进程发现 `/data/adb/modules_update/<模块>` 后，等安装结束约 4 秒自动应用；
-   - 也可以到 模块 → 免重启热安装 → 「操作」点一下立即应用。
+   - 也可以到 模块 → SSQ热安装 → 「操作」点一下立即应用。
 3. 应用到什么程度：
    - 立即生效：模块文件、WebUI、action.sh、`sepolicy.rule`、`post-fs-data.sh`、`post-mount.sh`、`system.prop`、`service.sh`、`boot-completed.sh`。
    - `system/`、`vendor/` 等分区文件：默认仍要重启。装了 meta-overlayfs 后，可创建空文件
