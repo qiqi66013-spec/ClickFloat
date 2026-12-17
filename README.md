@@ -1,15 +1,15 @@
-# SSQ eBPF 测试分支
+# SSQ eBPF 版
 
 这是 SSQ 的 eBPF 实验分支：代理内核从 mihomo 换成带 `with_ebpf` 的 sing-box（Android arm64，版本 1.14.1-xiaobaf14g.1）。它使用现有 SSQ 的订阅文件和 WebUI，不发布到官网、GitHub 或 KernelSU 模块仓库。
 
 ## 先看这里
 
-- 这是测试包，不是稳定版；原有 v3.4 模块建议先备份。
+- 这是 SSQ 的 eBPF 版本；原有模块建议先备份。
 - eBPF 入站依赖 Android 内核的 BPF / cgroup v2 / SELinux 支持；本机虽然已识别到 Android 16 / Linux 6.12，但仍需实际启动验证。
 - eBPF 只接管「代理应用」里勾选的应用；至少勾一个应用后才会生成 eBPF 入站。
 - 本轮优先验证：sing-box 能否启动、eBPF 能否挂载、订阅 provider 能否拉到节点、WebUI/Clash API 是否正常。
 - **热点共享、按应用外的其它高级功能尚未在 eBPF 分支完整验证**；TikTok 切换相关代码仍保留。
-- 原有 `/data/adb/tgproxy` 数据（订阅、应用名单、TikTok 配置）继续沿用。测试前建议备份该目录。
+- 原有 `/data/adb/tgproxy` 数据（订阅、应用名单、TikTok 配置）继续沿用。使用前建议备份该目录。
 
 ---
 
