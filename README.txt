@@ -1,4 +1,4 @@
-SSQ v3.4（KernelSU 模块）
+SSQ v3.5（KernelSU 模块）
 作者：声声柒
 
 作用：开机后在 Android 里以 root 运行 mihomo，提供
@@ -45,7 +45,7 @@ WebUI 功能（KernelSU 管理器 → 模块 → SSQ → WebUI）：
 - 设置页「热点共享代理」：开启后 mihomo 在局域网监听 7890（HTTP/SOCKS5），连接本机热点的
   设备把代理设为「热点网关地址:7890」即可使用；只允许内网地址，关闭后恢复仅 127.0.0.1。
 - 设置页「加入频道」会打开 Telegram 的 t.me/SSQDL 频道；
-  「版本更新」会打开 https://pan.quark.cn/s/3bc0bd5c6776 下载新版本。
+  「版本更新」会打开 https://qiqi66013-spec.github.io/ClickFloat/ 下载新版本。
 - WebUI 不再后台定时轮询，root 命令串行执行，打开更快、操作后不容易卡顿。
 - 开机自动启动：重启手机后模块会等网络可用再启动代理；订阅还没拉到节点时，
   会自动重启内核重试，不需要再手动点「重启代理」。

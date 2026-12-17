@@ -2,7 +2,7 @@
 
 一个 KernelSU 模块：开机后以 root 运行 [mihomo](https://github.com/MetaCubeX/mihomo)，提供本地 SOCKS5 代理，以及按应用分流的 TUN 代理。
 
-- 当前版本：v3.4
+- 当前版本：v3.5
 - 适用环境：KernelSU + arm64-v8a 设备
 - 模块 ID：`tgproxy`
 - 许可证：[GPL-3.0-only](LICENSE)
@@ -99,7 +99,7 @@
 
 ## 更新
 
-新版本发布在 GitHub Releases。v3.4 的 WebUI「版本更新」按钮目前仍打开夸克网盘；GitHub Releases 会同步提供新版本。
+新版本发布在 GitHub Releases。WebUI 的「版本更新」按钮现在直接打开官网：https://qiqi66013-spec.github.io/ClickFloat/
 
 ## 从源码打包
 
