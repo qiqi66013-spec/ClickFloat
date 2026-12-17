@@ -50,6 +50,56 @@ else
   EBPF_INBOUND=""
 fi
 
+
+# 自定义规则 / 国内域名直连
+CN_DIRECT=$(cat "$DATA/rule_cn_direct" 2>/dev/null)
+case "$CN_DIRECT" in 1) ;; *) CN_DIRECT=0 ;; esac
+CN_FILE="$DATA/cn-domains.txt"
+[ -s "$CN_FILE" ] || CN_FILE="$MODDIR/cn-domains.txt"
+RULE_FRAG="$DATA/.route.rules.$$"
+: > "$RULE_FRAG"
+printf '%s\n' '{"action": "route", "ip_is_private": true, "outbound": "direct"}' >> "$RULE_FRAG"
+rule_emit_json() {
+    rf="$1"; act="$2"; rej="$3"
+    [ -s "$rf" ] || return 0
+    while IFS= read -r rline; do
+        rline=$(printf '%s' "$rline" | tr -d '\r')
+        [ -n "$rline" ] || continue
+        case "$rline" in
+            */*)
+                if [ "$rej" = "1" ]; then
+                    printf '{"ip_cidr":["%s"],"action":"reject"}\n' "$rline" >> "$RULE_FRAG"
+                else
+                    printf '{"ip_cidr":["%s"],"outbound":"%s"}\n' "$rline" "$act" >> "$RULE_FRAG"
+                fi
+                ;;
+            *)
+                if [ "$rej" = "1" ]; then
+                    printf '{"domain_suffix":["%s"],"action":"reject"}\n' "$rline" >> "$RULE_FRAG"
+                else
+                    printf '{"domain_suffix":["%s"],"outbound":"%s"}\n' "$rline" "$act" >> "$RULE_FRAG"
+                fi
+                ;;
+        esac
+    done < "$rf"
+}
+rule_emit_json "$DATA/rule_reject.txt" '' 1
+rule_emit_json "$DATA/rule_direct.txt" 'direct' 0
+rule_emit_json "$DATA/rule_proxy.txt" '🚀 节点选择' 0
+if [ "$CN_DIRECT" = "1" ] && [ -s "$CN_FILE" ]; then
+    {
+        printf '{"domain_suffix":['
+        awk 'BEGIN { first=1 } {
+            if (!first) printf ",";
+            printf "\"%s\"", $0;
+            first=0;
+        }' "$CN_FILE"
+        printf '],"outbound":"direct"}\n'
+    } >> "$RULE_FRAG"
+fi
+ROUTE_RULES=$(awk 'BEGIN { first=1 } { if (!first) printf ","; printf "%s", $0; first=0 }' "$RULE_FRAG")
+rm -f "$RULE_FRAG"
+
 TMP="$CFG.tmp"
 {
   printf '{\n'
@@ -87,7 +137,8 @@ TMP="$CFG.tmp"
   printf '    {"type": "direct", "tag": "direct"}\n'
   printf '  ],\n'
   printf '  "route": {\n'
-  printf '    "rules": [{"action": "route", "ip_is_private": true, "outbound": "direct"}],\n'
+  printf '    "rules": [%s],\n' "$ROUTE_RULES"
+  
   printf '    "final": "🚀 节点选择",\n'
   printf '    "auto_detect_interface": true,\n'
   printf '    "default_domain_resolver": "dns"\n'
