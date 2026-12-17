@@ -127,7 +127,7 @@
 
 ## 作者
 
-ssq · 频道：[t.me/SSQDL](https://t.me/SSQDL)
+声声柒 · 频道：[t.me/SSQDL](https://t.me/SSQDL)
 
 ## 仓库说明
 

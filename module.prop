@@ -2,5 +2,5 @@ id=tgproxy
 name=SSQ eBPF 测试版
 version=4.0-ebpf-test.1
 versionCode=100
-author=ssq
+author=声声柒
 description=SSQ 的 eBPF 测试分支：使用 sing-box eBPF 入站 + 现有 Clash 订阅，测试接管与占用；请勿发布。
