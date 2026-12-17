@@ -3,4 +3,4 @@
 MODDIR=${0%/*}
 . "$MODDIR/bin/common.sh"
 say "=== SSQ热安装已热安装，正在启动守护进程 ==="
-"$BB" sh sh "$MODDIR/bin/start_daemon.sh"
+"$BB" sh "$MODDIR/bin/start_daemon.sh"

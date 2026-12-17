@@ -1,14 +1,25 @@
 #!/system/bin/sh
-# KernelSU 模块页「操作」按钮：立即应用所有待生效模块
+# KernelSU 模块页「操作」按钮：立即应用所有待生效模块；守护进程未运行时先启动它
 MODDIR=${0%/*}
 . "$MODDIR/bin/common.sh"
 
 rotate_log
 
-if [ -f "$MODULE_DIR/no_auto" ]; then
-    echo "自动模式：已关闭（$MODULE_DIR/no_auto 存在）"
+if ! daemon_running; then
+    echo "守护进程未运行，正在启动…"
+    "$BB" sh "$MODDIR/bin/start_daemon.sh"
+fi
+refresh_status
+
+if [ -f "$NO_AUTO_FILE" ]; then
+    echo "自动模式：已关闭（$NO_AUTO_FILE 存在）"
 else
-    echo "自动模式：已开启（发现新模块约 4 秒后自动应用）"
+    echo "自动模式：已开启（发现新模块约 2 秒后自动应用）"
+fi
+if [ -f "$AUTO_ZYGOTE_FILE" ]; then
+    echo "自动重启 Zygote：已开启"
+else
+    echo "自动重启 Zygote：已关闭"
 fi
 echo "待生效模块："
 _pending=0

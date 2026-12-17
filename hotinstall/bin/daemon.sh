@@ -21,18 +21,31 @@ export HOT_APPLY_IN_INIT_NS
 
 say "热安装守护进程已启动（PID $$）"
 rotate_log
+selfcheck
+cleanup_trash
+refresh_status
+
+_last_clean=$(date +%s)
 
 while true; do
     [ -f "$HELPER_DIR/stop" ] && break
-    [ -f "$MODULE_DIR/no_auto" ] && { sleep 3; continue; }
 
-    if install_running; then
-        # 安装进行中：清掉首次发现时间，等安装结束后重新计时
-        rm -f "$STATE_DIR"/* 2>/dev/null
+    if [ -f "$NO_AUTO_FILE" ]; then
+        refresh_status
         sleep 2
         continue
     fi
 
+    if install_running; then
+        # 安装进行中：清掉首次发现时间，等安装结束后重新计时
+        rm -f "$STATE_DIR"/* 2>/dev/null
+        refresh_status
+        sleep 1
+        continue
+    fi
+
+    _now=$(date +%s)
+    _ids=""
     for _d in "$UPDATE_DIR"/*; do
         [ -d "$_d" ] || continue
         _id=${_d##*/}
@@ -46,15 +59,23 @@ while true; do
 
         _stamp="$STATE_DIR/$_id"
         if [ ! -f "$_stamp" ]; then
-            # 首次发现，等待 4 秒确认安装已彻底结束
-            : > "$_stamp"
+            # 首次发现，记录时间，等待安装彻底结束
+            echo "$_now" > "$_stamp"
             continue
         fi
 
-        _now=$(date +%s)
-        _seen=$("$BB" stat -c %Y "$_stamp" 2>/dev/null)
-        [ -z "$_seen" ] && _seen=$_now
-        if [ $((_now - _seen)) -lt 4 ]; then
+        _seen=$(cat "$_stamp" 2>/dev/null)
+        case "$_seen" in
+            ''|*[!0-9]*) _seen=$_now; echo "$_now" > "$_stamp" ;;
+        esac
+        # 目录还在被写入（mtime 有变化）就重新计时
+        _m=$("$BB" stat -c %Y "$_d" 2>/dev/null)
+        case "$_m" in ''|*[!0-9]*) _m=0 ;; esac
+        if [ "$_m" -gt "$_seen" ]; then
+            echo "$_now" > "$_stamp"
+            _seen=$_now
+        fi
+        if [ $((_now - _seen)) -lt 2 ]; then
             continue
         fi
 
@@ -63,26 +84,46 @@ while true; do
             continue
         fi
 
-        "$BB" sh "$APPLY" "$_id" </dev/null >/dev/null 2>&1
-        _rc=$?
-        if [ "$_rc" = "0" ]; then
-            rm -f "$_stamp" "$STATE_DIR/$_id.fail" 2>/dev/null
-        else
-            _count=$(cat "$STATE_DIR/$_id.fail" 2>/dev/null)
-            case "$_count" in ''|*[!0-9]*) _count=0 ;; esac
-            _count=$((_count + 1))
-            echo "$_count" > "$STATE_DIR/$_id.fail"
-            # 稍后再试；连续失败 3 次后加入跳过列表，避免刷日志
-            touch "$_stamp"
-            if [ "$_count" -ge 3 ]; then
-                : > "$SKIP_DIR/$_id"
-                say "模块 $_id 连续 $_count 次应用失败，已加入跳过列表（$SKIP_DIR/$_id）"
-            fi
-        fi
+        _ids="$_ids $_id"
     done
 
-    sleep 2
+    if [ -n "$_ids" ]; then
+        # 本批一起交给 hot_apply，交给它统一加锁、统一处理 Zygote
+        "$BB" sh "$APPLY" $_ids </dev/null >/dev/null 2>&1
+
+        for _id in $_ids; do
+            _r=$(cat "$STATE_DIR/$_id.result" 2>/dev/null)
+            case "$_r" in
+                ok|skip)
+                    rm -f "$STATE_DIR/$_id.result" "$STATE_DIR/$_id" "$STATE_DIR/$_id.fail" 2>/dev/null
+                    ;;
+                *)
+                    _count=$(cat "$STATE_DIR/$_id.fail" 2>/dev/null)
+                    case "$_count" in ''|*[!0-9]*) _count=0 ;; esac
+                    _count=$((_count + 1))
+                    echo "$_count" > "$STATE_DIR/$_id.fail"
+                    echo "$_now" > "$STATE_DIR/$_id"
+                    rm -f "$STATE_DIR/$_id.result" 2>/dev/null
+                    if [ "$_count" -ge 3 ]; then
+                        : > "$SKIP_DIR/$_id"
+                        say "模块 $_id 连续 $_count 次应用失败，已加入跳过列表（$SKIP_DIR/$_id）"
+                    fi
+                    ;;
+            esac
+            rm -f "$STATE_DIR/$_id.result" 2>/dev/null
+        done
+    fi
+
+    # 每 6 小时清理一次 trash 里的旧版本目录
+    if [ $((_now - _last_clean)) -gt 21600 ]; then
+        cleanup_trash
+        _last_clean=$_now
+    fi
+
+    refresh_status
+    sleep 1
 done
 
 say "热安装守护进程已停止"
+refresh_status
 rm -f "$PID_FILE"

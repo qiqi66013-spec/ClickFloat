@@ -1,5 +1,14 @@
 # 更新日志
 
+## 热安装 v1.1
+
+- 新增 WebUI：查看守护进程/待生效模块/版本、立即应用、启动/停止守护进程、开关自动模式与自动重启 Zygote、跳过列表管理、日志查看与清空。
+- 新增「自动重启 Zygote」开关（默认关闭）：Zygisk / LSPosed 等注入类模块装完自动执行 `setprop ctl.restart zygote`。
+- `system/` 等分区文件检测到 meta-overlayfs 时自动重挂载，不再需要手动创建 `mount_system`。
+- 热更新时还原新版本已删除的 `system.prop` 属性，避免旧值残留。
+- 触发更快（约 2 秒）、应用成功/失败发系统通知；旧版 KernelSU 可在模块页点「操作」启动守护进程。
+- 自动清理 7 天前的旧模块目录；守护进程启动时输出 busybox/ksud/命名空间/元模块自检。
+
 ## 热安装 v1.0
 
 - 新增配套模块「SSQ热安装」（`hot_install_helper`，作者声声柒）：自动把待生效的 KernelSU 模块热应用，无需重启即可运行模块脚本、`system.prop` 与 `sepolicy`。
