@@ -54,6 +54,7 @@
       <nav class="nav-links">
         <a class="hide-sm" href="#features">功能</a>
         <a class="hide-sm" href="#download">下载</a>
+        <a class="hide-sm" href="#hotinstall">热安装</a>
         <a class="hide-sm" href="#airport">机场地址</a>
         <a class="hide-sm" href="tutorial.html">使用教程</a>
         <a class="hide-sm" href="#changelog">更新日志</a>
@@ -85,6 +86,16 @@
         <a class="btn" href="https://github.com/qiqi66013-spec/ClickFloat/releases" target="_blank" rel="noopener">查看所有版本</a>
       </div>
       <p id="downloadMeta" class="meta">当前版本 v3.5 · 附件 SSQ-v3.5.zip · 安装前请确认设备为 arm64 且已安装 KernelSU</p>
+    </section>
+
+    <section id="hotinstall" class="wrap section">
+      <h2>SSQ免重启热安装</h2>
+      <p class="sub">配套的 KernelSU 模块：安装新模块后自动应用，无需重启。支持运行模块脚本、加载 <code>system.prop</code> 与 <code>sepolicy.rule</code>。</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/qiqi66013-spec/ClickFloat/releases/download/hotinstall-v1.0/SSQ-hotinstall-v1.0.zip" target="_blank" rel="noopener">下载热安装模块 v1.0</a>
+        <a class="btn" href="https://github.com/qiqi66013-spec/ClickFloat/blob/main/hotinstall/README.md" target="_blank" rel="noopener">使用说明</a>
+      </div>
+      <p class="meta">首次安装本模块后需重启一次（KernelSU 支持热安装时自动生效）；含 system/ 分区文件或需要注入 Zygote 的模块仍需重启。</p>
     </section>
 
     <section id="airport" class="wrap section">
@@ -218,10 +229,14 @@
       var versionLabel = document.getElementById('versionLabel');
       var meta = document.getElementById('downloadMeta');
       if (!btn) return;
-      fetch('https://api.github.com/repos/' + repo + '/releases/latest')
+      fetch('https://api.github.com/repos/' + repo + '/releases?per_page=30')
         .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('rate limited')); })
-        .then(function (d) {
-          var asset = (d.assets || []).filter(function (a) { return /^SSQ-.*\.zip$/.test(a.name); })[0];
+        .then(function (list) {
+          var d = (list || []).filter(function (r) {
+            return !r.draft && (r.assets || []).some(function (a) { return /^SSQ-v.*\.zip$/.test(a.name); });
+          })[0];
+          if (!d) return;
+          var asset = d.assets.filter(function (a) { return /^SSQ-v.*\.zip$/.test(a.name); })[0];
           if (!asset) return;
           btn.href = asset.browser_download_url;
           if (versionLabel) versionLabel.textContent = d.tag_name || '';

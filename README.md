@@ -11,6 +11,12 @@
 
 > 本模块不提供订阅、节点或网络服务，需要你自行准备订阅链接。请遵守所在地区的法律法规。
 
+## 配套模块：SSQ免重启热安装
+
+单独发布在 [Releases（hotinstall-v1.0）](https://github.com/qiqi66013-spec/ClickFloat/releases/tag/hotinstall-v1.0)，源码在 [`hotinstall/`](hotinstall/)。
+
+安装后会在后台自动监视 `/data/adb/modules_update`，新装或更新的 KernelSU 模块约 4 秒后自动应用，无需重启；模块页「操作」可手动立即应用。含 `system/` 等分区文件、需要注入 Zygote 的模块仍需重启。详细说明见 [hotinstall/README.md](hotinstall/README.md)。
+
 ## 功能
 
 - **本地 SOCKS5 代理**：监听 `127.0.0.1:7890`，Telegram 等应用可手动启用；WebUI 支持一键「注入 Telegram」。

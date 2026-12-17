@@ -1,5 +1,10 @@
 # 更新日志
 
+## 热安装 v1.0
+
+- 新增配套模块「SSQ免重启热安装」（`hot_install_helper`，作者声声柒）：自动把待生效的 KernelSU 模块热应用，无需重启即可运行模块脚本、`system.prop` 与 `sepolicy`。
+- 发布地址：https://github.com/qiqi66013-spec/ClickFloat/releases/tag/hotinstall-v1.0
+
 ## v3.5
 
 - 「注入 Telegram」从顶部移到主页快捷卡片，与「TikTok 切换运营商」「机场地址」同色。
