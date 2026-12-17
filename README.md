@@ -1,4 +1,4 @@
-# SSQ eBPF 测试分支（未发布）
+# SSQ eBPF 测试分支
 
 这是 SSQ 的 eBPF 实验分支：代理内核从 mihomo 换成带 `with_ebpf` 的 sing-box（Android arm64，版本 1.14.1-xiaobaf14g.1）。它使用现有 SSQ 的订阅文件和 WebUI，不发布到官网、GitHub 或 KernelSU 模块仓库。
 
