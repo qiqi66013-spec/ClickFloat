@@ -123,9 +123,11 @@
       <div class="row">
         <button id="compareBtn" class="small">对比所选</button>
         <button id="refreshSnapBtn" class="small">刷新快照</button>
+        <button id="clearAllSnapBtn" class="small danger">清空全部快照记录</button>
       </div>
     </div>
     <div id="storageInfo" class="meta">加载中…</div>
+    <label class="check" style="margin-top:8px"><input id="cleanRollback" type="checkbox" checked> 回滚时同时删除新版本新增的文件（彻底回到快照状态）</label>
     <pre id="compareResult" class="hidden" style="margin:8px 0"></pre>
     <div id="modulesBox" style="margin-top:10px"><div class="empty">加载中…</div></div>
     <div class="meta">每个模块默认保留最近 3 版；加锁的快照不会自动清理。回滚会重跑 sepolicy、system.prop 并重启模块服务。关键模块（SSQ、热安装自身等）回滚前必须确认。</div>
@@ -263,7 +265,7 @@
   }
   function setBusy(v) {
     ["applyBtn", "startBtn", "stopBtn", "refreshBtn", "logRefreshBtn", "logClearBtn", "autoToggle", "zygoteToggle",
-     "compareBtn", "refreshSnapBtn", "exportAllBtn", "errRefreshBtn", "errClearBtn"].forEach(function (id) {
+     "compareBtn", "refreshSnapBtn", "clearAllSnapBtn", "exportAllBtn", "errRefreshBtn", "errClearBtn", "cleanRollback"].forEach(function (id) {
       var b = el(id); if (b) b.disabled = v;
     });
   }
@@ -401,8 +403,28 @@
         await refresh();
       } else if (act === "rollback") {
         var ver = b.getAttribute("data-ver") || "?";
-        if (!window.confirm("确定把模块 " + id + " 回滚到 " + snap + "（v" + ver + "）吗？\n当前版本会先自动快照保存。")) return;
-        var rb = await shell("rollback '" + id + "' '" + snap + "' confirm");
+        var conflicts = "";
+        try {
+          var ccr = await shell("conflict-check '" + id + "' '" + snap + "'");
+          var ckv = parseKv(ccr.out);
+          var cnum = parseInt(ckv.conflict || "0", 10) || 0;
+          if (cnum > 0) {
+            var clines = (ccr.out || "").split("\n").filter(function (x) {
+              return x.indexOf("prop|") === 0 || x.indexOf("sysfile|") === 0;
+            });
+            conflicts = "\n\n⚠ 发现 " + cnum + " 项与其他模块的冲突/重复：\n" +
+              clines.slice(0, 8).map(function (x) {
+                var p = x.split("|");
+                return (p[0] === "prop" ? "属性 " + p[1] : "文件 " + p[1]) + " 与模块 " + p[2] + " 重复";
+              }).join("\n") + (clines.length > 8 ? "\n…" : "");
+          }
+        } catch (e) { }
+        var clean = el("cleanRollback").checked ? "1" : "0";
+        var promptText = "确定把模块 " + id + " 回滚到 " + snap + "（v" + ver + "）吗？\n" +
+          (clean === "1" ? "将删除新版本新增的文件，彻底回到快照状态。" : "将保留新版本新增的文件（仅覆盖快照内文件）。") +
+          "\n当前版本会先自动快照保存。" + conflicts;
+        if (!window.confirm(promptText)) return;
+        var rb = await shell("rollback '" + id + "' '" + snap + "' confirm " + clean);
         var rkv = parseKv(rb.out);
         if (rkv.rc === "0") { toast("已回滚到 " + snap); await refresh(); }
         else if (rkv.rc === "2") { toast("关键模块回滚需要确认"); }
@@ -560,6 +582,17 @@
     selected = [];
     el("compareResult").classList.add("hidden");
     doAction(function () { return Promise.resolve(); }, "快照已刷新");
+  });
+  el("clearAllSnapBtn").addEventListener("click", async function () {
+    if (!window.confirm("确定清空全部快照记录吗？包括已加锁的快照，清空后无法恢复。")) return;
+    if (!window.confirm("再次确认：所有历史快照都会被删除，模块本身不受影响。继续？")) return;
+    try {
+      var r = await shell("clear-all-snapshots");
+      var kv = parseKv(r.out);
+      selected = [];
+      await refresh();
+      toast("已清空快照记录（" + (kv.deleted || 0) + " 个）");
+    } catch (e) { toast("清空失败"); }
   });
   el("compareBtn").addEventListener("click", async function () {
     if (selected.length !== 2) { toast("请勾选同一模块的两个快照"); return; }

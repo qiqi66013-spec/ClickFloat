@@ -378,6 +378,50 @@ snapshot_meta_field() {
     sed -n "s/^$2=//p" "$1/meta" 2>/dev/null | head -n 1
 }
 
+# 模块写过的 system.prop 键（按行排序去重）
+module_prop_keys() {
+    _mpkf="$1/system.prop"
+    [ -f "$_mpkf" ] || return 0
+    sed 's/\r$//' "$_mpkf" 2>/dev/null | while IFS= read -r _mpkl; do
+        case "$_mpkl" in
+            ''|'#'*) continue ;;
+        esac
+        case "$_mpkl" in
+            *=*) ;;
+            *) continue ;;
+        esac
+        _mpkk=${_mpkl%%=*}
+        [ -n "$_mpkk" ] && printf '%s\n' "$_mpkk"
+    done | "$BB" sort -u 2>/dev/null
+}
+
+# 模块会改动的 system/vendor 等分区文件路径（相对模块目录）
+module_partition_files() {
+    _mpfd=$1
+    for _mpfp in system vendor product system_ext odm oem; do
+        [ -d "$_mpfd/$_mpfp" ] || continue
+        ( cd "$_mpfd" 2>/dev/null && "$BB" find "$_mpfp" -type f 2>/dev/null )
+    done | "$BB" sort -u 2>/dev/null
+}
+
+snapshot_prop_keys() {
+    _spk_sd=$1
+    if [ -f "$_spk_sd/props.list" ]; then
+        cat "$_spk_sd/props.list" 2>/dev/null
+    else
+        module_prop_keys "$_spk_sd/module"
+    fi
+}
+
+snapshot_system_files() {
+    _ssf_sd=$1
+    if [ -f "$_ssf_sd/system_files.list" ]; then
+        cat "$_ssf_sd/system_files.list" 2>/dev/null
+    else
+        module_partition_files "$_ssf_sd/module"
+    fi
+}
+
 snapshot_total_kb() {
     _stk=0
     for _smd in "$SNAP_ROOT"/*/*; do
@@ -458,6 +502,9 @@ snapshot_create() {
     _ctime=$(date +%s)
     _csize=$(dir_kb "$_csd/module")
     _csum=$(snapshot_checksum "$_csd/module")
+    # 记录快照对应的 system.prop 键与 system/ 等分区文件路径，回滚前做冲突检查
+    module_prop_keys "$_csd/module" > "$_csd/props.list" 2>/dev/null
+    module_partition_files "$_csd/module" > "$_csd/system_files.list" 2>/dev/null
     {
         echo "id=$_cid"
         echo "snapshot=$_csid"
@@ -472,6 +519,43 @@ snapshot_create() {
     printf '%s' "$_ctag" > "$_csd/tag" 2>/dev/null
     snapshot_prune >/dev/null 2>&1
     printf '%s\n' "$_csid"
+    return 0
+}
+
+# 检查把模块 $_1 回滚到快照 $_2 时，是否与其他已安装模块存在属性键或分区文件冲突/重复。
+# 输出：prop|<键>|<其它模块ID> / sysfile|<路径>|<其它模块ID> / conflict=<数量>
+conflict_check() {
+    _ccid=$1
+    _ccsnap=$2
+    valid_id "$_ccid" || { echo "error=bad_id"; return 1; }
+    case "$_ccsnap" in ''|*[!A-Za-z0-9._-]*|.*) echo "error=bad_snapshot"; return 1 ;; esac
+    _ccsd="$SNAP_ROOT/$_ccid/$_ccsnap"
+    [ -d "$_ccsd/module" ] || { echo "error=missing"; return 1; }
+    _cctmp="$HELPER_DIR/tmp/conflict.$$"
+    rm -rf "$_cctmp" 2>/dev/null
+    mkdir -p "$_cctmp" 2>/dev/null || { echo "error=tmp"; return 1; }
+    snapshot_prop_keys "$_ccsd" > "$_cctmp/ownprops"
+    snapshot_system_files "$_ccsd" > "$_cctmp/ownfiles"
+    _ccn=0
+    for _ccd in "$MODULES_DIR"/*; do
+        [ -d "$_ccd" ] || continue
+        _ccoid=${_ccd##*/}
+        [ "$_ccoid" = "$_ccid" ] && continue
+        [ "$_ccoid" = "$MODULE_ID" ] && continue
+        [ -f "$_ccd/module.prop" ] || continue
+        [ -f "$_ccd/disable" ] && continue
+        module_prop_keys "$_ccd" > "$_cctmp/otherprops"
+        module_partition_files "$_ccd" > "$_cctmp/otherfiles"
+        awk -F'\t' 'NR==FNR{a[$0]=1;next} ($0 in a){print "prop|"$0"|'"$_ccoid"'"}' \
+            "$_cctmp/ownprops" "$_cctmp/otherprops"
+        awk -F'\t' 'NR==FNR{a[$0]=1;next} ($0 in a){print "sysfile|"$0"|'"$_ccoid"'"}' \
+            "$_cctmp/ownfiles" "$_cctmp/otherfiles"
+    done > "$_cctmp/conflicts"
+    _ccn=$(wc -l < "$_cctmp/conflicts" 2>/dev/null | tr -d ' ')
+    case "$_ccn" in ''|*[!0-9]*) _ccn=0 ;; esac
+    cat "$_cctmp/conflicts" 2>/dev/null | "$BB" sort -u 2>/dev/null
+    echo "conflict=$_ccn"
+    rm -rf "$_cctmp" 2>/dev/null
     return 0
 }
 
@@ -492,10 +576,13 @@ snapshot_lock_set() {
 }
 
 # 回滚模块到某个快照；关键模块需要第三个参数 confirm
+# 第四个参数 delete_extra：1（默认）= 删除新版本新增的文件，完全回到快照；
+#                        0 = 保留当前目录中快照没有的新文件，只覆盖快照里的文件。
 rollback_module() {
     _rid=$1
     _rsnap=$2
     _rconfirm=${3:-}
+    _rdelete_extra=${4:-1}
     valid_id "$_rid" || return 1
     case "$_rsnap" in
         ''|*[!A-Za-z0-9._-]*|.*) return 1 ;;
@@ -508,30 +595,54 @@ rollback_module() {
     fi
     _rlive="$MODULES_DIR/$_rid"
 
+    # 回滚前检查与其他模块的属性键 / 分区文件冲突或重复，并给出提示（不阻断回滚）
+    _rconf=$(conflict_check "$_rid" "$_rsnap" 2>/dev/null)
+    _rcn=$(printf '%s\n' "$_rconf" | sed -n 's/^conflict=//p' | head -n 1)
+    case "$_rcn" in ''|*[!0-9]*) _rcn=0 ;; esac
+    if [ "$_rcn" -gt 0 ]; then
+        logonly "回滚 $_rid 到 $_rsnap 前发现 $_rcn 项与其他模块的冲突/重复："
+        printf '%s\n' "$_rconf" | grep -E '^(prop|sysfile)\|' 2>/dev/null | while IFS= read -r _rcl; do
+            logonly "  $_rcl"
+        done
+    fi
+
     # 回滚前也保存当前版本，防止回滚后还想退回
     if [ -d "$_rlive" ]; then
         snapshot_create "$_rid" "$_rlive" "pre-rollback" 1 "pre-rollback" >/dev/null 2>&1 || true
     fi
 
-    _rtmp="$MODULES_DIR/.${_rid}.rollback.$$"
-    rm -rf "$_rtmp" 2>/dev/null
-    mkdir -p "$_rtmp" 2>/dev/null || return 1
-    if ! "$BB" cp -a "$_rsd/module/." "$_rtmp/" 2>/dev/null; then
+    if [ "$_rdelete_extra" = "0" ] && [ -d "$_rlive" ]; then
+        # 叠加回滚：把快照覆盖到当前模块目录，保留当前目录里快照没有的新文件
+        if ! "$BB" cp -a "$_rsd/module/." "$_rlive/" 2>/dev/null; then
+            return 1
+        fi
+    else
+        _rtmp="$MODULES_DIR/.${_rid}.rollback.$$"
         rm -rf "$_rtmp" 2>/dev/null
-        return 1
-    fi
-    _rtrash=""
-    if [ -d "$_rlive" ]; then
-        _rtrash="$TRASH_DIR/${_rid}.rollback.$(date +%s).$$"
-        if ! "$BB" mv "$_rlive" "$_rtrash" 2>/dev/null; then
+        mkdir -p "$_rtmp" 2>/dev/null || return 1
+        if ! "$BB" cp -a "$_rsd/module/." "$_rtmp/" 2>/dev/null; then
+            rm -rf "$_rtmp" 2>/dev/null
+            return 1
+        fi
+        _rtrash=""
+        if [ -d "$_rlive" ]; then
+            _rtrash="$TRASH_DIR/${_rid}.rollback.$(date +%s).$$"
+            if ! "$BB" mv "$_rlive" "$_rtrash" 2>/dev/null; then
+                rm -rf "$_rtmp" 2>/dev/null
+                return 1
+            fi
+        fi
+        if ! "$BB" mv "$_rtmp" "$_rlive" 2>/dev/null; then
+            [ -n "$_rtrash" ] && "$BB" mv "$_rtrash" "$_rlive" 2>/dev/null
             rm -rf "$_rtmp" 2>/dev/null
             return 1
         fi
     fi
-    if ! "$BB" mv "$_rtmp" "$_rlive" 2>/dev/null; then
-        [ -n "$_rtrash" ] && "$BB" mv "$_rtrash" "$_rlive" 2>/dev/null
-        rm -rf "$_rtmp" 2>/dev/null
-        return 1
+    # 禁用标记以快照为准，避免新版本的 disable 残留
+    if [ -f "$_rsd/module/disable" ]; then
+        : > "$_rlive/disable"
+    else
+        rm -f "$_rlive/disable" 2>/dev/null
     fi
 
     rm -rf "$UPDATE_DIR/$_rid" 2>/dev/null

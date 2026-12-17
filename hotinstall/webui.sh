@@ -225,8 +225,12 @@ case "$cmd" in
         _sid=${2:-}
         _ssnap=${3:-}
         _sconfirm=${4:-}
-        rollback_module "$_sid" "$_ssnap" "$_sconfirm" >/dev/null 2>&1
+        _sclean=${5:-1}
+        rollback_module "$_sid" "$_ssnap" "$_sconfirm" "$_sclean" >/dev/null 2>&1
         echo "rc=$?"
+        ;;
+    conflict-check)
+        conflict_check "${2:-}" "${3:-}"
         ;;
     compare)
         compare_snapshots "${2:-}" "${3:-}" "${4:-}"
@@ -275,6 +279,20 @@ case "$cmd" in
         done
         echo "deleted=$_sdel"
         echo "freed_kb=$_sfreed"
+        ;;
+    clear-all-snapshots)
+        # 清空全部快照记录（包括已加锁的），用于“回到干净状态”
+        _cad=0
+        for _casd in "$SNAP_ROOT"/*; do
+            [ -d "$_casd" ] || continue
+            for _cas in "$_casd"/*; do
+                [ -d "$_cas" ] || continue
+                rm -rf "$_cas" 2>/dev/null && _cad=$((_cad + 1))
+            done
+            rmdir "$_casd" 2>/dev/null || true
+        done
+        rm -rf "$SNAP_ROOT"/* 2>/dev/null
+        echo "deleted=$_cad"
         ;;
 
     # ===== 导入导出 =====
