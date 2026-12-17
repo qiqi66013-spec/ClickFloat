@@ -789,10 +789,19 @@ button.country-btn.selected {
     } catch (e) { }
   }
 
+  async function restartProvider() {
+    await shell("refresh");
+    await sleep(4500);
+  }
+
   async function forceAndWaitProvider(before, timeoutMs) {
     await sleep(3500);
     await forceProviderUpdate();
     var ok = await waitProviderChange(before, timeoutMs, 500);
+    if (!ok) {
+      await restartProvider();
+      ok = await waitProviderChange(before, timeoutMs, 500);
+    }
     if (!ok) {
       await forceProviderUpdate();
       ok = await waitProviderChange(before, 12000, 500);
@@ -1729,6 +1738,10 @@ button.country-btn.selected {
       renderNodes();
       showBanner("正在更新订阅…", "info");
       var ok = await waitProviderChange(before, 25000, 300);
+      if (!ok) {
+        await restartProvider();
+        ok = await waitProviderChange(before, 20000, 500);
+      }
       if (ok) {
         el("subModalMsg").textContent = "订阅已更新";
         if (el("subError")) el("subError").textContent = "";
