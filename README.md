@@ -13,9 +13,9 @@
 
 ## 配套模块：SSQ热安装
 
-单独发布在 [SSQ-HotInstall 仓库](https://github.com/qiqi66013-spec/SSQ-HotInstall)（Releases：[hotinstall-v1.5](https://github.com/qiqi66013-spec/SSQ-HotInstall/releases/tag/hotinstall-v1.5)），本仓库 `hotinstall/` 保留镜像源码。
+单独发布在 [SSQ-HotInstall 仓库](https://github.com/qiqi66013-spec/SSQ-HotInstall)（Releases：[hotinstall-v1.6](https://github.com/qiqi66013-spec/SSQ-HotInstall/releases/tag/hotinstall-v1.6)），本仓库 `hotinstall/` 保留镜像源码。
 
-安装后会在后台自动监视 `/data/adb/modules_update`，新装或更新的 KernelSU 模块约 2 秒后自动应用，无需重启；自带 WebUI，可查看状态和日志、立即应用、管理跳过列表、开关自动模式和自动重启 Zygote。v1.4 新增更新前自动快照、一键回滚、快照保留策略与加锁、服务启动超时自动回滚、开机失败兜底、关键模块保护、快照对比、导出导入、错误日志与存储管理；v1.5 收纳 WebUI 分区与模块卡片，底部新增「加入频道」「版本更新」入口。详细说明见 [hotinstall/README.md](hotinstall/README.md)。
+安装后会在后台自动监视 `/data/adb/modules_update`，新装或更新的 KernelSU 模块约 2 秒后自动应用，无需重启；自带 WebUI，可查看状态和日志、立即应用、管理跳过列表、开关自动模式和自动重启 Zygote。v1.4 新增更新前自动快照、一键回滚、快照保留策略与加锁、服务启动超时自动回滚、开机失败兜底、关键模块保护、快照对比、导出导入、错误日志与存储管理；v1.5 收纳 WebUI 分区与模块卡片，底部新增「加入频道」「版本更新」入口；v1.6 WebUI 纯黑背景并精简底部提示文字。详细说明见 [hotinstall/README.md](hotinstall/README.md)。
 
 ## 功能
 
