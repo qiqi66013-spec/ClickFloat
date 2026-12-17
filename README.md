@@ -13,9 +13,9 @@
 
 ## 配套模块：SSQ热安装
 
-单独发布在 [Releases（hotinstall-v1.3）](https://github.com/qiqi66013-spec/ClickFloat/releases/tag/hotinstall-v1.3)，源码在 [`hotinstall/`](hotinstall/)。
+单独发布在 [Releases（hotinstall-v1.4）](https://github.com/qiqi66013-spec/ClickFloat/releases/tag/hotinstall-v1.4)，源码在 [`hotinstall/`](hotinstall/)。
 
-安装后会在后台自动监视 `/data/adb/modules_update`，新装或更新的 KernelSU 模块约 2 秒后自动应用，无需重启；自带 WebUI，可查看状态和日志、立即应用、管理跳过列表、开关自动模式和自动重启 Zygote。支持 `system/` 分区自动重挂载与 `system.prop` 残留还原。详细说明见 [hotinstall/README.md](hotinstall/README.md)。
+安装后会在后台自动监视 `/data/adb/modules_update`，新装或更新的 KernelSU 模块约 2 秒后自动应用，无需重启；自带 WebUI，可查看状态和日志、立即应用、管理跳过列表、开关自动模式和自动重启 Zygote。v1.4 新增更新前自动快照、一键回滚、快照保留策略与加锁、服务启动超时自动回滚、开机失败兜底、关键模块保护、快照对比、导出导入、错误日志与存储管理。详细说明见 [hotinstall/README.md](hotinstall/README.md)。
 
 ## 功能
 

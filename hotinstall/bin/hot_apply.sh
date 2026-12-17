@@ -44,95 +44,6 @@ FAILED=0
 APPLIED=0
 NEED_ZYGOTE=0
 
-# 运行模块内的某个阶段脚本。
-# 参数：模块目录 脚本阶段 wait|bg
-run_stage() {
-    _dir=$1
-    _stage=$2
-    _mode=$3
-    _f="$_dir/$_stage.sh"
-    [ -f "$_f" ] || return 0
-    say "  执行 $_stage.sh"
-    (
-        cd "$_dir" || exit 1
-        export MODDIR="$_dir"
-        export KSU=true
-        export KSU_MODULE="${_dir##*/}"
-        export ASH_STANDALONE=1
-        export PATH="$PATH:$KSU_WORK_DIR/bin"
-        if [ "$_mode" = wait ]; then
-            "$BB" timeout 10 "$BB" sh "$_f" </dev/null >>"$LOG_FILE" 2>&1
-        else
-            # 后台阶段脚本：脱离会话，安装器/操作窗口关闭后继续运行
-            "$BB" setsid "$BB" sh "$_f" </dev/null >>"$LOG_FILE" 2>&1 &
-        fi
-    )
-}
-
-# 新版本 system.prop 里已经删掉的属性：还原成第一次写入前的原始值
-restore_removed_props() {
-    _rdir=$1
-    _rid=$2
-    _sp="$PROPS_DIR/$_rid"
-    [ -d "$_sp" ] || return 0
-    _rpropfile="$_rdir/system.prop"
-    for _rf in "$_sp"/*; do
-        [ -f "$_rf" ] || continue
-        _rname=${_rf##*/}
-        case "$_rname" in
-            *.unset) _rkey=${_rname%.unset} ;;
-            *) _rkey=$_rname ;;
-        esac
-        [ -n "$_rkey" ] || continue
-        # 新版本仍定义该属性则保留
-        if [ -f "$_rpropfile" ] && awk -F= -v k="$_rkey" '$1==k {found=1} END{exit !found}' "$_rpropfile" 2>/dev/null; then
-            continue
-        fi
-        say "  还原 system.prop: $_rkey"
-        if [ -f "$_sp/$_rkey.unset" ]; then
-            "$KSUD" resetprop --delete "$_rkey" >>"$LOG_FILE" 2>&1 || \
-                "$KSUD" resetprop -n "$_rkey" "" >>"$LOG_FILE" 2>&1
-        else
-            _rold=$(cat "$_sp/$_rkey" 2>/dev/null)
-            "$KSUD" resetprop -n "$_rkey" "$_rold" >>"$LOG_FILE" 2>&1
-        fi
-        rm -f "$_sp/$_rkey" "$_sp/$_rkey.unset" 2>/dev/null
-    done
-}
-
-# 加载模块的 system.prop，并记录每个属性在首次写入前的原始值，便于后续热更新还原
-load_props() {
-    _ldir=$1
-    _lid=$2
-    _lf="$_ldir/system.prop"
-    [ -f "$_lf" ] || return 0
-    say "  加载 system.prop"
-    _lsp="$PROPS_DIR/$_lid"
-    mkdir -p "$_lsp" 2>/dev/null
-    sed 's/\r$//' "$_lf" 2>/dev/null | while IFS= read -r _line; do
-        case "$_line" in
-            ''|'#'*) continue ;;
-        esac
-        case "$_line" in
-            *=*) ;;
-            *) continue ;;
-        esac
-        _key=${_line%%=*}
-        _val=${_line#*=}
-        [ -n "$_key" ] || continue
-        if [ ! -f "$_lsp/$_key" ] && [ ! -f "$_lsp/$_key.unset" ]; then
-            _old=$(getprop "$_key" 2>/dev/null)
-            if [ -z "$_old" ]; then
-                : > "$_lsp/$_key.unset" 2>/dev/null
-            else
-                printf '%s' "$_old" > "$_lsp/$_key" 2>/dev/null
-            fi
-        fi
-        "$KSUD" resetprop -n "$_key" "$_val" >>"$LOG_FILE" 2>&1 || \
-            say "  ! resetprop 失败: $_key"
-    done
-}
-
 apply_one() {
     _id=$1
     _staged="$UPDATE_DIR/$_id"
@@ -193,6 +104,16 @@ apply_one() {
         [ -d "$_staged/$_p" ] && _has_partition=1
     done
 
+    # 更新前自动快照旧版本（黑名单内的模块自动跳过）
+    _prev_snap=""
+    if [ -d "$_live" ]; then
+        _prev_snap=$(snapshot_create "$_id" "$_live" "" 1 "auto" 2>/dev/null)
+        if [ -n "$_prev_snap" ]; then
+            say "  更新前快照：$_prev_snap"
+        fi
+    fi
+    _pkg_version=$(module_prop_val "$_staged" version)
+
     say "应用模块：$_id"
 
     # 旧版本先挪走（不立即删除，正在运行的进程/挂载可能还在引用它）
@@ -201,6 +122,7 @@ apply_one() {
         _old="$TRASH_DIR/$_id.$(date +%s).$$"
         if ! mv "$_live" "$_old" 2>/dev/null; then
             say "  ! 无法移走旧版本，跳过 $_id"
+            record_error "$_id" "无法移走旧版本，更新中止"
             printf 'fail' > "$STATE_DIR/$_id.result"
             FAILED=$((FAILED + 1))
             return 1
@@ -208,14 +130,28 @@ apply_one() {
     fi
 
     if ! mv "$_staged" "$_live" 2>/dev/null; then
-        say "  ! 替换模块目录失败"
+        say "  ! 替换模块目录失败，自动还原上一版"
         [ -n "$_old" ] && mv "$_old" "$_live" 2>/dev/null
+        record_error "$_id" "替换模块目录失败，已还原上一版"
+        notify "模块 $_id 应用失败，已还原上一版"
         printf 'fail' > "$STATE_DIR/$_id.result"
         FAILED=$((FAILED + 1))
         return 1
     fi
 
     rm -f "$_live/update" "$_live/.ksu_hot_install" 2>/dev/null
+
+    # 结构校验：新版本缺少 module.prop 视为失败，立即自动还原上一版
+    if [ ! -f "$_live/module.prop" ]; then
+        say "  ! 新版本缺少 module.prop，自动还原上一版"
+        rm -rf "$_live" 2>/dev/null
+        [ -n "$_old" ] && mv "$_old" "$_live" 2>/dev/null
+        record_error "$_id" "新版本缺少 module.prop，已自动还原上一版"
+        notify "模块 $_id 应用失败，已还原上一版"
+        printf 'fail' > "$STATE_DIR/$_id.result"
+        FAILED=$((FAILED + 1))
+        return 1
+    fi
 
     # 旧版处于禁用状态时保持禁用（与 KernelSU 更新逻辑一致）
     if [ "$_had_disable" = "1" ]; then
@@ -234,20 +170,20 @@ apply_one() {
     fi
 
     # 2. post-fs-data 阶段
-    run_stage "$_live" post-fs-data wait
+    run_module_stage "$_live" post-fs-data wait
 
     # 3. 还原新版本已删除的 system.prop，再加载新属性
     restore_removed_props "$_live" "$_id"
     load_props "$_live" "$_id"
 
     # 4. post-mount 阶段
-    run_stage "$_live" post-mount wait
+    run_module_stage "$_live" post-mount wait
 
     # 5. 后台服务阶段
-    run_stage "$_live" service bg
+    run_module_stage "$_live" service bg
 
     # 6. boot-completed 阶段（系统已经启动完成，直接运行）
-    run_stage "$_live" boot-completed bg
+    run_module_stage "$_live" boot-completed bg
 
     # 7. 分区文件（system/vendor/...）自动通过元模块重挂载
     if [ "$_has_partition" = "1" ]; then
@@ -277,7 +213,19 @@ apply_one() {
     rm -f "$STATE_DIR/$_id.fail" "$SKIP_DIR/$_id" 2>/dev/null
     printf 'ok' > "$STATE_DIR/$_id.result"
     APPLIED=$((APPLIED + 1))
-    say "  ✓ $_id 已应用"
+
+    # 记录为“下次开机待验证变更”，供开机超时兜底回滚
+    if [ -f "$PENDING_BOOT" ]; then
+        # 同一模块只保留最近一条记录
+        grep -v "^${_id}|" "$PENDING_BOOT" > "$PENDING_BOOT.tmp.$$" 2>/dev/null
+        mv -f "$PENDING_BOOT.tmp.$$" "$PENDING_BOOT" 2>/dev/null
+    fi
+    printf '%s|%s\n' "$_id" "$_prev_snap" >> "$PENDING_BOOT" 2>/dev/null
+
+    # 服务启动检查：带 service.sh 的模块在设定时间内没有启动就回滚/禁用
+    arm_verify "$_id" "$_prev_snap"
+
+    say "  ✓ $_id 已应用${_pkg_version:+（v$_pkg_version）}"
     return 0
 }
 

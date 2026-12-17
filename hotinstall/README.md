@@ -1,10 +1,10 @@
 # SSQ热安装（KernelSU 模块）
 
-安装一个模块，之后在 KernelSU 管理器里新装/更新的模块**不用重启**就能生效。作者：声声柒，模块 ID：`hot_install_helper`。
+安装一个模块，之后在 KernelSU 管理器里新装/更新的模块**不用重启**就能生效。当前版本 **v1.4**，模块 ID：`hot_install_helper`，作者：声声柒。
 
 ## 怎么用
 
-1. 在 KernelSU 管理器里刷入 `SSQ热安装-v1.3.zip`。
+1. 在 KernelSU 管理器里刷入 `SSQ热安装-v1.4.zip`。
    - 新版 KernelSU（支持热安装）会直接生效；
    - 旧版 KernelSU 请重启一次，或到 模块 → SSQ热安装 → 「操作」点一下启动守护进程。
 2. 之后照常安装别的模块，**不要点重启**：
@@ -19,28 +19,52 @@
      「自动重启 Zygote」后，应用这类模块时会自动执行 `setprop ctl.restart zygote`（会重启所有应用界面，不是整机重启）。
    - 更新模块时，新版本删掉的 `system.prop` 属性会还原成首次写入前的原始值。
 
+## 安全功能（v1.4 新增）
+
+- **更新前自动快照**：热应用前把旧模块目录（含 `module.prop`、`sepolicy.rule`、`system.prop` 等）完整保存，记录版本、时间、大小和 SHA-256 校验和。
+- **一键回滚**：WebUI 列出每个模块的历史快照，选择任意一版即可恢复；恢复后会自动重新加载 `sepolicy.rule`、`system.prop` 并重跑该模块的 `service.sh`。回滚前会再给当前版本做一份 `pre-rollback` 快照。
+- **保留策略**：每个模块默认保留最近 3 版，所有快照总大小超过 200 MB 时自动清理最旧版本。快照可手动「加锁」，加锁的永远不会被自动清理。
+- **失败自动回滚**：热应用出现目录/结构错误时立即还原上一版；带 `service.sh` 的模块在设定时间（默认 120 秒）内服务没有启动，会自动回滚上一版（没有快照则禁用该模块）。
+- **开机失败兜底**：每次开机记录待验证的变更，开机后 `sys.boot_completed` 超时（默认 180 秒）仍未出现，就回滚最近变更的模块并通知重启；开机成功则记录一份「上次成功启动的模块清单」。
+- **关键模块保护**：默认白名单 `tgproxy`（SSQ）和 `hot_install_helper`（热安装自身），它们永远不会被自动回滚，手动回滚必须在 WebUI 里确认。快照黑名单里的模块不会自动快照（手动快照仍可用）。
+- **快照对比**：选择同一模块的两个快照，对比 `module.prop` 版本以及文件新增、删除和大小变化。
+- **导出与导入**：支持导出单个快照、单个模块的全部快照或全部快照；导出文件同步放到 WebUI 的下载入口，导入支持 WebUI 选择文件（分块上传）。
+- **日志与存储**：失败时保存错误日志（最多 20 份）；显示每个模块快照占用空间，支持按模块或全部清理未加锁快照；支持手动创建快照和给快照打标签。
+
 ## WebUI
 
 KernelSU 管理器 → 模块 → SSQ热安装 → WebUI，可以：
 
-- 查看守护进程状态、待生效模块数、当前版本
+- 查看守护进程状态、待生效模块数、版本、开机状态、服务检查数
 - 一键「立即应用」、启动/停止守护进程
 - 开关「自动模式」和「自动重启 Zygote」
 - 查看待生效模块，单独排除/恢复某个模块（跳过列表）
-- 查看和清空最近日志
+- 管理快照：手动快照、回滚、加锁/解锁、标签、删除、对比、导出、清理
+- 导入/导出快照、查看错误日志、查看和清空主日志
 
-## 开关（也可以手动建文件）
+## 开关与配置
 
-- 关闭自动模式（保留「操作」按钮和 WebUI）：创建文件
-  `/data/adb/modules/hot_install_helper/no_auto`
-- 开启自动重启 Zygote：创建文件
-  `/data/adb/modules/hot_install_helper/auto_zygote`
-- 关闭 system/ 分区自动重挂载：创建文件
-  `/data/adb/modules/hot_install_helper/no_mount_system`
-- 排除某个模块（不自动处理）：创建文件
-  `/data/adb/hot_install_helper/skip/<模块ID>`
-- 重新启用被排除的模块：删除对应 skip 文件。
+可以在 `/data/adb/hot_install_helper/config` 中覆盖默认值（可选）：
+
+```sh
+SNAP_KEEP=3                  # 每个模块保留最近几版
+SNAP_MAX_MB=200              # 所有快照总大小上限（MB）
+SERVICE_TIMEOUT=120          # 模块服务启动检查超时（秒）
+BOOT_TIMEOUT=180             # 开机 boot_completed 超时（秒）
+CRITICAL_MODULES="tgproxy hot_install_helper"   # 永不自动回滚的关键模块
+SNAPSHOT_BLACKLIST=""        # 不自动快照的模块（空格分隔）
+```
+
+其他开关也可以手动建文件：
+
+- 关闭自动模式（保留「操作」按钮和 WebUI）：`/data/adb/modules/hot_install_helper/no_auto`
+- 开启自动重启 Zygote：`/data/adb/modules/hot_install_helper/auto_zygote`
+- 关闭 system/ 分区自动重挂载：`/data/adb/modules/hot_install_helper/no_mount_system`
+- 排除某个模块：`/data/adb/hot_install_helper/skip/<模块ID>`
+- 不自动快照某个模块：把模块 ID 追加到 `/data/adb/hot_install_helper/snapshot_blacklist`
 - 日志：`/data/adb/hot_install_helper/hot_apply.log`
+- 快照：`/data/adb/hot_install_helper/snapshots/`
+- 错误日志：`/data/adb/hot_install_helper/errors/`
 
 ## 说明
 
@@ -48,4 +72,7 @@ KernelSU 管理器 → 模块 → SSQ热安装 → WebUI，可以：
 - 更新一个带常驻进程的模块时，旧进程不会被自动停止（与 KernelSU 官方热安装的限制相同），必要时手动重启 zygote / 对应服务。
 - 更新失败连续 3 次的模块会被自动加入 skip 列表，避免反复刷日志；处理后删掉 skip 文件即可。
 - 自动清理 7 天前挪走的旧模块目录（`/data/adb/hot_install_helper/trash/`）。
+- 服务启动检查通过进程命令行/工作目录/可执行文件是否引用模块目录，以及模块目录下的 `*.pid` 判断；极少数服务进程完全脱离模块目录的模块可能被误判，可通过关键模块白名单或 skip 列表规避。
+- 开机兜底依赖本模块在 late_start 阶段能启动守护进程；如果开机卡在更早阶段，系统不会运行任何模块脚本，需通过 recovery 或禁用模块处理。
 - 应用成功/失败会通过系统通知提示；守护进程启动时会把 busybox、ksud、命名空间、元模块等自检信息写入日志。
+- 导出 zip 依赖 busybox 的 `zip` applet，若设备上的 busybox 不含 `zip` 会自动改用 `.tar.gz`，导入同时支持两种格式。

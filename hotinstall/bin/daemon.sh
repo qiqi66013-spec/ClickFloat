@@ -23,12 +23,17 @@ say "热安装守护进程已启动（PID $$）"
 rotate_log
 selfcheck
 cleanup_trash
+boot_init
 refresh_status
 
 _last_clean=$(date +%s)
 
 while true; do
     [ -f "$HELPER_DIR/stop" ] && break
+
+    # 开机兜底与服务启动检查
+    boot_tick
+    verify_tick
 
     if [ -f "$NO_AUTO_FILE" ]; then
         refresh_status
