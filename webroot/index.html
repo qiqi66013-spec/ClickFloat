@@ -247,22 +247,7 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
 .quick-row:last-of-type { padding-bottom: 0; }
 .quick-row button { flex: none; }
 .quick-note { color: var(--muted); font-size: 12px; }
-.country-grid {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
-  margin: 12px 0; max-height: 48vh; overflow: auto; padding-right: 2px;
-}
-button.country-btn {
-  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
-  padding: 9px 10px; border-radius: 12px; background: var(--card2);
-  border: 1px solid var(--line); color: var(--text); line-height: 1.25;
-}
-button.country-btn.selected {
-  border-color: var(--accent); background: rgba(42, 171, 238, .15); color: #e9f8ff;
-}
-.country-flag { font-size: 18px; flex: none; }
-.country-copy { min-width: 0; }
-.country-name { display: block; font-size: 13px; font-weight: 600; }
-.country-carrier { display: block; font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+buttonbutton.country-copy { min-width: 0; }
 @media (min-width: 700px) { .country-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 </style>
 </head>
@@ -303,10 +288,6 @@ button.country-btn.selected {
   <section class="card" id="quickCard">
     <div class="section-head">
       <h2>快捷</h2>
-    </div>
-    <div class="quick-row">
-      <button id="tiktokBtn" class="primary" type="button">TikTok 切换运营商</button>
-      <span id="tiktokNow" class="quick-note">当前：读取中…</span>
     </div>
     <div class="quick-row">
       <button id="injectTgBtn" class="primary" type="button">注入 Telegram</button>
@@ -462,22 +443,6 @@ button.country-btn.selected {
     </div>
   </div>
 
-  <div id="tiktokModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tiktokModalTitle">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h2 id="tiktokModalTitle">TikTok 切换运营商</h2>
-        <button id="tiktokModalClose" class="ghost small" type="button">关闭</button>
-      </div>
-      <div class="hint">选择国家/运营商后会修改系统地区、语言和 SIM 运营商属性，并重启 TikTok；不会修改系统时区。如果当前时间不对，可点「恢复北京时间」。请保持 SSQ 代理在线，并选择对应地区的节点。</div>
-      <div id="tiktokCountryList" class="country-grid"></div>
-      <div class="row">
-        <button id="tiktokResetBtn" class="ghost" type="button">恢复默认属性</button>
-        <button id="tiktokTimeBtn" class="ghost" type="button">恢复北京时间</button>
-      </div>
-      <div id="tiktokModalMsg" class="hint"></div>
-    </div>
-  </div>
-
   <div id="selModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="selModalTitle">
     <div class="modal-card">
       <div class="modal-head">
@@ -510,9 +475,6 @@ button.country-btn.selected {
   var AUTO_NAME = "♻️ 自动选择";
   var BROWSER_UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
   var currentPage = "main";
-  var tiktokProfiles = [];
-  var tiktokSelected = "";
-  var tiktokApplied = false;
 
   var busy = false;
   var selecting = false;
@@ -539,10 +501,9 @@ button.country-btn.selected {
   function el(id) { return document.getElementById(id); }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function anyModalOpen() {
-    var a = el("subModal"), b = el("appModal"), c = el("selModal"), d = el("tiktokModal"), r = el("ruleModal");
+    var a = el("subModal"), b = el("appModal"), c = el("selModal"), r = el("ruleModal");
     return (a && !a.classList.contains("hidden")) || (b && !b.classList.contains("hidden")) ||
-      (c && !c.classList.contains("hidden")) || (d && !d.classList.contains("hidden")) ||
-      (r && !r.classList.contains("hidden"));
+      (c && !c.classList.contains("hidden")) || (r && !r.classList.contains("hidden"));
   }
 
 
@@ -644,7 +605,7 @@ button.country-btn.selected {
 
   function setBusy(v) {
     busy = v;
-    ["saveBtn", "refreshBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "tiktokBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "tiktokResetBtn", "tiktokTimeBtn", "ruleBtn", "ruleSaveBtn", "ruleTestBtn"].forEach(function (id) {
+    ["saveBtn", "refreshBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn"].forEach(function (id) {
       var b = el(id);
       if (b) b.disabled = v;
     });
@@ -652,13 +613,7 @@ button.country-btn.selected {
     if (sel) {
       var sbs = sel.querySelectorAll("button");
       for (var i = 0; i < sbs.length; i++) sbs[i].disabled = v;
-    }
-    var cgrid = el("tiktokCountryList");
-    if (cgrid) {
-      var cbs = cgrid.querySelectorAll("button");
-      for (var j = 0; j < cbs.length; j++) cbs[j].disabled = v;
-    }
-  }
+    }  }
 
   function rootExec(cmd) {
     // 串行执行 root 命令，避免多个 ksu.exec 同时跑造成卡顿
@@ -1921,165 +1876,6 @@ button.country-btn.selected {
     }
   }
 
-  function tiktokFlag(code) {
-    code = String(code || "").toUpperCase();
-    if (!/^[A-Z]{2}$/.test(code)) return "🌐";
-    return String.fromCodePoint(0x1F1E6 + code.charCodeAt(0) - 65) +
-      String.fromCodePoint(0x1F1E6 + code.charCodeAt(1) - 65);
-  }
-
-  function tiktokFind(code) {
-    for (var i = 0; i < tiktokProfiles.length; i++) {
-      if (tiktokProfiles[i].code === code) return tiktokProfiles[i];
-    }
-    return null;
-  }
-
-  async function loadTiktokProfiles() {
-    try {
-      var r = await shell("tiktok-profiles");
-      var lines = (r.out || "").trim().split(/\r?\n/).filter(function (x) { return x.trim().length > 0; });
-      tiktokProfiles = lines.map(function (line) {
-        var a = line.split("|");
-        return { code: a[0], name: a[1], carrier: a[2], mcc: a[3], locale: a[4], timezone: a[5] };
-      }).filter(function (p) { return p.code && p.name; });
-    } catch (e) {
-      tiktokProfiles = [];
-    }
-  }
-
-  function updateTiktokNow() {
-    var box = el("tiktokNow");
-    if (!box) return;
-    var p = tiktokFind(tiktokSelected);
-    if (p) box.textContent = "当前：" + p.name + " / " + p.carrier;
-    else if (tiktokApplied) box.textContent = "当前：已设置";
-    else box.textContent = "当前：未设置";
-  }
-
-  async function loadTiktokState() {
-    try {
-      var r = await shell("tiktok-status");
-      var map = {};
-      (r.out || "").split(/\r?\n/).forEach(function (line) {
-        var m = /^([a-z_]+)=(.*)$/.exec(line);
-        if (m) map[m[1]] = m[2];
-      });
-      tiktokSelected = map.selected || "";
-      tiktokApplied = map.applied === "1";
-      updateTiktokNow();
-    } catch (e) { }
-  }
-
-  function renderTiktokCountries() {
-    var list = el("tiktokCountryList");
-    if (!list) return;
-    while (list.firstChild) list.removeChild(list.firstChild);
-    if (!tiktokProfiles.length) {
-      var empty = document.createElement("div");
-      empty.className = "empty-row";
-      empty.textContent = "读取国家列表失败，请关闭后重试";
-      list.appendChild(empty);
-      return;
-    }
-    tiktokProfiles.forEach(function (p) {
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "country-btn" + (p.code === tiktokSelected ? " selected" : "");
-      btn.setAttribute("data-code", p.code);
-      var flag = document.createElement("span");
-      flag.className = "country-flag";
-      flag.textContent = tiktokFlag(p.code);
-      var copy = document.createElement("span");
-      copy.className = "country-copy";
-      var name = document.createElement("span");
-      name.className = "country-name";
-      name.textContent = p.name;
-      var carrier = document.createElement("span");
-      carrier.className = "country-carrier";
-      carrier.textContent = p.carrier;
-      copy.appendChild(name);
-      copy.appendChild(carrier);
-      btn.appendChild(flag);
-      btn.appendChild(copy);
-      btn.addEventListener("click", function () { applyTiktokCountry(p.code); });
-      list.appendChild(btn);
-    });
-  }
-
-  async function openTiktokModal() {
-    if (busy) return;
-    el("tiktokModal").classList.remove("hidden");
-    el("tiktokModalMsg").textContent = "";
-    if (!tiktokProfiles.length) await loadTiktokProfiles();
-    await loadTiktokState();
-    renderTiktokCountries();
-    if (!tiktokProfiles.length) el("tiktokModalMsg").textContent = "没有读取到国家/运营商列表，请关闭后重试。";
-  }
-
-  function closeTiktokModal() {
-    el("tiktokModal").classList.add("hidden");
-  }
-
-  async function applyTiktokCountry(code) {
-    if (busy) return;
-    setBusy(true);
-    el("tiktokModalMsg").textContent = "正在切换，重启 TikTok…";
-    try {
-      ksuToast("正在切换 TikTok 运营商…");
-      var r = await shell("tiktok-apply '" + code + "'");
-      var out = (r.out || "").trim();
-      if (out !== "ok") throw new Error(out || "系统没有响应");
-      tiktokSelected = code;
-      await loadTiktokState();
-      var p = tiktokFind(code);
-      closeTiktokModal();
-      showBanner("已切换到 " + (p ? p.name + " / " + p.carrier : code) + "，并重启 TikTok。请选择对应地区的节点。", "ok");
-      ksuToast("TikTok 运营商已切换");
-    } catch (e) {
-      var msg = "切换失败：" + (e && e.message ? e.message : e);
-      el("tiktokModalMsg").textContent = msg;
-      showBanner(msg, "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function resetTiktokProps() {
-    if (busy) return;
-    setBusy(true);
-    try {
-      var r = await shell("tiktok-restore");
-      var out = (r.out || "").trim();
-      if (out !== "ok") throw new Error(out || "系统没有响应");
-      tiktokSelected = "";
-      tiktokApplied = false;
-      updateTiktokNow();
-      closeTiktokModal();
-      showBanner("已恢复 TikTok 默认地区/运营商属性。", "ok");
-    } catch (e) {
-      el("tiktokModalMsg").textContent = "恢复失败：" + (e && e.message ? e.message : e);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function restoreBeijingTime() {
-    if (busy) return;
-    setBusy(true);
-    try {
-      var r = await shell("tiktok-timezone");
-      var out = (r.out || "").trim();
-      if (out !== "ok") throw new Error(out || "系统没有响应");
-      el("tiktokModalMsg").textContent = "已恢复北京时间（Asia/Shanghai）。";
-      showBanner("已恢复北京时间（Asia/Shanghai）。", "ok");
-    } catch (e) {
-      el("tiktokModalMsg").textContent = "恢复时区失败：" + (e && e.message ? e.message : e);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function openAirport() {
     var url = "https://16.76.177.124/auth/register?code=TmcsFIOg";
     try {
@@ -2146,14 +1942,7 @@ button.country-btn.selected {
     el("ruleTestBtn").addEventListener("click", testRule);
     el("ruleModal").addEventListener("click", function (e) { if (e.target === el("ruleModal")) closeRuleModal(); });
     el("injectTgBtn").addEventListener("click", injectTelegram);
-    el("tiktokBtn").addEventListener("click", openTiktokModal);
     el("airportBtn").addEventListener("click", openAirport);
-    el("tiktokModalClose").addEventListener("click", closeTiktokModal);
-    el("tiktokResetBtn").addEventListener("click", resetTiktokProps);
-    el("tiktokTimeBtn").addEventListener("click", restoreBeijingTime);
-    el("tiktokModal").addEventListener("click", function (e) {
-      if (e.target === el("tiktokModal")) closeTiktokModal();
-    });
     el("tabMain").addEventListener("click", function () { if (!busy) showPage("main"); });
     el("tabSettings").addEventListener("click", function () { if (!busy) showPage("settings"); });
     el("netAutoRestart").addEventListener("change", function () {
@@ -2249,7 +2038,6 @@ button.country-btn.selected {
     applyNodeVisibility();
     showPage("main");
     loadFlags();
-    loadTiktokProfiles().then(loadTiktokState);
     loadState(true);
     // 不再后台定时轮询：所有 root 命令串行执行，回到页面时才更新一次
     document.addEventListener("visibilitychange", function () {
