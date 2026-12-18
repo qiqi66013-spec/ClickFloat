@@ -1,5 +1,11 @@
 # 更新日志
 
+## 热安装 v1.8
+
+- WebUI 新增「全部重新生效」按钮：重新加载所有已启用模块的 sepolicy.rule、system.prop，重跑 post-mount/service/boot-completed 脚本，并重新挂载 meta-overlayfs。
+- 可选择同时重启 Zygote，让 Zygisk / LSPosed 等注入模块重新加载。
+- preinit/initrc/内核模块仍需重启。
+
 ## 热安装 v1.7
 
 - 新增免重启热卸载：KernelSU 里点了卸载（写入 remove 标记）后，自动执行 uninstall.sh、还原 system.prop 并删除模块目录，模块页刷新后不再显示。
