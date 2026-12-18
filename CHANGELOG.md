@@ -1,5 +1,11 @@
 # 更新日志
 
+## 热安装 v1.7
+
+- 新增免重启热卸载：KernelSU 里点了卸载（写入 remove 标记）后，自动执行 uninstall.sh、还原 system.prop 并删除模块目录，模块页刷新后不再显示。
+- 模块页「操作」按钮也会立即处理待卸载模块并提示卸载完成。
+- 卸载前自动生成快照，可在 WebUI 回滚。
+
 ## 热安装 v1.6
 
 - WebUI 背景改为纯黑。
@@ -36,13 +42,6 @@
 
 - 新增配套模块「SSQ热安装」（`hot_install_helper`，作者声声柒）：自动把待生效的 KernelSU 模块热应用，无需重启即可运行模块脚本、`system.prop` 与 `sepolicy`。
 - 发布地址：https://github.com/qiqi66013-spec/ClickFloat/releases/tag/hotinstall-v1.0.2
-
-## v3.8
-- 修复订阅更新/保存时误报“订阅更新超时”：更新订阅会清除订阅缓存并重启内核，按实际节点加载判断，不再依赖 provider updatedAt。
-
-## v3.7
-- 删除 TikTok 运营商切换功能（普通版与 eBPF 版同步移除）
-- 版本号更新到 v3.7
 
 ## v3.6
 - 新增「代理规则」：国内直连/国外代理开关，自定义直连、代理、拒绝域名/IP，域名规则测试
