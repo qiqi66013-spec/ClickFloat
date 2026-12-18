@@ -127,6 +127,10 @@ case "$cmd" in
         "$BB" sh "$MODULE_DIR/bin/hot_apply.sh" >/dev/null 2>&1
         echo "rc=$?"
         ;;
+    reload-all)
+        reload_all_modules "${2:-}" >/dev/null 2>&1
+        echo "rc=$?"
+        ;;
     start)
         "$BB" sh "$MODULE_DIR/bin/start_daemon.sh" >/dev/null 2>&1
         echo "ok"
@@ -155,6 +159,27 @@ case "$cmd" in
             0) rm -f "$AUTO_ZYGOTE_FILE" ;;
             *) echo "bad value"; exit 1 ;;
         esac
+        refresh_status
+        echo "ok"
+        ;;
+    rescue-now)
+        rescue_disable_all "手动一键救砖"
+        _rsf=$(rescue_state_get fail_streak)
+        case "$_rsf" in ''|*[!0-9]*) _rsf=0 ;; esac
+        rescue_state_write 0 "rescued"
+        refresh_status
+        echo "ok"
+        ;;
+    rescue-restore)
+        rescue_restore_disabled
+        _rsf=$(rescue_state_get fail_streak)
+        case "$_rsf" in ''|*[!0-9]*) _rsf=0 ;; esac
+        rescue_state_write "$_rsf" "restored"
+        refresh_status
+        echo "ok"
+        ;;
+    rescue-reset)
+        rescue_state_write 0 "reset"
         refresh_status
         echo "ok"
         ;;
