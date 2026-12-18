@@ -421,6 +421,15 @@ case "$cmd" in
         printf '%s' "$raw" | tr -d '\r' | sed -n '1p'
         exit 0
         ;;
+    refresh-sub)
+        rm -f "$DATA/sub.yaml" "$DATA/sub.yaml.tmp"
+        if ! rebuild; then
+            echo "config error"
+            exit 1
+        fi
+        restart_service
+        echo "ok"
+        ;;
     refresh)
         restart_service
         echo "ok"
