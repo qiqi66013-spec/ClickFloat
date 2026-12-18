@@ -1,10 +1,10 @@
 # SSQ热安装（KernelSU 模块）
 
-安装一个模块，之后在 KernelSU 管理器里新装/更新的模块**不用重启**就能生效。当前版本 **v1.7**，模块 ID：`hot_install_helper`，作者：声声柒。
+安装一个模块，之后在 KernelSU 管理器里新装/更新的模块**不用重启**就能生效。当前版本 **v1.9.1**，模块 ID：`hot_install_helper`，作者：声声柒。
 
 ## 怎么用
 
-1. 在 KernelSU 管理器里刷入 `SSQ热安装-v1.7.zip`。
+1. 在 KernelSU 管理器里刷入 `SSQ热安装-v1.9.1.zip`。
    - 新版 KernelSU（支持热安装）会直接生效；
    - 旧版 KernelSU 请重启一次，或到 模块 → SSQ热安装 → 「操作」点一下启动守护进程。
 2. 之后照常安装别的模块，**不要点重启**：
@@ -18,6 +18,24 @@
    - `preinit/`、`initrc/`、以及需要注入 zygote 的模块（Zygisk、LSPosed 一类）：默认仍需重启；在 WebUI 打开
      「自动重启 Zygote」后，应用这类模块时会自动执行 `setprop ctl.restart zygote`（会重启所有应用界面，不是整机重启）。
    - 更新模块时，新版本删掉的 `system.prop` 属性会还原成首次写入前的原始值。
+
+## 神仙救砖（v1.9）
+
+- 连续 3 次开机没有正常完成（`sys.boot_completed` 超时或上次开机未完成就再次重启）时，自动禁用所有非白名单模块并通知重启；白名单默认保留 SSQ（`tgproxy`）和热安装自身。
+- 可在 `/data/adb/hot_install_helper/rescue_whitelist` 每行追加一个模块 ID 加入白名单。
+- WebUI 新增「神仙救砖」分区：
+  - 「一键救砖」：立刻禁用所有非白名单模块（手动触发，适合开不了机或怀疑模块冲突时）。
+  - 「恢复救砖禁用」：恢复上一次救砖时被热安装禁用的模块。
+  - 「重置失败计数」：清零连续开机失败次数。
+- 触发阈值可通过 `/data/adb/hot_install_helper/config` 里的 `RESCUE_FAIL_LIMIT=3` 调整；白名单也可通过 `RESCUE_WHITELIST="tgproxy hot_install_helper"` 配置。
+- 注意：如果系统卡在 KernelSU 启动模块之前的阶段，任何模块脚本都无法运行，仍需要 recovery 或手动禁用模块处理。
+
+## 全部重新生效（v1.8）
+
+- WebUI「状态与操作」里新增「全部重新生效」按钮：一键重新加载所有已启用模块的 `sepolicy.rule`、`system.prop`，重跑 `post-mount.sh`、`service.sh`、`boot-completed.sh`，并在有分区文件时重新执行 meta-overlayfs 挂载。
+- 点击时可选择是否同时重启 Zygote，让 Zygisk / LSPosed 等注入类模块重新加载（重启 Zygote 会让所有应用界面闪一下，不是整机重启）。
+- `preinit/`、`initrc/`、内核模块、修改开机早期流程的模块仍需要真正重启。
+- 热安装自身、元模块、已禁用或待卸载的模块会自动跳过。
 
 ## 免重启热卸载（v1.7）
 
