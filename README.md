@@ -2,7 +2,7 @@
 
 一个 KernelSU 模块：开机后以 root 运行 [mihomo](https://github.com/MetaCubeX/mihomo)，提供本地 SOCKS5 代理，以及按应用分流的 TUN 代理。
 
-- 当前版本：v3.8
+- 当前版本：v3.6
 - 适用环境：KernelSU + arm64-v8a 设备
 - 模块 ID：`tgproxy`
 - 许可证：[GPL-3.0-only](LICENSE)
@@ -13,9 +13,9 @@
 
 ## 配套模块：SSQ热安装
 
-单独发布在 [SSQ-HotInstall 仓库](https://github.com/qiqi66013-spec/SSQ-HotInstall)（Releases：[hotinstall-v1.6](https://github.com/qiqi66013-spec/SSQ-HotInstall/releases/tag/hotinstall-v1.6)），本仓库 `hotinstall/` 保留镜像源码。
+单独发布在 [SSQ-HotInstall 仓库](https://github.com/qiqi66013-spec/SSQ-HotInstall)（Releases：[hotinstall-v1.7](https://github.com/qiqi66013-spec/SSQ-HotInstall/releases/tag/hotinstall-v1.7)），本仓库 `hotinstall/` 保留镜像源码。
 
-安装后会在后台自动监视 `/data/adb/modules_update`，新装或更新的 KernelSU 模块约 2 秒后自动应用，无需重启；自带 WebUI，可查看状态和日志、立即应用、管理跳过列表、开关自动模式和自动重启 Zygote。v1.4 新增更新前自动快照、一键回滚、快照保留策略与加锁、服务启动超时自动回滚、开机失败兜底、关键模块保护、快照对比、导出导入、错误日志与存储管理；v1.5 收纳 WebUI 分区与模块卡片，底部新增「加入频道」「版本更新」入口；v1.6 WebUI 纯黑背景并精简底部提示文字。详细说明见 [hotinstall/README.md](hotinstall/README.md)。
+安装后会在后台自动监视 `/data/adb/modules_update`，新装或更新的 KernelSU 模块约 2 秒后自动应用，无需重启；自带 WebUI，可查看状态和日志、立即应用、管理跳过列表、开关自动模式和自动重启 Zygote。v1.4 新增更新前自动快照、一键回滚、快照保留策略与加锁、服务启动超时自动回滚、开机失败兜底、关键模块保护、快照对比、导出导入、错误日志与存储管理；v1.5 收纳 WebUI 分区与模块卡片，底部新增「加入频道」「版本更新」入口；v1.6 WebUI 纯黑背景并精简底部提示文字；v1.7 新增免重启热卸载模块。详细说明见 [hotinstall/README.md](hotinstall/README.md)。
 
 ## 功能
 
@@ -27,10 +27,11 @@
 - **开机自启**：重启后等待网络可用再启动代理；订阅还没拉到节点时自动重试。
 - **后台巡检**：开机后连续两次实际连接检测，两次都失败就自动重启代理；之后每 2 分钟巡检一次，连续两次失败也会自动重启。
 - **WebUI 本地提供**：由 KernelSU 管理器本地托管，代理异常时也能打开操作。
+- **TikTok 切换运营商**：主页日志上方按钮，可选 40 个国家/运营商（美国 AT&T、英国 Vodafone、日本 NTT Docomo 等）；写入对应地区/语言/SIM 运营商属性并重启 TikTok，不再修改系统时区；如果当前时间不对，可在切换界面点「恢复北京时间」。需要保持 SSQ 代理在线并选择对应地区节点。
 - **机场地址**：主页日志上方按钮，右侧标注「2元一月速度杠杠的」，点击用浏览器打开。
 - **切换网络自动重启代理**：设置页开关；Wi-Fi / 移动数据切换后自动重启 mihomo。
 - **热点共享代理**：设置页开关；开启后 mihomo 在局域网监听 7890，连接本机热点的设备把 HTTP/SOCKS5 代理设为「热点网关地址:7890」即可。
-- **设置页**：底部「代理 / 设置」两个标签；「代理应用」「代理规则」「加入频道」「版本更新」和上面的网络开关都在同一张「设置」卡片里。
+- **设置页**：底部「代理 / 设置」两个标签；「代理应用」「加入频道」「版本更新」和上面的网络开关都在同一张「设置」卡片里。
 
 ## 安装
 
@@ -91,6 +92,8 @@
 | `/data/adb/tgproxy/hotspot` | 热点共享开关（1 开启） |
 | `/data/adb/tgproxy/net_auto_restart` | 切换网络自动重启开关（0 关闭，默认开启） |
 | `/data/adb/tgproxy/tun_apps.txt` | 勾选走代理的应用包名 |
+| `/data/adb/tgproxy/tiktok.props` | 当前 TikTok 运营商属性 |
+| `/data/adb/tgproxy/tiktok.country` | 当前 TikTok 国家代码 |
 | `/data/adb/tgproxy/config.yaml` | 当前生成的配置 |
 | `/data/adb/tgproxy/core.log` | 内核日志 |
 | `/sdcard/Download/DSH-Go/tgproxy-status.txt` | 每次启动时的状态快照 |
