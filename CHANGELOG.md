@@ -1,5 +1,13 @@
 # 更新日志
 
+## 热安装 v1.9.1
+
+- 新增「神仙救砖」：连续 3 次开机未正常完成时自动禁用所有非白名单模块并通知重启。
+- 白名单默认保留 SSQ（tgproxy）和热安装自身，可用 rescue_whitelist 追加。
+- WebUI 新增「神仙救砖」分区：一键救砖、恢复救砖禁用、重置失败计数。
+- 修复 GitHub immutable tag 冲突：重新发布为 v1.9.1。
+- 包含 v1.8 的「全部重新生效」功能。
+
 ## 热安装 v1.8
 
 - WebUI 新增「全部重新生效」按钮：重新加载所有已启用模块的 sepolicy.rule、system.prop，重跑 post-mount/service/boot-completed 脚本，并重新挂载 meta-overlayfs。
