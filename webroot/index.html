@@ -847,6 +847,27 @@ buttonbutton.country-copy { min-width: 0; }
     }
   }
 
+
+  async function waitForSubscriptionNodes(timeoutMs) {
+    await sleep(3000);
+    var start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      try {
+        var ok = await loadState(true);
+        if (ok && latestGroup && latestGroup.all && latestGroup.all.length) return true;
+      } catch (e) { }
+      await sleep(700);
+    }
+    return false;
+  }
+
+  async function refreshSubscriptionNow() {
+    var r = await shell("refresh-sub");
+    var out = (r.out || "").trim();
+    if (out !== "ok") throw new Error(out || r.err || "刷新订阅失败");
+    return await waitForSubscriptionNodes(25000);
+  }
+
   async function forceProviderUpdate() {
     try {
       await apiPut("/providers/proxies/sub", null);
@@ -1259,7 +1280,7 @@ buttonbutton.country-copy { min-width: 0; }
       var out = (r.out || "").trim();
       if (out !== "ok") throw new Error(out || r.err || "保存失败");
       showBanner("已保存 UA，正在重新下载订阅…", "info");
-      var ok = await forceAndWaitProvider(before, 25000);
+      var ok = await refreshSubscriptionNow();
       if (ok) {
         el("subModalMsg").textContent = "UA 已保存，订阅已更新";
         if (el("subError")) el("subError").textContent = "";
@@ -1765,7 +1786,11 @@ buttonbutton.country-copy { min-width: 0; }
       tested = false;
       el("subModalMsg").textContent = "已保存，正在重启代理并下载新订阅…";
       showBanner("已保存，正在重启代理并下载新订阅…", "info");
-      var ok = await forceAndWaitProvider(before, 25000);
+      var ok = await waitForSubscriptionNodes(25000);
+      if (!ok) {
+        await shell("refresh-sub");
+        ok = await waitForSubscriptionNodes(25000);
+      }
       if (ok) {
         showBanner("订阅已生效，节点列表已更新。", "ok");
         if (el("subError")) el("subError").textContent = "";
@@ -1789,51 +1814,25 @@ buttonbutton.country-copy { min-width: 0; }
   async function refreshSub() {
     if (busy) return;
     setBusy(true);
-    el("subModalMsg").textContent = "正在更新订阅…";
-    var before = "";
+    el("subModalMsg").textContent = "正在重新下载订阅…";
+    latestDelays = {};
+    tested = false;
+    renderNodes();
     try {
-      var p = await apiGet("/providers/proxies/sub");
-      before = p && p.updatedAt ? String(p.updatedAt) : "";
-    } catch (e) { }
-    try {
-      await apiPut("/providers/proxies/sub", null);
-      latestDelays = {};
-      tested = false;
-      renderNodes();
-      showBanner("正在更新订阅…", "info");
-      var ok = await waitProviderChange(before, 25000, 300);
-      if (!ok) {
-        await restartProvider();
-        ok = await waitProviderChange(before, 20000, 500);
-      }
+      var ok = await refreshSubscriptionNow();
       if (ok) {
         el("subModalMsg").textContent = "订阅已更新";
         if (el("subError")) el("subError").textContent = "";
         showBanner("订阅已更新。", "ok");
       } else {
-        el("subModalMsg").textContent = "订阅更新超时，可以点「重启代理」后重试";
-        showBanner("订阅更新超时，可以点「重启代理」后重试。", "error");
+        el("subModalMsg").textContent = "订阅还没有加载出节点，请查看日志";
+        showBanner("订阅还没有加载出节点，请查看日志。", "error");
         await loadSubError();
       }
     } catch (e) {
-      try {
-        await shell("refresh");
-        el("subModalMsg").textContent = "已重启代理来拉取订阅…";
-        showBanner("已重启代理来拉取订阅…", "info");
-        var ok2 = await forceAndWaitProvider(before, 25000);
-        if (ok2) {
-          el("subModalMsg").textContent = "订阅已更新";
-          if (el("subError")) el("subError").textContent = "";
-          showBanner("订阅已更新。", "ok");
-        } else {
-          el("subModalMsg").textContent = "订阅更新超时，请查看日志";
-          showBanner("订阅更新超时，请查看日志。", "error");
-          await loadSubError();
-        }
-      } catch (e2) {
-        el("subModalMsg").textContent = "更新订阅失败：" + (e2 && e2.message ? e2.message : e2);
-        showBanner("更新订阅失败：" + (e2 && e2.message ? e2.message : e2), "error");
-      }
+      el("subModalMsg").textContent = "更新订阅失败：" + (e && e.message ? e.message : e);
+      showBanner("更新订阅失败：" + (e && e.message ? e.message : e), "error");
+      await loadSubError();
     } finally {
       setBusy(false);
     }
