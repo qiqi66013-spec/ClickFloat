@@ -37,6 +37,10 @@
 - 新增配套模块「SSQ热安装」（`hot_install_helper`，作者声声柒）：自动把待生效的 KernelSU 模块热应用，无需重启即可运行模块脚本、`system.prop` 与 `sepolicy`。
 - 发布地址：https://github.com/qiqi66013-spec/ClickFloat/releases/tag/hotinstall-v1.0.2
 
+## v3.7
+- 删除 TikTok 运营商切换功能（普通版与 eBPF 版同步移除）
+- 版本号更新到 v3.7
+
 ## v3.6
 - 新增「代理规则」：国内直连/国外代理开关，自定义直连、代理、拒绝域名/IP，域名规则测试
 - 设置页四按钮统一绿色：代理应用、代理规则、加入频道、版本更新

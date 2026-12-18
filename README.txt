@@ -1,4 +1,4 @@
-SSQ v3.6（KernelSU 模块）
+SSQ v3.7（KernelSU 模块）
 作者：声声柒
 
 作用：开机后在 Android 里以 root 运行 mihomo，提供
@@ -26,11 +26,8 @@ WebUI 功能（KernelSU 管理器 → 模块 → SSQ → WebUI）：
 - 注入 Telegram：标题右边的「注入 Telegram」按钮会直接把 127.0.0.1:7890 注入 Telegram
   并打开 Telegram，同时检测当前节点是否连得通。
 - 底部有两个标签：「代理」和「设置」。设置页同一张卡片包含「切换网络自动重启代理」
-  「热点共享代理」两个开关，以及「代理应用」「加入频道」「版本更新」三个按钮。
-- 主页日志上方有「快捷」卡片：「TikTok 切换运营商」和「机场地址」。
-  「TikTok 切换运营商」可选择 40 个国家/运营商（美国 AT&T、英国 Vodafone、日本 NTT Docomo 等），
-  写入对应系统地区/语言/运营商属性并重启 TikTok（不修改系统时区）；
-  如果之前时间不对，可在切换界面点「恢复北京时间」。
+  「热点共享代理」两个开关，以及「代理应用」「代理规则」「加入频道」「版本更新」四个按钮。
+- 主页日志上方有「快捷」卡片：「注入 Telegram」和「机场地址」。
   「机场地址」右侧标注「2元一月速度杠杠的」，点击用浏览器打开该地址。
 - 代理应用：在底部「设置」页里点「代理应用」勾选需要走代理的应用后点「应用」。
   应用分为「用户应用 / 系统应用」两组；「已选应用」按钮可以查看当前勾选了哪些应用，
@@ -66,8 +63,6 @@ WebUI 功能（KernelSU 管理器 → 模块 → SSQ → WebUI）：
   /data/adb/tgproxy/hotspot         热点共享开关（1 开启）
   /data/adb/tgproxy/net_auto_restart 切换网络自动重启开关（0 关闭，默认开启）
   /data/adb/tgproxy/tun_apps.txt    勾选走代理的应用包名
-  /data/adb/tgproxy/tiktok.props    当前 TikTok 运营商属性
-  /data/adb/tgproxy/tiktok.country  当前 TikTok 国家代码
   /data/adb/tgproxy/config.yaml     当前生成的配置
   /data/adb/tgproxy/core.log        内核日志
   /sdcard/Download/DSH-Go/tgproxy-status.txt  每次启动时的状态快照

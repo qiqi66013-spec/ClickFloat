@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SSQ 使用教程 — 安装、机场地址、订阅与 TikTok 切换 | 声声柒代理</title>
-  <meta name="description" content="声声柒代理（SSQ）使用教程：KernelSU 模块安装、2元一月机场注册、订阅导入、节点选择、代理应用、TikTok 40 国运营商切换和设置页说明。">
-  <meta name="keywords" content="声声柒,声声柒代理,SSQ,使用教程,机场地址,KernelSU,mihomo,TikTok切换运营商">
+  <title>SSQ 使用教程 — 安装、机场地址、订阅与代理规则 | 声声柒代理</title>
+  <meta name="description" content="声声柒代理（SSQ）使用教程：KernelSU 模块安装、2元一月机场注册、订阅导入、节点选择、代理应用、代理规则和设置页说明。">
+  <meta name="keywords" content="声声柒,声声柒代理,SSQ,使用教程,机场地址,KernelSU,mihomo">
   <meta name="robots" content="index,follow">
   <meta name="applicable-device" content="pc,mobile">
   <link rel="canonical" href="https://qiqi66013-spec.github.io/ClickFloat/tutorial.html">
@@ -27,8 +27,8 @@
   </header>
 
   <main class="wrap section" style="padding-top:44px">
-    <div class="pill">使用教程 · SSQ v3.6</div>
-    <h1 style="margin-top:16px">SSQ 使用教程：安装模块、注册机场、导入订阅、TikTok 切换</h1>
+    <div class="pill">使用教程 · SSQ v3.7</div>
+    <h1 style="margin-top:16px">SSQ 使用教程：安装模块、注册机场、导入订阅、代理规则</h1>
     <p class="lead">按顺序做一遍即可。SSQ 需要 KernelSU Root 和 arm64-v8a 设备；模块不内置订阅。</p>
 
     <div class="tut" style="margin-top:22px">
@@ -70,31 +70,19 @@
     </ol>
     <div class="note">SSQ 是按应用分流的 root TUN 模式，不是全局 VPN；不要和其他 TUN/VPN 模块同时启用，也不要勾选系统界面、设置等关键应用。</div>
 
-    <h2 style="margin-top:26px">五、TikTok 切换运营商</h2>
-    <ol class="steps">
-      <li><strong>打开切换界面</strong><span>首页日志上方「快捷」卡片 →「TikTok 切换运营商」。</span></li>
-      <li><strong>选择国家/运营商</strong><span>可选 40 个国家/运营商（美国 AT&T、英国 Vodafone、日本 NTT Docomo、德国 Telekom 等），选中后会自动重启 TikTok。</span></li>
-      <li><strong>匹配节点</strong><span>SSQ 节点选择与所选国家一致的节点；把 TikTok 加进「代理应用」，确保 TikTok 实际走国外 IP。</span></li>
-    </ol>
-    <div class="note">TikTok 还看账号注册地区、应用语言和观看历史。旧账号可能仍推中文；可把手机/TikTok 语言设为英文，清应用数据后用国外 IP 注册新账号，并多标记中文内容为「不感兴趣」。</div>
-    <div class="note" style="margin-top:14px">切换运营商不会修改系统时区。如果时间之前已经被切换功能改错，可以在「TikTok 切换运营商」界面点「恢复北京时间」，或到系统设置里改回北京时间。</div>
-
-    <h2 style="margin-top:26px">六、设置页</h2>
+    <h2 style="margin-top:26px">五、设置页</h2>
     <ul>
       <li><strong>切换网络自动重启代理：</strong>Wi-Fi / 移动数据切换后自动重启 mihomo。</li>
       <li><strong>热点共享代理：</strong>开启后，连接本机热点的设备把 HTTP/SOCKS5 代理设为「热点网关 IP:7890」即可共享代理；页面会显示可用地址。</li>
-      <li><strong>代理应用 / 加入频道 / 版本更新：</strong>都在设置卡片下方。</li>
+      <li><strong>代理应用 / 代理规则 / 加入频道 / 版本更新：</strong>都在设置卡片下方。</li>
     </ul>
 
-    <h2 style="margin-top:26px">七、常见问题</h2>
+    <h2 style="margin-top:26px">六、常见问题</h2>
     <details>
       <summary>导入订阅后没有节点？</summary>
       <p>等 1–3 分钟，点「更新订阅」或「重启代理」。仍不行就检查订阅是否到期、流量是否用完、链接是否完整；403 / token is error 要重新复制订阅链接。</p>
     </details>
-    <details>
-      <summary>TikTok 还是中文内容？</summary>
-      <p>确认是国际版 TikTok 而不是抖音；确认 TikTok 走对应国家的节点；把语言设为英文；旧账号地区通常固定，换区最有效的是用国外 IP 注册新账号。</p>
-    </details>
+    
     <details>
       <summary>机场地址是什么？</summary>
       <p>机场地址是第三方代理服务入口，本页和模块只提供入口，不提供节点或订阅；价格和服务以机场页面为准，请遵守所在地法律法规。</p>
