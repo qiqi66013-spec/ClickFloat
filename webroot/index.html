@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.16">
+<meta name="ssq-version" content="4.17">
 <meta name="ssq-channel" content="ebpf">
 <style>
 :root {
@@ -1801,7 +1801,7 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       cancelBtn.type = "button";
       cancelBtn.className = "ghost small";
       cancelBtn.textContent = "取消";
-      cancelBtn.addEventListener("click", function () {
+      cancelBtn.addEventListener("click", async function () {
         if (busy) return;
         var pkg = item.packageName;
         var prev = Object.assign({}, selectedApps);
@@ -1810,17 +1810,20 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
         renderSelectedApps();
         renderAppList();
         el("selMsg").textContent = "正在断开该应用的代理…";
-        applyApps(false).then(function (ok) {
-          if (!ok) {
-            selectedApps = prev;
-            updateAppCount();
-            renderSelectedApps();
-            renderAppList();
-            el("selMsg").textContent = "断开失败，已恢复选择";
-          } else {
-            el("selMsg").textContent = "已取消，该应用的代理已断开";
-          }
-        });
+        setBusy(true);
+        try {
+          var r = await shell("remove-app-now '" + b64url(pkg) + "'");
+          if ((r.out || "").trim() !== "ok") throw new Error((r.out || "").trim() || "断开失败");
+          el("selMsg").textContent = "已取消，正在断开该应用的代理";
+        } catch (e) {
+          selectedApps = prev;
+          updateAppCount();
+          renderSelectedApps();
+          renderAppList();
+          el("selMsg").textContent = "断开失败，已恢复选择：" + (e && e.message ? e.message : e);
+        } finally {
+          setBusy(false);
+        }
       });
       row.appendChild(cancelBtn);
       list.appendChild(row);
