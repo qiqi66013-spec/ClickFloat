@@ -24,6 +24,12 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
         sleep 1
         continue
     fi
+    if [ -f "$DATA/.diagnose_pending" ]; then
+        rm -f "$DATA/.diagnose_pending"
+        TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" diagnose > "$DATA/diagnose_result.txt" 2>&1
+        sleep 1
+        continue
+    fi
     if [ -f "$DATA/.apply_pending" ]; then
         rm -f "$DATA/.apply_pending"
         TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" apply >/dev/null 2>&1

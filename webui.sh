@@ -413,6 +413,76 @@ case "$cmd" in
         : > "$DATA/.apply_pending"
         echo switched
         ;;
+    request-diagnose)
+        rm -f "$DATA/diagnose_result.txt" "$DATA/.diagnose_pending"
+        : > "$DATA/.diagnose_pending"
+        echo ok
+        ;;
+    get-diagnose)
+        if [ -s "$DATA/diagnose_result.txt" ]; then
+            cat "$DATA/diagnose_result.txt"
+        else
+            echo "RESULT=pending"
+        fi
+        ;;
+    diagnose)
+        core=0; api=0; nodes=0; apps=0
+        [ -s "$PIDFILE" ] && pid=$(cat "$PIDFILE" 2>/dev/null) && [ -n "$pid" ] && [ -d "/proc/$pid" ] && core=1
+        api_tmp="$DATA/.diag.api.$$"; prov_tmp="$DATA/.diag.prov.$$"
+        if [ -n "$BB" ] && "$BB" wget -q -T 4 -O "$api_tmp" "http://$API_HOST:$API_PORT/version" >/dev/null 2>&1 && grep -q '"version"' "$api_tmp" 2>/dev/null; then
+            api=1
+        fi
+        if [ "$api" = 1 ] && [ -n "$BB" ] && "$BB" wget -q -T 5 -O "$prov_tmp" "http://$API_HOST:$API_PORT/providers/proxies/sub" >/dev/null 2>&1; then
+            nodes=$(grep -o '"name"[[:space:]]*:[[:space:]]*"[^"]*"' "$prov_tmp" 2>/dev/null | wc -l)
+        fi
+        [ -s "$APPS_FILE" ] && apps=$(grep -c . "$APPS_FILE" 2>/dev/null)
+        suburl=$(cat "$SUBURL_FILE" 2>/dev/null)
+        cfgerr=0; [ -s "$CFG" ] || cfgerr=1
+        err=""
+        total=$(wc -l < "$DATA/core.log" 2>/dev/null || echo 0)
+        mark=$(cat "$SUB_ERROR_MARK" 2>/dev/null | tr -dc '0-9'); [ -n "$mark" ] || mark=0
+        [ "$mark" -le "$total" ] 2>/dev/null || mark=0
+        err=$(tail -n "+$((mark + 1))" "$DATA/core.log" 2>/dev/null | grep -E 'sub pull error|initial proxy provider sub error|proxy provider.*error|403 Forbidden|404 Not Found' | tail -n 3)
+        rm -f "$api_tmp" "$prov_tmp"
+        bad=0
+        printf '检查时间：%s\n\n' "$(date)"
+        if [ "$api" = 0 ]; then
+            bad=1
+            if [ "$core" = 1 ]; then
+                printf '【模块问题】内核进程在，但 9095 管理接口没有响应。\n'
+            else
+                printf '【模块问题】代理内核没有运行。\n'
+            fi
+            printf '解决办法：\n1. 点「重启代理」\n2. 查看模块日志是否有 config error\n3. 还不行就重新安装模块，或换普通版/eBPF 版测试\n\n'
+        else
+            printf '【模块】内核运行，9095 管理接口正常。\n'
+            if [ "$cfgerr" = 1 ]; then
+                bad=1
+                printf '【模块问题】没有找到运行配置。\n解决办法：重新点一次保存/重启代理；还不行就重装模块。\n\n'
+            fi
+        fi
+        if [ -z "$suburl" ]; then
+            bad=1
+            printf '【订阅问题】还没有保存订阅链接。\n解决办法：打开订阅管理，填入订阅链接并点「保存并应用」。\n\n'
+        elif [ "$api" = 1 ] && [ "$nodes" = 0 ]; then
+            bad=1
+            printf '【订阅问题】订阅链接已保存，但当前没有加载出任何节点。\n'
+            if [ -n "$err" ]; then printf '最近错误：\n%s\n' "$err"; fi
+            printf '解决办法：\n1. 点「更新订阅」\n2. 如果提示 403/404，换 UA 后再保存\n3. 到机场后台重新复制订阅链接\n4. 浏览器打开订阅链接确认是否失效\n\n'
+        elif [ "$api" = 1 ]; then
+            printf '【订阅】已加载 %s 个节点。\n' "$nodes"
+        fi
+        if [ "$api" = 1 ] && [ "$nodes" -gt 0 ] && [ "$apps" = 0 ]; then
+            printf '【提示】没有勾选代理应用，除 Telegram 外其他应用不会走 TUN。\n解决办法：到「代理应用」勾选需要走代理的应用。\n\n'
+        fi
+        if [ "$bad" = 0 ]; then
+            printf '【结论】模块和订阅目前没有发现明显问题。\n'
+            echo "RESULT=ok"
+        else
+            printf '【结论】上面标出的就是当前问题。\n'
+            echo "RESULT=bad"
+        fi
+        ;;
     request-apply)
         : > "$DATA/.apply_pending"
         echo ok
