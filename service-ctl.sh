@@ -88,9 +88,9 @@ case "${1:-}" in
     restart)
         kill_service_loops
         kill_mihomo
-        sleep 1
+        sleep 0.3
         kill_mihomo
-        sleep 1
+        sleep 0.2
         rm -rf "$DATA/service.lock"
         start_service
         ;;

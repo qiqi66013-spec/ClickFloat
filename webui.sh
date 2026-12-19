@@ -658,7 +658,13 @@ case "$cmd" in
             exit 0
         fi
         rm -f "$backup"
-        : > "$DATA/.restart_pending"
+        if command -v setsid >/dev/null 2>&1; then
+            setsid sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1 &
+        elif [ -x /data/adb/ksu/bin/busybox ]; then
+            /data/adb/ksu/bin/busybox setsid sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1 &
+        else
+            sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1 &
+        fi
         echo "ok"
         ;;
     api)
