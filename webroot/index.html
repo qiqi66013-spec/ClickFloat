@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.3">
+<meta name="ssq-version" content="4.4">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -353,6 +353,16 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       <input id="subUaCustom" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="自定义 User-Agent" class="hidden">
       <div class="row">
         <button id="saveUaBtn" type="button">保存 UA 并更新订阅</button>
+      </div>
+      <div class="switch-row">
+        <div class="switch-copy">
+          <div class="switch-title">打开模块自动检测有效订阅</div>
+          <div class="hint">开启后每次进入模块会检测当前订阅，失效时自动切换到列表里可用的订阅</div>
+        </div>
+        <label class="switch" aria-label="打开模块自动检测有效订阅">
+          <input id="autoSubSwitch" type="checkbox">
+          <span class="slider"></span>
+        </label>
       </div>
       <div id="subError" class="hint error"></div>
       <div class="modal-sep"></div>
@@ -1240,7 +1250,21 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       if (n) n.checked = map.net_auto !== "0";
       var h = el("hotspotProxy");
       if (h) h.checked = map.hotspot === "1";
+      var a = el("autoSubSwitch");
+      if (a) a.checked = map.auto_sub === "1";
     } catch (e) { }
+  }
+
+  function maybeAutoSwitchSub() {
+    var sw = el("autoSubSwitch");
+    if (!sw || !sw.checked) return;
+    try {
+      if (sessionStorage.getItem("ssqAutoSubDone") === "1") return;
+      sessionStorage.setItem("ssqAutoSubDone", "1");
+    } catch (e) { }
+    showBanner("正在自动检测有效订阅…", "info");
+    runDetachedShell("auto-sub");
+    window.setTimeout(function () { if (!busy) loadState(true); }, 8000);
   }
 
   async function loadLanInfo() {
@@ -1883,6 +1907,7 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       latestDelays = {};
       tested = false;
       scheduleApply();
+      if (el("subError")) el("subError").textContent = "";
       showBanner("订阅已保存，正在后台下载订阅…", "info");
       await loadSubUrl();
       refreshSubList();
@@ -2272,6 +2297,19 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       el("subUaCustom").classList.toggle("hidden", this.value !== "custom");
     });
     el("saveUaBtn").addEventListener("click", saveSubUa);
+    if (el("autoSubSwitch")) {
+      el("autoSubSwitch").addEventListener("change", async function () {
+        if (busy) { this.checked = !this.checked; return; }
+        try {
+          var r = await shell("set-auto-sub '" + (this.checked ? "1" : "0") + "'");
+          if ((r.out || "").trim() !== "ok") throw new Error((r.out || "").trim() || "保存失败");
+          showBanner(this.checked ? "已开启：打开模块时自动检测有效订阅" : "已关闭自动检测订阅", "ok");
+        } catch (e) {
+          this.checked = !this.checked;
+          showBanner("保存失败：" + (e && e.message ? e.message : e), "error");
+        }
+      });
+    }
     el("appBtn").addEventListener("click", openAppModal);
     el("subListBtn").addEventListener("click", openSubModal);
     el("testBtn").addEventListener("click", speedTest);
@@ -2362,7 +2400,7 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
 
     applyNodeVisibility();
     showPage("main");
-    loadFlags();
+    loadFlags().then(function () { maybeAutoSwitchSub(); });
     loadState(true);
     // 不再后台定时轮询：所有 root 命令串行执行，回到页面时才更新一次
     document.addEventListener("visibilitychange", function () {

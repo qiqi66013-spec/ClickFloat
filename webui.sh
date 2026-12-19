@@ -16,6 +16,8 @@ RULE_CN_FILE="$DATA/rule_cn_direct"
 RULE_DIRECT_FILE="$DATA/rule_direct.txt"
 RULE_PROXY_FILE="$DATA/rule_proxy.txt"
 RULE_REJECT_FILE="$DATA/rule_reject.txt"
+AUTO_SUB_FILE="$DATA/auto_sub_switch"
+SUB_ERROR_MARK="$DATA/sub_error_mark"
 CFG="$DATA/config.yaml"
 CN_DOMAINS_FILE="$DATA/cn-domains.txt"
 APP_PROXY_FILE="$DATA/app_proxy.txt"
@@ -365,6 +367,45 @@ case "$cmd" in
         echo "other_vpn=$(ps -A 2>/dev/null | grep -Ei 'clash|sing-box|v2ray|xray|netproxy' | grep -v grep | head -3 | tr '\n' ';')"
         echo "sub_error=$(grep -E 'sub pull error|provider.*error|403 Forbidden|404 Not Found' "$DATA/core.log" 2>/dev/null | tail -1)"
         ;;
+    set-auto-sub)
+        v=${2:-}
+        case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
+        printf '%s' "$v" > "$AUTO_SUB_FILE"
+        echo ok
+        ;;
+    auto-sub)
+        wc -l < "$DATA/core.log" > "$SUB_ERROR_MARK" 2>/dev/null || true
+        ensure_list
+        [ -s "$LIST_FILE" ] || { echo none; exit 1; }
+        ua=$(sub_ua_read)
+        cur=$(cat "$SUBURL_FILE" 2>/dev/null | tr -d '\r')
+        cand="$DATA/.auto_sub.cand.$$"; probe="$DATA/.auto_sub.probe.$$"
+        : > "$cand"
+        [ -n "$cur" ] && printf '%s\n' "$cur" >> "$cand"
+        while IFS= read -r u; do
+            [ -n "$u" ] || continue
+            [ "$u" = "$cur" ] && continue
+            printf '%s\n' "$u" >> "$cand"
+        done < "$LIST_FILE"
+        good=""
+        while IFS= read -r u; do
+            validate_url "$u" || continue
+            ok=0
+            if [ -n "$BB" ]; then
+                "$BB" wget -q -T 6 -U "$ua" -O "$probe" "$u" >/dev/null 2>&1 && [ -s "$probe" ] && ok=1
+            fi
+            if [ "$ok" = "1" ] && grep -qiE 'token is error|invalid token|403 Forbidden' "$probe" 2>/dev/null; then ok=0; fi
+            rm -f "$probe"
+            if [ "$ok" = "1" ]; then good="$u"; break; fi
+        done < "$cand"
+        rm -f "$cand" "$probe"
+        if [ -z "$good" ]; then echo none; exit 1; fi
+        if [ "$good" = "$cur" ]; then echo current; exit 0; fi
+        printf '%s\n' "$good" > "$SUBURL_FILE"
+        rm -f "$DATA/sub.yaml" "$DATA/sub.yaml.tmp"
+        TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" apply >/dev/null 2>&1 || true
+        echo switched
+        ;;
     get-rules)
         echo "cn_direct=$(cat "$RULE_CN_FILE" 2>/dev/null || echo 0)"
         echo "direct_b64=$(rule_encode_file "$RULE_DIRECT_FILE" | tr -d '\n')"
@@ -494,6 +535,7 @@ case "$cmd" in
         exit 0
         ;;
     apply)
+        wc -l < "$DATA/core.log" > "$SUB_ERROR_MARK" 2>/dev/null || true
         if ! rebuild; then
             echo "config error"
             exit 1
@@ -506,6 +548,7 @@ case "$cmd" in
         echo ok
         ;;
     refresh-sub)
+        wc -l < "$DATA/core.log" > "$SUB_ERROR_MARK" 2>/dev/null || true
         rm -f "$DATA/sub.yaml" "$DATA/sub.yaml.tmp"
         if ! rebuild; then
             echo "config error"
@@ -530,6 +573,8 @@ case "$cmd" in
         case "$v" in 0) echo "net_auto=0" ;; *) echo "net_auto=1" ;; esac
         v=$(cat "$HOTSPOT_FILE" 2>/dev/null)
         [ "$v" = "1" ] && echo "hotspot=1" || echo "hotspot=0"
+        v=$(cat "$AUTO_SUB_FILE" 2>/dev/null)
+        [ "$v" = "1" ] && echo "auto_sub=1" || echo "auto_sub=0"
         ;;
     set-net-auto)
         v=${2:-}
@@ -588,7 +633,11 @@ case "$cmd" in
         echo "ok"
         ;;
     sub-error)
-        grep -E 'sub pull error|initial proxy provider sub error|proxy provider.*error|403 Forbidden|404 Not Found' "$DATA/core.log" 2>/dev/null | tail -n 5
+        total=$(wc -l < "$DATA/core.log" 2>/dev/null || echo 0)
+        mark=$(cat "$SUB_ERROR_MARK" 2>/dev/null | tr -dc '0-9')
+        [ -n "$mark" ] || mark=0
+        [ "$mark" -le "$total" ] 2>/dev/null || mark=0
+        tail -n "+$((mark + 1))" "$DATA/core.log" 2>/dev/null | grep -E 'sub pull error|initial proxy provider sub error|proxy provider.*error|403 Forbidden|404 Not Found' | tail -n 5
         ;;
     *)
         echo "unknown command"

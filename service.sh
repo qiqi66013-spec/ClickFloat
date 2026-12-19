@@ -9,6 +9,7 @@ DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
 BIN="$MODDIR/bin/mihomo"
 CFG="$DATA/config.yaml"
 LOG="$DATA/core.log"
+wc -l < "$LOG" > "$DATA/sub_error_mark" 2>/dev/null || true
 PIDFILE="$DATA/mihomo.pid"
 STATUS=/sdcard/Download/DSH-Go/tgproxy-status.txt
 
