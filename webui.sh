@@ -180,6 +180,7 @@ rule_write_list() {
     : > "$tmp"
     if [ -n "$b64" ]; then
         decode_b64 "$b64" > "$raw" 2>/dev/null || { rm -f "$tmp" "$raw"; return 1; }
+        printf '\n' >> "$raw"
         while IFS= read -r line; do
             line=$(printf '%s' "$line" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
             [ -n "$line" ] || continue
