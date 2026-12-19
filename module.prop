@@ -1,6 +1,6 @@
 id=tgproxy
 name=SSQ eBPF
-version=4.4
-versionCode=26
+version=4.5
+versionCode=27
 author=声声柒
 description=SSQ eBPF 版：使用 sing-box eBPF 入站；支持代理规则、国内直连与自定义规则。

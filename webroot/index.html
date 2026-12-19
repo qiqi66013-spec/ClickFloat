@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.4">
+<meta name="ssq-version" content="4.5">
 <meta name="ssq-channel" content="ebpf">
 <style>
 :root {
@@ -1311,9 +1311,8 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       var r = await shell("set-hotspot '" + (enabled ? "1" : "0") + "'");
       var out = (r.out || "").trim();
       if (out !== "ok") throw new Error(out || r.err || "保存失败");
-      showBanner(enabled ? "热点共享已开启，正在重启代理…" : "热点共享已关闭，正在恢复仅本机代理…", "info");
-      await sleep(2500);
-      await loadState(true);
+      scheduleApply();
+      showBanner(enabled ? "热点共享已开启，正在后台应用…" : "热点共享已关闭，正在后台应用…", "info");
     } catch (e) {
       showBanner("热点共享设置失败：" + (e && e.message ? e.message : e), "error");
     } finally {
@@ -1402,18 +1401,9 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       var r = await shell("set-sub-ua '" + b64url(ua) + "'");
       var out = (r.out || "").trim();
       if (out !== "ok") throw new Error(out || r.err || "保存失败");
-      showBanner("已保存 UA，正在重新下载订阅…", "info");
-      var ok = await refreshSubscriptionNow();
-      if (ok) {
-        el("subModalMsg").textContent = "UA 已保存，订阅已更新";
-        if (el("subError")) el("subError").textContent = "";
-        showBanner("UA 已保存，订阅已更新。", "ok");
-      } else {
-        el("subModalMsg").textContent = "UA 已保存，但订阅还没有更新";
-        showBanner("订阅还没有更新，请查看错误信息或日志。", "error");
-        await loadSubError();
-      }
-      await loadState(true);
+      scheduleApply();
+      if (el("subError")) el("subError").textContent = "";
+      showBanner("UA 已保存，正在后台更新订阅…", "info");
       await loadSubUa();
     } catch (e) {
       el("subModalMsg").textContent = "保存 UA 失败：" + (e && e.message ? e.message : e);
@@ -1929,26 +1919,15 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     tested = false;
     renderNodes();
     try {
-      var ok = await refreshSubscriptionNow();
-      if (ok) {
-        el("subModalMsg").textContent = "订阅已更新";
-        if (el("subError")) el("subError").textContent = "";
-        showBanner("订阅已更新。", "ok");
-      } else {
-        var failover = await failoverSubscription();
-        if (failover) {
-          el("subModalMsg").textContent = "原订阅失败，已自动切换到备用订阅";
-          showBanner("原订阅失败，已自动切换到备用订阅。", "ok");
-        } else {
-          el("subModalMsg").textContent = "订阅还没有加载出节点，请查看日志";
-          showBanner("订阅还没有加载出节点，请查看日志。", "error");
-          await loadSubError();
-        }
-      }
+      var r = await shell("refresh-sub");
+      if ((r.out || "").trim() !== "ok") throw new Error((r.out || "").trim() || "刷新订阅失败");
+      scheduleApply();
+      if (el("subError")) el("subError").textContent = "";
+      el("subModalMsg").textContent = "已提交更新，正在后台刷新订阅…";
+      showBanner("正在后台更新订阅…", "info");
     } catch (e) {
       el("subModalMsg").textContent = "更新订阅失败：" + (e && e.message ? e.message : e);
       showBanner("更新订阅失败：" + (e && e.message ? e.message : e), "error");
-      await loadSubError();
     } finally {
       setBusy(false);
     }
@@ -1957,15 +1936,12 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
   async function restartCore() {
     if (busy) return;
     setBusy(true);
-    el("subModalMsg").textContent = "正在重启代理…";
+    el("subModalMsg").textContent = "正在后台重启代理…";
     try {
-      await shell("restart");
-      showBanner("正在重启代理…", "info");
-      await sleep(4000);
-      await loadState(true);
-      await refreshConnectionStatus(true);
-      el("subModalMsg").textContent = "代理已重启";
-      showBanner("代理已重启。", "ok");
+      runDetachedShell("restart");
+      showBanner("正在后台重启代理…", "info");
+      window.setTimeout(function () { if (!busy) { loadState(true); refreshConnectionStatus(true); } }, 7000);
+      el("subModalMsg").textContent = "已在后台重启代理";
     } catch (e) {
       el("subModalMsg").textContent = "重启失败：" + (e && e.message ? e.message : e);
       showBanner("重启失败：" + (e && e.message ? e.message : e), "error");
