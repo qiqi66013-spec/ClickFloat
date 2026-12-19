@@ -571,12 +571,8 @@ case "$cmd" in
     refresh-sub)
         wc -l < "$DATA/core.log" > "$SUB_ERROR_MARK" 2>/dev/null || true
         rm -f "$DATA/sub.yaml" "$DATA/sub.yaml.tmp"
-        if ! rebuild; then
-            echo "config error"
-            exit 1
-        fi
-        restart_service
-        echo "ok"
+        : > "$DATA/.apply_pending"
+        echo ok
         ;;
     refresh)
         restart_service
