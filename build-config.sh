@@ -95,7 +95,6 @@ rule_emit_app_json() {
 }
 rule_emit_app_json "$DATA/app_direct.txt" 'direct'
 rule_emit_app_json "$DATA/app_proxy.txt" '🚀 节点选择'
-rule_emit_app_json "$APPS_FILE" '🚀 节点选择'
 if [ -s "$ALL_APPS_FILE" ]; then
     grep -Fxvf "$APPS_FILE" "$ALL_APPS_FILE" | while IFS= read -r pkg; do
         [ -n "$pkg" ] || continue

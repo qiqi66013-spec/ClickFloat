@@ -8,7 +8,9 @@ DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
 PIDFILE="$DATA/sing-box.pid"
 SUBURL_FILE="$DATA/sub_url.txt"
 LIST_FILE="$DATA/sub_list.txt"
+SUB_NAMES_FILE="$DATA/sub_names.txt"
 APPS_FILE="$DATA/tun_apps.txt"
+ALL_APPS_FILE="$DATA/all_apps.txt"
 SUB_UA_FILE="$DATA/sub_ua.txt"
 NET_AUTO_FILE="$DATA/net_auto_restart"
 HOTSPOT_FILE="$DATA/hotspot"
@@ -22,6 +24,7 @@ CFG="$DATA/config.json"
 CN_DOMAINS_FILE="$DATA/cn-domains.txt"
 APP_PROXY_FILE="$DATA/app_proxy.txt"
 APP_DIRECT_FILE="$DATA/app_direct.txt"
+RULE_APPS_FILE="$DATA/rule_apps.txt"
 API_HOST=${TGPROXY_API_HOST:-127.0.0.1}
 API_PORT=${TGPROXY_API_PORT:-9095}
 
@@ -202,7 +205,25 @@ try_singbox_reload() {
     for pd in /proc/[0-9]*; do
         [ -d "$pd" ] || continue
         cmd=$(tr '\0' ' ' < "$pd/cmdline" 2>/dev/null)
-        case "$cmd" in
+        
+app_list_write() {
+    outfile="$1"; b64="$2"; tmp="$outfile.$$"; valid="$outfile.valid.$$"
+    : > "$valid"
+    if [ -n "$b64" ]; then
+        decode_b64 "$b64" > "$tmp" 2>/dev/null || { rm -f "$tmp" "$valid"; return 1; }
+        printf '\n' >> "$tmp"
+        while IFS= read -r pkg; do
+            pkg=$(printf '%s' "$pkg" | tr -d '\r')
+            [ -n "$pkg" ] || continue
+            case "$pkg" in *[!A-Za-z0-9._]*) rm -f "$tmp" "$valid"; return 1 ;; esac
+            printf '%s\n' "$pkg" >> "$valid"
+        done < "$tmp"
+    fi
+    rm -f "$tmp"
+    mv -f "$valid" "$outfile"
+}
+
+case "$cmd" in
             *"$MODDIR/bin/sing-box"*|*"/tgproxy/bin/sing-box"*)
                 pid=${pd#/proc/}
                 kill -HUP "$pid" 2>/dev/null && found=1
@@ -222,6 +243,35 @@ case "$cmd" in
     list-subs)
         ensure_list
         cat "$LIST_FILE" 2>/dev/null
+        ;;
+    get-sub-name)
+        b64=${2:-}
+        [ -n "$b64" ] || exit 0
+        [ -f "$SUB_NAMES_FILE" ] || exit 0
+        while IFS='	' read -r u n; do
+            if [ "$u" = "$b64" ] && [ -n "$n" ]; then decode_b64 "$n"; fi
+        done < "$SUB_NAMES_FILE"
+        ;;
+    list-sub-names)
+        [ -f "$SUB_NAMES_FILE" ] && cat "$SUB_NAMES_FILE"
+        ;;
+    set-sub-name)
+        urlb64=${2:-}; nameb64=${3:-}
+        [ -n "$urlb64" ] || { echo "missing url"; exit 1; }
+        tmp="$SUB_NAMES_FILE.$$"
+        : > "$tmp"
+        if [ -f "$SUB_NAMES_FILE" ]; then
+            awk -F '	' -v u="$urlb64" '$1 != u' "$SUB_NAMES_FILE" > "$tmp"
+        fi
+        if [ -n "$nameb64" ]; then
+            name=$(decode_b64 "$nameb64" 2>/dev/null | tr -d '\r\n\t')
+            if [ -n "$name" ]; then
+                nb=$(printf '%s' "$name" | base64 | tr -d '\n')
+                printf '%s\t%s\n' "$urlb64" "$nb" >> "$tmp"
+            fi
+        fi
+        mv -f "$tmp" "$SUB_NAMES_FILE"
+        echo ok
         ;;
     next-sub)
         ensure_list
@@ -591,6 +641,34 @@ case "$cmd" in
             if rule_match_list "$CN_DOMAINS_FILE" "$d"; then echo direct; exit 0; fi
         fi
         echo proxy
+        ;;
+    list-apps)
+        pm list packages -3 2>/dev/null | sed 's/^package://' | sed 's/^/user\t/'
+        pm list packages -s 2>/dev/null | sed 's/^package://' | sed 's/^/system\t/'
+        ;;
+    get-app-modes)
+        [ -f "$APP_PROXY_FILE" ] && sed 's/^/proxy\t/' "$APP_PROXY_FILE" 2>/dev/null
+        [ -f "$APP_DIRECT_FILE" ] && sed 's/^/direct\t/' "$APP_DIRECT_FILE" 2>/dev/null
+        [ -f "$RULE_APPS_FILE" ] && sed 's/^/rule\t/' "$RULE_APPS_FILE" 2>/dev/null
+        ;;
+    set-app-modes)
+        proxyb64=${2:-}; directb64=${3:-}; ruleb64=${4:-}; allb64=${5:-}
+        app_list_write "$APP_PROXY_FILE" "$proxyb64" || { echo "invalid proxy app"; exit 1; }
+        app_list_write "$APP_DIRECT_FILE" "$directb64" || { echo "invalid direct app"; exit 1; }
+        app_list_write "$RULE_APPS_FILE" "$ruleb64" || { echo "invalid rule app"; exit 1; }
+        if [ -s "$RULE_APPS_FILE" ]; then
+            sed -n '1p' "$RULE_APPS_FILE" > "$RULE_APPS_FILE.$$"
+            mv -f "$RULE_APPS_FILE.$$" "$RULE_APPS_FILE"
+        fi
+        if [ -n "$allb64" ]; then
+            app_list_write "$ALL_APPS_FILE" "$allb64" || { echo "invalid all app"; exit 1; }
+        fi
+        {
+            cat "$APP_PROXY_FILE" 2>/dev/null
+            cat "$RULE_APPS_FILE" 2>/dev/null
+        } | awk 'NF && !seen[$0]++' > "$APPS_FILE"
+        : > "$DATA/.restart_pending"
+        echo ok
         ;;
     get-apps)
         cat "$APPS_FILE" 2>/dev/null
