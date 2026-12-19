@@ -88,9 +88,9 @@ case "${1:-}" in
     restart)
         kill_service_loops
         kill_core
-        sleep 0.3
+        sleep 1
         kill_core
-        sleep 0.2
+        sleep 1
         rm -rf "$DATA/service.lock"
         start_service
         ;;
