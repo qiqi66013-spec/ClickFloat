@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.7">
+<meta name="ssq-version" content="4.8">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -89,6 +89,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.primary:active { background: #48b9f3; }
 button.green { background: var(--ok); border-color: var(--ok); color: #041109; font-weight: 650; }
 button.green:active { background: #4ae391; }
+button.diag-bad { background: #ff4d4f !important; border-color: #ff4d4f !important; color: #fff !important; }
+.diag-pre { white-space: pre-wrap; word-break: break-word; font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); margin: 0; }
 button.has-update, .tab.has-update { position: relative; overflow: visible; }
 button.has-update::after, .tab.has-update::after { content: ""; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #ff4d4f; box-shadow: 0 0 0 2px #000; }
 .conn-list { max-height: 45vh; overflow: auto; margin-top: 8px; }
@@ -307,6 +309,10 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       <span class="quick-note">一键注入本地代理并打开 Telegram</span>
     </div>
     <div class="quick-row">
+      <button id="diagBtn" class="primary" type="button">一键检测问题</button>
+      <span class="quick-note" id="diagNote">检查模块和订阅</span>
+    </div>
+    <div class="quick-row">
       <button id="airportBtn" class="primary" type="button">机场地址</button>
       <span class="quick-note">2元一月速度杠杠的</span>
     </div>
@@ -398,7 +404,7 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
         <button id="appClearBtn" class="ghost" type="button">全部取消</button>
         <button id="appCancelBtn" class="ghost" type="button">取消</button>
       </div>
-      <div class="hint">⚠ 这是 root TUN 模式；如果某个应用或网络异常，取消勾选并再点「应用」即可恢复。KernelSU 管理器和 DSH 已自动隐藏；不要勾选系统界面、设置等关键应用。</div>
+      <div class="hint">⚠ 这是 root TUN 模式；如果某个应用或网络异常，取消勾选并再点「应用」即可恢复。</div>
     </div>
   </div>
 
@@ -437,6 +443,16 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     </div>
   </section>
 
+
+  <div id="diagModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="diagModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="diagModalTitle">一键检测问题</h2>
+        <button id="diagModalClose" class="ghost small" type="button">关闭</button>
+      </div>
+      <pre id="diagText" class="diag-pre"></pre>
+    </div>
+  </div>
 
   <div id="ruleModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ruleModalTitle">
     <div class="modal-card">
@@ -603,6 +619,43 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       el("ruleTestResult").textContent = "";
     } catch (e) {
       el("ruleMsg").textContent = "读取规则失败：" + (e && e.message ? e.message : e);
+    }
+  }
+
+  var diagPolling = false;
+  function openDiagModal(text) {
+    el("diagText").textContent = text || "";
+    el("diagModal").classList.remove("hidden");
+  }
+  async function runDiagnose(showModal) {
+    if (diagPolling) return;
+    diagPolling = true;
+    var btn = el("diagBtn"), note = el("diagNote");
+    var oldText = btn ? btn.textContent : "";
+    try {
+      if (btn) btn.textContent = "检测中…";
+      if (note) note.textContent = "正在检查，请稍等…";
+      var req = await shell("request-diagnose");
+      if ((req.out || "").trim() !== "ok") throw new Error((req.out || "").trim() || "请求失败");
+      var text = "";
+      for (var i = 0; i < 24; i++) {
+        await sleep(500);
+        var r = await shell("get-diagnose");
+        text = (r.out || "").trim();
+        if (text && text.indexOf("RESULT=pending") < 0) break;
+        text = "";
+      }
+      if (!text) throw new Error("检测超时");
+      var bad = /(^|\n)RESULT=bad(\n|$)/.test(text);
+      if (btn) btn.classList.toggle("diag-bad", bad);
+      if (note) note.textContent = bad ? "检测到问题，点击查看" : "没有发现明显问题";
+      if (showModal) openDiagModal(text.replace(/^RESULT=(bad|ok)\n?/m, ""));
+    } catch (e) {
+      if (note) note.textContent = "检测失败：" + (e && e.message ? e.message : e);
+      if (showModal) showBanner("检测失败：" + (e && e.message ? e.message : e), "error");
+    } finally {
+      if (btn) btn.textContent = oldText || "一键检测问题";
+      diagPolling = false;
     }
   }
 
@@ -2161,6 +2214,19 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       return;
     }
     try {
+      var lr = await fetch("https://qiqi66013-spec.github.io/ClickFloat/latest.json?t=" + Date.now(), { cache: "no-store" });
+      if (lr.ok) {
+        var lj = await lr.json();
+        var latestTag = channel === "ebpf" ? lj.ebpf : lj.normal;
+        if (latestTag) {
+          var newerTag = versionNewer(latestTag, current);
+          mark(newerTag);
+          try { localStorage.setItem("ssqUpdateCheck", JSON.stringify({ at: Date.now(), current: current, channel: channel, latest: latestTag, newer: newerTag })); } catch (e) { }
+          return;
+        }
+      }
+    } catch (e) { }
+    try {
       var r = await fetch("https://api.github.com/repos/qiqi66013-spec/ClickFloat/releases?per_page=40", { cache: "no-store" });
       if (!r.ok) return;
       var list = await r.json();
@@ -2231,6 +2297,9 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     el("ruleTestBtn").addEventListener("click", testRule);
     el("ruleModal").addEventListener("click", function (e) { if (e.target === el("ruleModal")) closeRuleModal(); });
     el("injectTgBtn").addEventListener("click", injectTelegram);
+    if (el("diagBtn")) el("diagBtn").addEventListener("click", function () { runDiagnose(true); });
+    if (el("diagModalClose")) el("diagModalClose").addEventListener("click", function () { el("diagModal").classList.add("hidden"); });
+    if (el("diagModal")) el("diagModal").addEventListener("click", function (e) { if (e.target === el("diagModal")) el("diagModal").classList.add("hidden"); });
     el("airportBtn").addEventListener("click", openAirport);
     function updateNodeTools() {
       var sb = el("nodeSortBtn"), tb = el("nodeTimeoutBtn");
@@ -2304,6 +2373,7 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       if (nodesExpanded) renderNodes();
     });
     el("updateBtn").addEventListener("click", openUpdatePage);
+    checkForUpdate();
     el("channelBtn").addEventListener("click", openChannel);
 
     el("subModalClose").addEventListener("click", closeSubModal);
@@ -2373,6 +2443,7 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     showPage("main");
     loadFlags().then(function () { maybeAutoSwitchSub(); });
     loadState(true);
+    window.setTimeout(function () { if (!busy) runDiagnose(false); }, 1800);
     // 不再后台定时轮询：所有 root 命令串行执行，回到页面时才更新一次
     document.addEventListener("visibilitychange", function () {
       if (document.hidden || busy || anyModalOpen()) return;
