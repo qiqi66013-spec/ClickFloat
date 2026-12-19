@@ -56,8 +56,10 @@ if [ "$HOTSPOT" = "1" ]; then
     ALLOW_LAN="true"
     BIND_ADDRESS="'*'"
 fi
+DNS_SAFE=$(cat "$DATA/dns_safe" 2>/dev/null)
+case "$DNS_SAFE" in 1) DNS_NAMESERVERS="['https://1.1.1.1/dns-query#DNS', 'https://8.8.8.8/dns-query#DNS']" ;; *) DNS_NAMESERVERS="[223.5.5.5, 119.29.29.29, 223.6.6.6]" ;; esac
 TMP="$CFG.tmp"
-if ! sed "s|__SUB_URL__|$ESC|g; s|__ALLOW_LAN__|$ALLOW_LAN|g; s|__BIND_ADDRESS__|$BIND_ADDRESS|g; s|__SUB_UA__|$ESC_UA|g" "$TEMPLATE" > "$TMP"; then
+if ! sed "s|__SUB_URL__|$ESC|g; s|__ALLOW_LAN__|$ALLOW_LAN|g; s|__BIND_ADDRESS__|$BIND_ADDRESS|g; s|__SUB_UA__|$ESC_UA|g; s|__DNS_NAMESERVERS__|$DNS_NAMESERVERS|g" "$TEMPLATE" > "$TMP"; then
     rm -f "$TMP"
     echo "build config failed" >&2
     exit 1

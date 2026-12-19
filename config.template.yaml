@@ -14,7 +14,7 @@ dns:
   ipv6: true
   enhanced-mode: redir-host
   default-nameserver: [223.5.5.5, 119.29.29.29]
-  nameserver: [223.5.5.5, 119.29.29.29, 223.6.6.6]
+  nameserver: __DNS_NAMESERVERS__
   proxy-server-nameserver: [223.5.5.5, 119.29.29.29]
 proxy-providers:
   sub:
@@ -36,6 +36,10 @@ proxy-groups:
       - '♻️ 自动选择'
     use:
       - sub
+  - name: 'DNS'
+    type: select
+    proxies:
+      - '🚀 节点选择'
   - name: '♻️ 自动选择'
     type: url-test
     use:

@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
+<meta name="ssq-version" content="3.9">
+<meta name="ssq-channel" content="normal">
 <style>
 :root {
   --bg: #000000;
@@ -87,9 +89,12 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.primary:active { background: #48b9f3; }
 button.green { background: var(--ok); border-color: var(--ok); color: #041109; font-weight: 650; }
 button.green:active { background: #4ae391; }
+button.has-update, .tab.has-update { position: relative; overflow: visible; }
+button.has-update::after, .tab.has-update::after { content: ""; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #ff4d4f; box-shadow: 0 0 0 2px #000; }
 button.submanage { font-size: 17px; padding: 10px 15px; border-radius: 12px; color: var(--ok); border-color: rgba(50, 214, 122, .55); background: rgba(50, 214, 122, .08); font-weight: 700; }
 button.ghost { background: transparent; color: var(--muted); }
 button.ghost:active { background: #16233a; color: var(--text); }
+button.active { border-color: rgba(50, 214, 122, .55); color: var(--ok); background: rgba(50, 214, 122, .08); }
 button.small { padding: 6px 10px; font-size: 12px; }
 .meta { color: var(--muted); font-size: 12px; margin-top: 9px; line-height: 1.55; word-break: break-word; }
 .current {
@@ -247,7 +252,6 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
 .quick-row:last-of-type { padding-bottom: 0; }
 .quick-row button { flex: none; }
 .quick-note { color: var(--muted); font-size: 12px; }
-buttonbutton.country-copy { min-width: 0; }
 @media (min-width: 700px) { .country-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 </style>
 </head>
@@ -280,6 +284,10 @@ buttonbutton.country-copy { min-width: 0; }
     </div>
     <div id="current" class="current">当前节点：读取中…</div>
     <div id="nodeListWrap" class="hidden">
+      <div class="app-tools">
+        <button id="nodeSortBtn" class="ghost small" type="button">按延迟排序</button>
+        <button id="nodeTimeoutBtn" class="ghost small" type="button">隐藏超时</button>
+      </div>
       <div id="nodeList" class="nodes"></div>
       <div id="nodeEmpty" class="empty">正在等待代理启动并读取节点…</div>
     </div>
@@ -424,6 +432,13 @@ buttonbutton.country-copy { min-width: 0; }
         </div>
         <label class="switch" aria-label="国内直连"><input id="ruleCnDirect" type="checkbox"><span class="slider"></span></label>
       </div>
+      <div class="switch-row">
+        <div class="switch-copy">
+          <div class="switch-title">DNS 防泄漏</div>
+          <div class="hint">开启后所有 DNS 查询通过代理发送；关闭则使用国内 DNS 直连。</div>
+        </div>
+        <label class="switch" aria-label="DNS 防泄漏"><input id="ruleDnsSafe" type="checkbox"><span class="slider"></span></label>
+      </div>
       <label for="ruleDirect">直连域名/IP（每行一个，例如 baidu.com、10.0.0.0/8）</label>
       <textarea id="ruleDirect" spellcheck="false" placeholder="baidu.com&#10;qq.com&#10;10.0.0.0/8"></textarea>
       <label for="ruleProxy" style="margin-top:10px">代理域名/IP（每行一个）</label>
@@ -480,6 +495,8 @@ buttonbutton.country-copy { min-width: 0; }
   var selecting = false;
   var loading = false;
   var latestGroup = null;
+  var nodeSortByDelay = false;
+  var nodeHideTimeout = false;
   var latestProxies = null;
   var providerInfo = null;
   var latestDelays = {};
@@ -520,6 +537,7 @@ buttonbutton.country-copy { min-width: 0; }
         if (i > 0) map[line.slice(0, i)] = line.slice(i + 1);
       });
       el("ruleCnDirect").checked = map.cn_direct === "1";
+      el("ruleDnsSafe").checked = map.dns_safe === "1";
       el("ruleDirect").value = decodeB64Text(map.direct_b64);
       el("ruleProxy").value = decodeB64Text(map.proxy_b64);
       el("ruleReject").value = decodeB64Text(map.reject_b64);
@@ -546,10 +564,11 @@ buttonbutton.country-copy { min-width: 0; }
     el("ruleMsg").textContent = "正在保存并应用规则…";
     try {
       var cn = el("ruleCnDirect").checked ? "1" : "0";
+      var dns = el("ruleDnsSafe").checked ? "1" : "0";
       var d = b64url(el("ruleDirect").value || "");
       var p = b64url(el("ruleProxy").value || "");
       var x = b64url(el("ruleReject").value || "");
-      var r = await shell("set-rules '" + cn + "' '" + d + "' '" + p + "' '" + x + "'");
+      var r = await shell("set-rules '" + cn + "' '" + d + "' '" + p + "' '" + x + "' '" + dns + "'");
       var out = (r.out || "").trim();
       if (out !== "ok") throw new Error(out || r.err || "保存失败");
       el("ruleMsg").textContent = "规则已保存并应用";
@@ -605,7 +624,7 @@ buttonbutton.country-copy { min-width: 0; }
 
   function setBusy(v) {
     busy = v;
-    ["saveBtn", "refreshBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn"].forEach(function (id) {
+    ["saveBtn", "refreshBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn"].forEach(function (id) {
       var b = el(id);
       if (b) b.disabled = v;
     });
@@ -752,8 +771,20 @@ buttonbutton.country-copy { min-width: 0; }
   function renderNodes() {
     var g = latestGroup;
     if (!g) return;
-    var names = g.all || [];
+    var names = (g.all || []).slice();
     var auto = latestProxies && latestProxies[AUTO_NAME];
+    if (tested && nodeHideTimeout) {
+      names = names.filter(function (n) { return n === AUTO_NAME || Object.prototype.hasOwnProperty.call(latestDelays, n); });
+    }
+    if (nodeSortByDelay) {
+      names.sort(function (a, b) {
+        if (a === AUTO_NAME) return -1;
+        if (b === AUTO_NAME) return 1;
+        var da = Object.prototype.hasOwnProperty.call(latestDelays, a) ? Number(latestDelays[a]) : 1e9;
+        var db = Object.prototype.hasOwnProperty.call(latestDelays, b) ? Number(latestDelays[b]) : 1e9;
+        return da - db;
+      });
+    }
     var cur = "当前节点：" + (g.now || "—");
     if (g.now === AUTO_NAME && auto && auto.now) cur = "当前节点：自动选择 → " + auto.now;
     el("current").textContent = cur;
@@ -1825,9 +1856,15 @@ buttonbutton.country-copy { min-width: 0; }
         if (el("subError")) el("subError").textContent = "";
         showBanner("订阅已更新。", "ok");
       } else {
-        el("subModalMsg").textContent = "订阅还没有加载出节点，请查看日志";
-        showBanner("订阅还没有加载出节点，请查看日志。", "error");
-        await loadSubError();
+        var failover = await failoverSubscription();
+        if (failover) {
+          el("subModalMsg").textContent = "原订阅失败，已自动切换到备用订阅";
+          showBanner("原订阅失败，已自动切换到备用订阅。", "ok");
+        } else {
+          el("subModalMsg").textContent = "订阅还没有加载出节点，请查看日志";
+          showBanner("订阅还没有加载出节点，请查看日志。", "error");
+          await loadSubError();
+        }
       }
     } catch (e) {
       el("subModalMsg").textContent = "更新订阅失败：" + (e && e.message ? e.message : e);
@@ -1875,6 +1912,29 @@ buttonbutton.country-copy { min-width: 0; }
     }
   }
 
+
+  async function failoverSubscription() {
+    var urls = [];
+    try {
+      var l = await shell("list-subs");
+      urls = (l.out || "").trim().split(/\r?\n/).filter(function (x) { return x.trim().length > 0; });
+    } catch (e) { return false; }
+    if (urls.length < 2) return false;
+    for (var i = 1; i < urls.length; i++) {
+      try {
+        var r = await shell("next-sub");
+        if ((r.out || "").trim() !== "ok") break;
+        var ok = await waitForSubscriptionNodes(20000);
+        if (ok) {
+          await refreshSubList();
+          await loadState(true);
+          return true;
+        }
+      } catch (e) { }
+    }
+    return false;
+  }
+
   async function openAirport() {
     var url = "https://16.76.177.124/auth/register?code=TmcsFIOg";
     try {
@@ -1895,7 +1955,64 @@ buttonbutton.country-copy { min-width: 0; }
     catch (e) { showBanner("打开机场地址失败，请手动访问。", "error"); }
   }
 
+
+  function versionArr(v) {
+    return String(v || "").replace(/^v/i, "").split(/[^0-9]+/).filter(function (x) { return x !== ""; }).map(Number);
+  }
+
+  function versionNewer(a, b) {
+    var x = versionArr(a), y = versionArr(b);
+    for (var i = 0; i < Math.max(x.length, y.length); i++) {
+      var n = x[i] || 0, m = y[i] || 0;
+      if (n > m) return true;
+      if (n < m) return false;
+    }
+    return false;
+  }
+
+  async function checkForUpdate() {
+    var metaV = document.querySelector('meta[name="ssq-version"]');
+    var metaC = document.querySelector('meta[name="ssq-channel"]');
+    var current = metaV ? metaV.content : "";
+    var channel = metaC ? metaC.content : "normal";
+    if (!current) return;
+    var btn = el("updateBtn"), tab = el("tabSettings");
+    function mark(has) {
+      if (btn) btn.classList.toggle("has-update", has);
+      if (tab) tab.classList.toggle("has-update", has);
+    }
+    var cache = null;
+    try { cache = JSON.parse(localStorage.getItem("ssqUpdateCheck") || "null"); } catch (e) { }
+    if (cache && cache.current === current && cache.channel === channel && Date.now() - cache.at < 1800000) {
+      mark(!!cache.newer);
+      return;
+    }
+    try {
+      var r = await fetch("https://api.github.com/repos/qiqi66013-spec/ClickFloat/releases?per_page=40", { cache: "no-store" });
+      if (!r.ok) return;
+      var list = await r.json();
+      var latest = "";
+      for (var i = 0; i < list.length; i++) {
+        var rel = list[i];
+        if (!rel || rel.draft) continue;
+        var has = (rel.assets || []).some(function (a) {
+          if (channel === "ebpf") return /^SSQ-v.*-ebpf\.zip$/.test(a.name);
+          return /^SSQ-v.*\.zip$/.test(a.name) && !/ebpf/i.test(a.name);
+        });
+        if (has) { latest = rel.tag_name || ""; break; }
+      }
+      var newer = latest ? versionNewer(latest, current) : false;
+      mark(newer);
+      try { localStorage.setItem("ssqUpdateCheck", JSON.stringify({ at: Date.now(), current: current, channel: channel, latest: latest, newer: newer })); } catch (e) { }
+    } catch (e) { }
+  }
+
   async function openUpdatePage() {
+    try {
+      var ub = el("updateBtn"), st = el("tabSettings");
+      if (ub) ub.classList.remove("has-update");
+      if (st) st.classList.remove("has-update");
+    } catch (e) { }
     var url = "https://qiqi66013-spec.github.io/ClickFloat/";
     try {
       if (window.ksu_download && typeof window.ksu_download.openExternal === "function") {
@@ -1942,6 +2059,28 @@ buttonbutton.country-copy { min-width: 0; }
     el("ruleModal").addEventListener("click", function (e) { if (e.target === el("ruleModal")) closeRuleModal(); });
     el("injectTgBtn").addEventListener("click", injectTelegram);
     el("airportBtn").addEventListener("click", openAirport);
+    function updateNodeTools() {
+      var sb = el("nodeSortBtn"), tb = el("nodeTimeoutBtn");
+      if (sb) sb.classList.toggle("active", nodeSortByDelay);
+      if (tb) tb.classList.toggle("active", nodeHideTimeout);
+    }
+    el("nodeSortBtn").addEventListener("click", function () {
+      nodeSortByDelay = !nodeSortByDelay;
+      try { localStorage.setItem("ssqNodeSort", nodeSortByDelay ? "1" : "0"); } catch (e) { }
+      updateNodeTools();
+      renderNodes();
+    });
+    el("nodeTimeoutBtn").addEventListener("click", function () {
+      nodeHideTimeout = !nodeHideTimeout;
+      try { localStorage.setItem("ssqNodeHideTimeout", nodeHideTimeout ? "1" : "0"); } catch (e) { }
+      updateNodeTools();
+      renderNodes();
+    });
+    try {
+      nodeSortByDelay = localStorage.getItem("ssqNodeSort") === "1";
+      nodeHideTimeout = localStorage.getItem("ssqNodeHideTimeout") === "1";
+    } catch (e) { }
+    updateNodeTools();
     el("tabMain").addEventListener("click", function () { if (!busy) showPage("main"); });
     el("tabSettings").addEventListener("click", function () { if (!busy) showPage("settings"); });
     el("netAutoRestart").addEventListener("change", function () {
