@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.14">
+<meta name="ssq-version" content="4.15">
 <meta name="ssq-channel" content="ebpf">
 <style>
 :root {
@@ -1506,7 +1506,8 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
   async function deleteSavedSub(url) {
     if (busy) return;
     try {
-      var r = await shell("del-sub '" + b64url(url) + "'");
+      var isCurrent = url.trim() === (currentSubUrl || "").trim();
+      var r = await shell(isCurrent ? "del-current" : "del-sub '" + b64url(url) + "'");
       var out = (r.out || "").trim();
       if (out !== "ok" && out !== "ok_active") throw new Error(out || "删除失败");
       el("subModalMsg").textContent = out === "ok_active" ? "已删除当前订阅，节点已移除，代理正在断开" : "已删除";
@@ -1516,6 +1517,8 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
         tested = false;
         renderNodes();
         if (el("nodeEmpty")) el("nodeEmpty").textContent = "当前订阅已删除，代理已断开";
+        currentSubUrl = "";
+        if (el("subUrl")) el("subUrl").value = "";
       }
       await refreshSubList();
       if (out === "ok_active") showBanner("已删除当前订阅，节点已移除，代理正在断开。", "info");

@@ -300,6 +300,21 @@ case "$cmd" in
             exit 1
         fi
         ;;
+    del-current)
+        ensure_list
+        cur=$(cat "$SUBURL_FILE" 2>/dev/null | tr -d '\r\n')
+        tmp="$LIST_FILE.$$"
+        : > "$tmp"
+        while IFS= read -r line; do
+            [ -n "$line" ] || continue
+            [ "$line" = "$cur" ] && continue
+            printf '%s\n' "$line" >> "$tmp"
+        done < "$LIST_FILE"
+        mv -f "$tmp" "$LIST_FILE"
+        rm -f "$SUBURL_FILE" "$DATA/sub.yaml" "$DATA/sub.yaml.tmp" "$DATA/sub.yaml.bak"
+        : > "$DATA/.restart_pending"
+        echo "ok_active"
+        ;;
     set-sub)
         b64=${2:-}
         if [ -z "$b64" ]; then
