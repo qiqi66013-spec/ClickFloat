@@ -2,7 +2,7 @@
 
 一个 KernelSU 模块：开机后以 root 运行 [mihomo](https://github.com/MetaCubeX/mihomo)，提供本地 SOCKS5 代理，以及按应用分流的 TUN 代理。
 
-- 当前版本：v3.6
+- 当前版本：v5.0
 - 适用环境：KernelSU + arm64-v8a 设备
 - 模块 ID：`tgproxy`
 - 许可证：[GPL-3.0-only](LICENSE)

@@ -102,7 +102,6 @@ rule_emit_app() {
 }
 rule_emit_app "$DATA/app_direct.txt" 'DIRECT'
 rule_emit_app "$DATA/app_proxy.txt" '🚀 节点选择'
-rule_emit_app "$APPS_FILE" '🚀 节点选择'
 if [ -s "$ALL_APPS_FILE" ]; then
     grep -Fxvf "$APPS_FILE" "$ALL_APPS_FILE" | while IFS= read -r pkg; do
         [ -n "$pkg" ] || continue
