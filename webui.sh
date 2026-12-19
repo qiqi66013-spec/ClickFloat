@@ -585,16 +585,7 @@ case "$cmd" in
     set-hotspot)
         v=${2:-}
         case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
-        old=$(cat "$HOTSPOT_FILE" 2>/dev/null)
         printf '%s' "$v" > "$HOTSPOT_FILE"
-        if [ -s "$SUBURL_FILE" ]; then
-            if ! rebuild; then
-                printf '%s' "$old" > "$HOTSPOT_FILE"
-                echo "config error"
-                exit 1
-            fi
-            restart_service
-        fi
         echo "ok"
         ;;
     lan-info)
@@ -623,13 +614,6 @@ case "$cmd" in
             *"'"*|*'"'*|*\\*) echo "invalid ua"; exit 1 ;;
         esac
         printf '%s' "$ua" > "$SUB_UA_FILE"
-        if [ -s "$SUBURL_FILE" ]; then
-            if ! rebuild; then
-                echo "config error"
-                exit 1
-            fi
-            restart_service
-        fi
         echo "ok"
         ;;
     sub-error)
