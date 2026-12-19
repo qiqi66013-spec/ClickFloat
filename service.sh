@@ -268,10 +268,7 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
     mpid=$!
     echo "$mpid" > "$PIDFILE"
     wpid=""
-    if [ -n "$BB" ]; then
-        watch_core "$mpid" &
-        wpid=$!
-    fi
+    wpid=""
     net_watch "$mpid" &
     npid=$!
     sleep 2
