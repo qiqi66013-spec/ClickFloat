@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.18">
+<meta name="ssq-version" content="4.19">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -540,7 +540,7 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
         <button id="selClearBtn" class="ghost" type="button">全部取消</button>
       </div>
       <div id="selMsg" class="hint"></div>
-      <div class="hint">点「取消」会立即断开该应用的代理；其他修改仍要返回点「应用」生效。</div>
+      <div class="hint">取消勾选或点「取消」会立即断开该应用的代理；新增勾选仍需点「应用」生效。</div>
     </div>
   </div>
 
@@ -1725,10 +1725,33 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       var cb = document.createElement("input");
       cb.type = "checkbox";
       cb.checked = !!selectedApps[pkg];
-      cb.addEventListener("change", function () {
-        if (cb.checked) selectedApps[pkg] = true;
-        else delete selectedApps[pkg];
+      cb.addEventListener("change", async function () {
+        if (busy) { cb.checked = !cb.checked; return; }
+        if (cb.checked) {
+          selectedApps[pkg] = true;
+          updateAppCount();
+          return;
+        }
+        if (!selectedApps[pkg]) return;
+        var prev = Object.assign({}, selectedApps);
+        delete selectedApps[pkg];
         updateAppCount();
+        renderSelectedApps();
+        el("appMsg").textContent = "正在断开该应用的代理…";
+        setBusy(true);
+        try {
+          var r = await shell("remove-app-now '" + b64url(pkg) + "'");
+          if ((r.out || "").trim() !== "ok") throw new Error((r.out || "").trim() || "断开失败");
+          el("appMsg").textContent = "已取消，正在断开该应用的代理";
+        } catch (e) {
+          selectedApps = prev;
+          cb.checked = true;
+          updateAppCount();
+          renderSelectedApps();
+          el("appMsg").textContent = "断开失败，已恢复选择：" + (e && e.message ? e.message : e);
+        } finally {
+          setBusy(false);
+        }
       });
       var text = document.createElement("span");
       text.className = "app-text";
