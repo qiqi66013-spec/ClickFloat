@@ -1,5 +1,9 @@
 # 更新日志
 
+## v5.8.3
+
+- 内容与 v5.8.2 相同（应用模式立即生效 + WebUI 重启防冻结修复）。
+
 ## v5.8.2
 
 - 修复从 WebUI 点「重启代理」后前几秒有网、随后断网的问题：新启动的 service / watcher / mihomo 会继承 KernelSU 应用的 cgroup，被 ColorOS 的后台冻结机制连带冻结，API 和 TUN 一起卡死。现在这些进程启动时会主动脱离应用 cgroup、移到根 cgroup，不再被冻结。
