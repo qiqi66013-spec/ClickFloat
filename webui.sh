@@ -199,6 +199,24 @@ case "$cmd" in
         ensure_list
         cat "$LIST_FILE" 2>/dev/null
         ;;
+    next-sub)
+        ensure_list
+        [ -s "$LIST_FILE" ] || { echo "no list"; exit 1; }
+        cur=$(cat "$SUBURL_FILE" 2>/dev/null)
+        first=$(sed -n '1p' "$LIST_FILE")
+        next="$first"; found=0
+        while IFS= read -r line; do
+            [ -n "$line" ] || continue
+            if [ "$found" = "1" ]; then next="$line"; found=2; break; fi
+            [ "$line" = "$cur" ] && found=1
+        done < "$LIST_FILE"
+        if [ "$next" = "$cur" ] || [ -z "$next" ]; then echo "no next"; exit 1; fi
+        printf '%s\n' "$next" > "$SUBURL_FILE"
+        rm -f "$DATA/sub.yaml" "$DATA/sub.yaml.tmp"
+        if ! rebuild; then echo "config error"; exit 1; fi
+        restart_service
+        echo ok
+        ;;
     add-sub)
         b64=${2:-}
         if [ -z "$b64" ]; then
@@ -293,14 +311,17 @@ case "$cmd" in
         echo "direct_b64=$(rule_encode_file "$RULE_DIRECT_FILE" | tr -d '\n')"
         echo "proxy_b64=$(rule_encode_file "$RULE_PROXY_FILE" | tr -d '\n')"
         echo "reject_b64=$(rule_encode_file "$RULE_REJECT_FILE" | tr -d '\n')"
+        echo "dns_safe=$(cat "$DATA/dns_safe" 2>/dev/null || echo 0)"
         ;;
     set-rules)
-        cn=${2:-0}; d=${3:-}; p=${4:-}; r=${5:-}
+        cn=${2:-0}; d=${3:-}; p=${4:-}; r=${5:-}; dns=${6:-0}
         [ "$cn" = "1" ] || cn=0
         rule_write_list "$RULE_DIRECT_FILE" "$d" || { echo "invalid direct rule"; exit 1; }
         rule_write_list "$RULE_PROXY_FILE" "$p" || { echo "invalid proxy rule"; exit 1; }
         rule_write_list "$RULE_REJECT_FILE" "$r" || { echo "invalid reject rule"; exit 1; }
         printf '%s' "$cn" > "$RULE_CN_FILE"
+        [ "$dns" = "1" ] || dns=0
+        printf '%s' "$dns" > "$DATA/dns_safe"
         if ! rebuild; then echo "config error"; exit 1; fi
         restart_service
         echo ok

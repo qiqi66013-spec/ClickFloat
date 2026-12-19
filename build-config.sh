@@ -100,15 +100,20 @@ fi
 ROUTE_RULES=$(awk 'BEGIN { first=1 } { if (!first) printf ","; printf "%s", $0; first=0 }' "$RULE_FRAG")
 rm -f "$RULE_FRAG"
 
+DNS_SAFE=$(cat "$DATA/dns_safe" 2>/dev/null)
+DNS_FINAL="dns"
+[ "$DNS_SAFE" = "1" ] && DNS_FINAL="dns-remote"
+
 TMP="$CFG.tmp"
 {
   printf '{\n'
   printf '  "log": {"level": "info", "timestamp": true},\n'
   printf '  "dns": {\n'
   printf '    "servers": [\n'
-  printf '      {"type": "udp", "tag": "dns", "server": "223.5.5.5", "detour": "direct"}\n'
+  printf '      {"type": "udp", "tag": "dns", "server": "223.5.5.5", "detour": "direct"},\n'
+  printf '      {"type": "udp", "tag": "dns-remote", "server": "1.1.1.1", "detour": "🚀 节点选择"}\n'
   printf '    ],\n'
-  printf '    "final": "dns",\n'
+  printf '    "final": "%s",\n' "$DNS_FINAL"
   printf '    "strategy": "prefer_ipv4"\n'
   printf '  },\n'
   printf '  "inbounds": [\n'
