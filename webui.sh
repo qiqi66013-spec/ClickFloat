@@ -194,6 +194,19 @@ rule_write_list() {
     return 0
 }
 
+
+try_mihomo_reload() {
+    [ -s "$CFG" ] || return 1
+    body=$(printf '{"path":"%s"}' "$CFG")
+    len=${#body}
+    raw=$(printf 'PUT /configs?force=true HTTP/1.0\r\nHost: %s:%s\r\nContent-Type: application/json\r\nContent-Length: %s\r\n\r\n%s' "$API_HOST" "$API_PORT" "$len" "$body" | $NC -w 10 "$API_HOST" "$API_PORT" 2>/dev/null)
+    status=$(printf '%s' "$raw" | tr -d '\r' | sed -n '1p')
+    case "$status" in
+        *" 200"*|*" 201"*|*" 204"*) return 0 ;;
+    esac
+    return 1
+}
+
 case "$cmd" in
     get-sub)
         ensure_list
@@ -484,6 +497,10 @@ case "$cmd" in
         if ! rebuild; then
             echo "config error"
             exit 1
+        fi
+        if try_mihomo_reload; then
+            echo ok
+            exit 0
         fi
         restart_service
         echo ok
