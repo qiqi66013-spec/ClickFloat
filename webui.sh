@@ -2,6 +2,27 @@
 # 供 KernelSU WebUI 调用的小工具
 export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 
+# ColorOS 等系统会冻结后台应用的整个 cgroup。通过 KernelSU WebUI 点“重启代理”时，
+# 新进程会继承 KernelSU 应用的 cgroup（/apps/uid_xxxx），离开 WebUI 几秒后连同
+# mihomo 一起被冻结（API/TUN 卡死、代理断网）。这里先把自己移到根 cgroup，
+# 后面拉起的 service.sh / watcher / mihomo 都会继承根 cgroup，不再被冻结。
+escape_app_cgroup() {
+    cg=$(cat "/proc/$$/cgroup" 2>/dev/null | tail -n 1)
+    [ -n "$cg" ] || return 0
+    case "$cg" in
+        "0::/") return 0 ;;
+    esac
+    for target in /sys/fs/cgroup/cgroup.procs /sys/fs/cgroup/system/uid_0/cgroup.procs; do
+        if [ -w "$target" ]; then
+            if echo "$$" > "$target" 2>/dev/null; then
+                return 0
+            fi
+        fi
+    done
+    return 0
+}
+escape_app_cgroup
+
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
 DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
@@ -59,26 +80,45 @@ mkdir -p "$DATA" 2>/dev/null
 ensure_cn_domains() { [ -s "$CN_DOMAINS_FILE" ] || cp "$MODDIR/cn-domains.txt" "$CN_DOMAINS_FILE" 2>/dev/null; }
 ensure_cn_domains
 # 升级后首次使用时也清理旧内置订阅
-[ -x "$MODDIR/legacy-clean.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/legacy-clean.sh" >/dev/null 2>&1
+[ -f "$MODDIR/legacy-clean.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/legacy-clean.sh" >/dev/null 2>&1
+
+pgrep_f() {
+    for b in /data/adb/ksu/bin/busybox /data/adb/magisk/busybox /system/bin/busybox; do
+        if [ -x "$b" ]; then
+            "$b" pgrep -f "$1" 2>/dev/null
+            return $?
+        fi
+    done
+    if command -v pgrep >/dev/null 2>&1; then
+        pgrep -f "$1" 2>/dev/null
+        return $?
+    fi
+    return 1
+}
 
 kill_core() {
     # 杀掉本模块启动的所有 mihomo 实例（不只 PID 文件里的那一个），
     # 避免升级/切换后旧实例继续占着 7890/9095。
-    for p in /proc/[0-9]*; do
-        pid=${p#/proc/}
-        [ -d "$p" ] || continue
-        cmdline=$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)
+    pids=$(pgrep_f "$MODDIR/bin/mihomo"; pgrep_f "/tgproxy/bin/mihomo")
+    if [ -n "$pids" ]; then
+        for p in $pids; do
+            [ -n "$p" ] && kill "$p" 2>/dev/null
+        done
+        return 0
+    fi
+    if [ -f "$PIDFILE" ]; then
+        pid=$(tr -dc '0-9' < "$PIDFILE" 2>/dev/null)
+        [ -n "$pid" ] && [ -d "/proc/$pid" ] || return 0
+        cmdline=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
         case "$cmdline" in
-            *"$MODDIR/bin/mihomo"*|*"/tgproxy/bin/mihomo"*)
-                kill "$pid" 2>/dev/null
-                ;;
+            *tgproxy/bin/mihomo*) kill "$pid" 2>/dev/null ;;
         esac
-    done
+    fi
     return 0
 }
 
 restart_service() {
-    if [ -x "$MODDIR/service-ctl.sh" ]; then
+    if [ -f "$MODDIR/service-ctl.sh" ]; then
         TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1
         return $?
     fi
@@ -209,6 +249,17 @@ try_mihomo_reload() {
     case "$status" in
         *" 200"*|*" 201"*|*" 204"*) return 0 ;;
     esac
+    return 1
+}
+
+# 立即热应用：重建配置并让 mihomo 原地重载（TUN 按新名单重建，约 0.3 秒）。
+# 成功则清掉待处理标记；失败（比如内核没在运行）才交给后台 watcher 重启兜底。
+apply_config_now() {
+    if [ -s "$SUBURL_FILE" ] && rebuild && try_mihomo_reload; then
+        rm -f "$DATA/.restart_pending" "$DATA/.apply_pending"
+        return 0
+    fi
+    : > "$DATA/.restart_pending"
     return 1
 }
 
@@ -420,11 +471,11 @@ case "$cmd" in
         ver=$(grep '^version=' "$MODDIR/module.prop" 2>/dev/null | head -1 | cut -d= -f2)
         echo "version=${ver:-unknown}"
         run=0
-        for p in /proc/[0-9]*; do
-            [ -d "$p" ] || continue
-            cl=$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)
-            case "$cl" in *"$MODDIR/bin/"*) run=1; break ;; esac
-        done
+        [ -n "$(pgrep_f "$MODDIR/bin/mihomo")" ] && run=1
+        if [ "$run" != "1" ] && [ -f "$PIDFILE" ]; then
+            pid=$(tr -dc '0-9' < "$PIDFILE" 2>/dev/null)
+            [ -n "$pid" ] && [ -d "/proc/$pid" ] && run=1
+        fi
         echo "core_running=$run"
         [ -s "$SUBURL_FILE" ] && echo "subscription_configured=1" || echo "subscription_configured=0"
         [ -s "$CFG" ] && echo "config_exists=1" || echo "config_exists=0"
@@ -591,6 +642,22 @@ case "$cmd" in
         : > "$DATA/.restart_pending"
         echo ok
         ;;
+    net-restart-status)
+        if [ -f "$DATA/net_restart_status" ]; then
+            st=$(cat "$DATA/net_restart_status" 2>/dev/null)
+            printf '%s\n' "$st"
+            [ "$st" = "success" ] && rm -f "$DATA/net_restart_status"
+        fi
+        ;;
+    restart-now)
+        rm -f "$DATA/.restart_pending" "$DATA/.apply_pending" "$DATA/net_restart_status" "$DATA/net_restart_wait"
+        if command -v setsid >/dev/null 2>&1; then
+            setsid sh "$MODDIR/service-ctl.sh" restart </dev/null >/dev/null 2>&1 &
+        else
+            sh "$MODDIR/service-ctl.sh" restart </dev/null >/dev/null 2>&1 &
+        fi
+        echo ok
+        ;;
     get-rules)
         echo "cn_direct=$(cat "$RULE_CN_FILE" 2>/dev/null || echo 0)"
         echo "direct_b64=$(rule_encode_file "$RULE_DIRECT_FILE" | tr -d '\n')"
@@ -608,7 +675,7 @@ case "$cmd" in
             dns) printf '%s' "$v" > "$DATA/dns_safe" ;;
             *) echo "bad switch"; exit 1 ;;
         esac
-        : > "$DATA/.restart_pending"
+        apply_config_now
         echo ok
         ;;
     set-rules)
@@ -622,7 +689,7 @@ case "$cmd" in
         printf '%s' "$cn" > "$RULE_CN_FILE"
         [ "$dns" = "1" ] || dns=0
         printf '%s' "$dns" > "$DATA/dns_safe"
-        : > "$DATA/.restart_pending"
+        apply_config_now
         echo ok
         ;;
     rule-test)
@@ -651,10 +718,6 @@ case "$cmd" in
         app_list_write "$APP_PROXY_FILE" "$proxyb64" || { echo "invalid proxy app"; exit 1; }
         app_list_write "$APP_DIRECT_FILE" "$directb64" || { echo "invalid direct app"; exit 1; }
         app_list_write "$RULE_APPS_FILE" "$ruleb64" || { echo "invalid rule app"; exit 1; }
-        if [ -s "$RULE_APPS_FILE" ]; then
-            sed -n '1p' "$RULE_APPS_FILE" > "$RULE_APPS_FILE.$$"
-            mv -f "$RULE_APPS_FILE.$$" "$RULE_APPS_FILE"
-        fi
         if [ -n "$allb64" ]; then
             app_list_write "$ALL_APPS_FILE" "$allb64" || { echo "invalid all app"; exit 1; }
         fi
@@ -662,7 +725,7 @@ case "$cmd" in
             cat "$APP_PROXY_FILE" 2>/dev/null
             cat "$RULE_APPS_FILE" 2>/dev/null
         } | awk 'NF && !seen[$0]++' > "$APPS_FILE"
-        : > "$DATA/.restart_pending"
+        apply_config_now
         echo ok
         ;;
     get-apps)
@@ -684,13 +747,7 @@ case "$cmd" in
             done < "$f"
             mv -f "$tmp" "$f"
         done
-        if command -v setsid >/dev/null 2>&1; then
-            setsid sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1 &
-        elif [ -x /data/adb/ksu/bin/busybox ]; then
-            /data/adb/ksu/bin/busybox setsid sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1 &
-        else
-            sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1 &
-        fi
+        apply_config_now
         echo ok
         ;;
     set-apps)
@@ -753,7 +810,7 @@ case "$cmd" in
             exit 0
         fi
         rm -f "$backup"
-        : > "$DATA/.restart_pending"
+        apply_config_now
         echo "ok"
         ;;
     api)

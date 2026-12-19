@@ -102,13 +102,6 @@ rule_emit_app() {
 }
 rule_emit_app "$DATA/app_direct.txt" 'DIRECT'
 rule_emit_app "$DATA/app_proxy.txt" '🚀 节点选择'
-if [ -s "$ALL_APPS_FILE" ]; then
-    grep -Fxvf "$APPS_FILE" "$ALL_APPS_FILE" | while IFS= read -r pkg; do
-        [ -n "$pkg" ] || continue
-        case "$pkg" in *[!A-Za-z0-9._]*) continue ;; esac
-        printf "  - 'PROCESS-NAME,%s,DIRECT'\n" "$pkg" >> "$RULE_FRAG"
-    done
-fi
 
 rule_emit "$DATA/rule_reject.txt" 'REJECT'
 rule_emit "$DATA/rule_direct.txt" 'DIRECT'

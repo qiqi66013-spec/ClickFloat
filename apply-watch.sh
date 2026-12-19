@@ -1,5 +1,26 @@
 #!/system/bin/sh
 export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
+
+# ColorOS 等系统会冻结后台应用的整个 cgroup。通过 KernelSU WebUI 点“重启代理”时，
+# 新进程会继承 KernelSU 应用的 cgroup（/apps/uid_xxxx），离开 WebUI 几秒后连同
+# mihomo 一起被冻结（API/TUN 卡死、代理断网）。这里先把自己移到根 cgroup，
+# 后面拉起的 service.sh / watcher / mihomo 都会继承根 cgroup，不再被冻结。
+escape_app_cgroup() {
+    cg=$(cat "/proc/$$/cgroup" 2>/dev/null | tail -n 1)
+    [ -n "$cg" ] || return 0
+    case "$cg" in
+        "0::/") return 0 ;;
+    esac
+    for target in /sys/fs/cgroup/cgroup.procs /sys/fs/cgroup/system/uid_0/cgroup.procs; do
+        if [ -w "$target" ]; then
+            if echo "$$" > "$target" 2>/dev/null; then
+                return 0
+            fi
+        fi
+    done
+    return 0
+}
+escape_app_cgroup
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
 DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
@@ -7,7 +28,10 @@ PIDFILE="$DATA/apply-watch.pid"
 if [ -f "$PIDFILE" ]; then
     old=$(cat "$PIDFILE" 2>/dev/null)
     if [ -n "$old" ] && [ "$old" != "$$" ] && [ -d "/proc/$old" ]; then
-        exit 0
+        oldcmd=$(tr '\0' ' ' < "/proc/$old/cmdline" 2>/dev/null)
+        case "$oldcmd" in
+            *apply-watch.sh*) exit 0 ;;
+        esac
     fi
 fi
 echo "$$" > "$PIDFILE" 2>/dev/null

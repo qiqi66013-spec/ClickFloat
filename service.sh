@@ -2,6 +2,27 @@
 # SSQ v3.4: 开机后运行 mihomo（Telegram 本地 SOCKS5 代理 127.0.0.1:7890）
 export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 
+# ColorOS 等系统会冻结后台应用的整个 cgroup。通过 KernelSU WebUI 点“重启代理”时，
+# 新进程会继承 KernelSU 应用的 cgroup（/apps/uid_xxxx），离开 WebUI 几秒后连同
+# mihomo 一起被冻结（API/TUN 卡死、代理断网）。这里先把自己移到根 cgroup，
+# 后面拉起的 service.sh / watcher / mihomo 都会继承根 cgroup，不再被冻结。
+escape_app_cgroup() {
+    cg=$(cat "/proc/$$/cgroup" 2>/dev/null | tail -n 1)
+    [ -n "$cg" ] || return 0
+    case "$cg" in
+        "0::/") return 0 ;;
+    esac
+    for target in /sys/fs/cgroup/cgroup.procs /sys/fs/cgroup/system/uid_0/cgroup.procs; do
+        if [ -w "$target" ]; then
+            if echo "$$" > "$target" 2>/dev/null; then
+                return 0
+            fi
+        fi
+    done
+    return 0
+}
+escape_app_cgroup
+
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
 DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
@@ -59,12 +80,12 @@ echo "$$" > "$LOCK/pid"
 echo "$CURRENT_BOOT" > "$LOCK/boot_id"
 
 # 启动时清理同一模块遗留的 service 循环和旧 mihomo 实例，避免抢 7890/9095/TUN
-[ -x "$MODDIR/service-ctl.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/service-ctl.sh" cleanup >/dev/null 2>&1
+[ -f "$MODDIR/service-ctl.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/service-ctl.sh" cleanup >/dev/null 2>&1
 chmod 755 "$BIN" 2>/dev/null
 mkdir -p /sdcard/Download/DSH-Go 2>/dev/null
 
 # v2.9: 清理旧版本内置的那条订阅链接（只删内置的那条，自己添加的保留）
-[ -x "$MODDIR/legacy-clean.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/legacy-clean.sh" >/dev/null 2>&1
+[ -f "$MODDIR/legacy-clean.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/legacy-clean.sh" >/dev/null 2>&1
 
 
 # 网络是否可用（开机后可能还要等几秒才有网）
@@ -130,6 +151,8 @@ net_watch() {
         if [ "$sig" != "$last" ]; then
             if [ "$sig" != "none" ]; then
                 echo "[$(date)] network changed: [$last] -> [$sig], restart core" >> "$LOG"
+                printf 'restarting\n' > "$DATA/net_restart_status"
+                : > "$DATA/net_restart_wait"
                 kill "$target" 2>/dev/null
                 return 0
             fi
@@ -228,7 +251,7 @@ while [ "$net_i" -lt 6 ]; do
     net_i=$((net_i + 1))
 done
 
-if [ -x "$MODDIR/apply-watch.sh" ]; then
+if [ -f "$MODDIR/apply-watch.sh" ]; then
     if command -v setsid >/dev/null 2>&1; then
         setsid sh "$MODDIR/apply-watch.sh" </dev/null >/dev/null 2>&1 &
     else
@@ -266,6 +289,10 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
     "$BIN" -d "$DATA" -f "$CFG" >> "$LOG" 2>&1 &
     mpid=$!
     echo "$mpid" > "$PIDFILE"
+    if [ -f "$DATA/net_restart_wait" ]; then
+        printf 'success\n' > "$DATA/net_restart_status"
+        rm -f "$DATA/net_restart_wait"
+    fi
     wpid=""
     wpid=""
     net_watch "$mpid" &

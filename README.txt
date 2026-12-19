@@ -1,4 +1,4 @@
-SSQ v5.0（KernelSU 模块）
+SSQ v5.8（KernelSU 模块）
 作者：声声柒
 
 作用：开机后在 Android 里以 root 运行 mihomo，提供
