@@ -183,7 +183,7 @@ rule_write_list() {
         while IFS= read -r line; do
             line=$(printf '%s' "$line" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
             [ -n "$line" ] || continue
-            line=$(printf '%s' "$line" | sed 's/^+\.//;s/^\*\.//')
+            line=$(printf '%s' "$line" | sed 's/^+\.//;s/^\*\.//;s/^\.//;s/\.$//')
             rule_valid "$line" || { rm -f "$tmp" "$raw"; return 1; }
             printf '%s\n' "$line" >> "$tmp"
         done < "$raw"
@@ -216,8 +216,6 @@ case "$cmd" in
         if [ "$next" = "$cur" ] || [ -z "$next" ]; then echo "no next"; exit 1; fi
         printf '%s\n' "$next" > "$SUBURL_FILE"
         rm -f "$DATA/sub.yaml" "$DATA/sub.yaml.tmp"
-        if ! rebuild; then echo "config error"; exit 1; fi
-        restart_service
         echo ok
         ;;
     add-sub)
@@ -298,14 +296,9 @@ case "$cmd" in
         fi
         oldurl=$(cat "$SUBURL_FILE" 2>/dev/null)
         printf '%s\n' "$URL" > "$SUBURL_FILE"
-        if ! rebuild; then
-            echo "config error"
-            exit 1
-        fi
         if [ "$oldurl" != "$URL" ]; then
             rm -f "$DATA/sub.yaml"
         fi
-        restart_service
         echo "ok"
         ;;
 
@@ -378,8 +371,6 @@ case "$cmd" in
         printf '%s' "$cn" > "$RULE_CN_FILE"
         [ "$dns" = "1" ] || dns=0
         printf '%s' "$dns" > "$DATA/dns_safe"
-        if ! rebuild; then echo "config error"; exit 1; fi
-        restart_service
         echo ok
         ;;
     rule-test)
@@ -439,17 +430,7 @@ case "$cmd" in
             echo "ok"
             exit 0
         fi
-        if ! rebuild; then
-            if [ -f "$backup" ]; then
-                cp -f "$backup" "$APPS_FILE" 2>/dev/null
-                rebuild
-            fi
-            rm -f "$backup"
-            echo "config error"
-            exit 1
-        fi
         rm -f "$backup"
-        restart_service
         echo "ok"
         ;;
     api)
@@ -497,6 +478,14 @@ case "$cmd" in
         fi
         printf '%s' "$raw" | tr -d '\r' | sed -n '1p'
         exit 0
+        ;;
+    apply)
+        if ! rebuild; then
+            echo "config error"
+            exit 1
+        fi
+        restart_service
+        echo ok
         ;;
     refresh-sub)
         rm -f "$DATA/sub.yaml" "$DATA/sub.yaml.tmp"
