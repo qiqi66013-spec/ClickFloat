@@ -11,7 +11,12 @@ if [ -f "$PIDFILE" ]; then
     fi
 fi
 echo "$$" > "$PIDFILE" 2>/dev/null
+WATCH_STAMP=$(stat -c %Y "$MODDIR/apply-watch.sh" 2>/dev/null)
 while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
+    cur_stamp=$(stat -c %Y "$MODDIR/apply-watch.sh" 2>/dev/null)
+    if [ -n "$cur_stamp" ] && [ "$cur_stamp" != "$WATCH_STAMP" ]; then
+        exec sh "$MODDIR/apply-watch.sh"
+    fi
     if [ -f "$DATA/.restart_pending" ]; then
         rm -f "$DATA/.restart_pending"
         TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1

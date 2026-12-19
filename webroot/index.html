@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.8">
+<meta name="ssq-version" content="4.9">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -635,17 +635,9 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     try {
       if (btn) btn.textContent = "检测中…";
       if (note) note.textContent = "正在检查，请稍等…";
-      var req = await shell("request-diagnose");
-      if ((req.out || "").trim() !== "ok") throw new Error((req.out || "").trim() || "请求失败");
-      var text = "";
-      for (var i = 0; i < 24; i++) {
-        await sleep(500);
-        var r = await shell("get-diagnose");
-        text = (r.out || "").trim();
-        if (text && text.indexOf("RESULT=pending") < 0) break;
-        text = "";
-      }
-      if (!text) throw new Error("检测超时");
+      var r = await shell("diagnose");
+      var text = (r.out || "").trim();
+      if (!text) throw new Error("检测没有返回结果");
       var bad = /(^|\n)RESULT=bad(\n|$)/.test(text);
       if (btn) btn.classList.toggle("diag-bad", bad);
       if (note) note.textContent = bad ? "检测到问题，点击查看" : "没有发现明显问题";
