@@ -590,6 +590,31 @@ case "$cmd" in
     get-apps)
         cat "$APPS_FILE" 2>/dev/null
         ;;
+    remove-app-now)
+        b64=${2:-}
+        pkg=$(decode_b64 "$b64" 2>/dev/null | tr -d '\r\n')
+        case "$pkg" in
+            ''|*[!A-Za-z0-9._]*) echo "invalid app"; exit 1 ;;
+        esac
+        for f in "$APPS_FILE" "$APP_PROXY_FILE"; do
+            [ -f "$f" ] || continue
+            tmp="$f.$$"
+            : > "$tmp"
+            while IFS= read -r line; do
+                [ "$line" = "$pkg" ] && continue
+                [ -n "$line" ] && printf '%s\n' "$line" >> "$tmp"
+            done < "$f"
+            mv -f "$tmp" "$f"
+        done
+        if command -v setsid >/dev/null 2>&1; then
+            setsid sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1 &
+        elif [ -x /data/adb/ksu/bin/busybox ]; then
+            /data/adb/ksu/bin/busybox setsid sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1 &
+        else
+            sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1 &
+        fi
+        echo ok
+        ;;
     set-apps)
         b64=${2:-}
         tmp="$DATA/.apps.$$"
