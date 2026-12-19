@@ -563,7 +563,7 @@ case "$cmd" in
             dns) printf '%s' "$v" > "$DATA/dns_safe" ;;
             *) echo "bad switch"; exit 1 ;;
         esac
-        : > "$DATA/.apply_pending"
+        : > "$DATA/.restart_pending"
         echo ok
         ;;
     set-rules)
@@ -577,7 +577,7 @@ case "$cmd" in
         printf '%s' "$cn" > "$RULE_CN_FILE"
         [ "$dns" = "1" ] || dns=0
         printf '%s' "$dns" > "$DATA/dns_safe"
-        : > "$DATA/.apply_pending"
+        : > "$DATA/.restart_pending"
         echo ok
         ;;
     rule-test)
@@ -638,7 +638,7 @@ case "$cmd" in
             exit 0
         fi
         rm -f "$backup"
-        : > "$DATA/.apply_pending"
+        : > "$DATA/.restart_pending"
         echo "ok"
         ;;
     api)
