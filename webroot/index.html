@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.9">
+<meta name="ssq-version" content="4.11">
 <meta name="ssq-channel" content="ebpf">
 <style>
 :root {
@@ -1498,9 +1498,10 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     try {
       var r = await shell("del-sub '" + b64url(url) + "'");
       var out = (r.out || "").trim();
-      if (out !== "ok" && out !== "ok_active") throw new Error(out || "删除失败");
-      el("subModalMsg").textContent = out === "ok_active" ? "已删除当前订阅，代理已停止" : "已删除";
+      if (out !== "ok" && out !== "ok_active" && out !== "ok_switch") throw new Error(out || "删除失败");
+      el("subModalMsg").textContent = out === "ok_switch" ? "已删除当前订阅，正在自动切换到可用订阅…" : (out === "ok_active" ? "已删除当前订阅，代理已停止" : "已删除");
       await refreshSubList();
+      if (out === "ok_switch") showBanner("已删除当前订阅，正在自动切换到可用订阅…", "info");
       if (out === "ok_active") showBanner("已删除当前订阅，代理已停止。", "info");
     } catch (e) {
       el("subModalMsg").textContent = "删除失败：" + (e && e.message ? e.message : e);
@@ -2206,32 +2207,19 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       return;
     }
     try {
-      var lr = await fetch("https://qiqi66013-spec.github.io/ClickFloat/latest.json?t=" + Date.now(), { cache: "no-store" });
-      if (lr.ok) {
-        var lj = await lr.json();
-        var latestTag = channel === "ebpf" ? lj.ebpf : lj.normal;
-        if (latestTag) {
-          var newerTag = versionNewer(latestTag, current);
-          mark(newerTag);
-          try { localStorage.setItem("ssqUpdateCheck", JSON.stringify({ at: Date.now(), current: current, channel: channel, latest: latestTag, newer: newerTag })); } catch (e) { }
-          return;
-        }
+      var req = await shell("request-update-check");
+      if ((req.out || "").trim() !== "ok") throw new Error("请求失败");
+      var text = "";
+      for (var i = 0; i < 20; i++) {
+        await sleep(500);
+        var r = await shell("get-update-check");
+        text = (r.out || "").trim();
+        if (text && text.indexOf("pending") < 0) break;
+        text = "";
       }
-    } catch (e) { }
-    try {
-      var r = await fetch("https://api.github.com/repos/qiqi66013-spec/ClickFloat/releases?per_page=40", { cache: "no-store" });
-      if (!r.ok) return;
-      var list = await r.json();
-      var latest = "";
-      for (var i = 0; i < list.length; i++) {
-        var rel = list[i];
-        if (!rel || rel.draft) continue;
-        var has = (rel.assets || []).some(function (a) {
-          if (channel === "ebpf") return /^SSQ-v.*-ebpf\.zip$/.test(a.name);
-          return /^SSQ-v.*\.zip$/.test(a.name) && !/ebpf/i.test(a.name);
-        });
-        if (has) { latest = rel.tag_name || ""; break; }
-      }
+      if (!text) throw new Error("检查超时");
+      var j = JSON.parse(text);
+      var latest = channel === "ebpf" ? j.ebpf : j.normal;
       var newer = latest ? versionNewer(latest, current) : false;
       mark(newer);
       try { localStorage.setItem("ssqUpdateCheck", JSON.stringify({ at: Date.now(), current: current, channel: channel, latest: latest, newer: newer })); } catch (e) { }

@@ -289,8 +289,13 @@ case "$cmd" in
             mv -f "$tmp" "$LIST_FILE"
             if [ "$URL" = "$active" ]; then
                 rm -f "$SUBURL_FILE" "$DATA/sub.yaml" "$DATA/sub.yaml.bak"
-                restart_service
-                echo "ok_active"
+                if [ -s "$LIST_FILE" ]; then
+                    : > "$DATA/.auto_sub_pending"
+                    echo "ok_switch"
+                else
+                    : > "$DATA/.restart_pending"
+                    echo "ok_active"
+                fi
             else
                 echo "ok"
             fi
@@ -383,7 +388,11 @@ case "$cmd" in
     auto-sub)
         wc -l < "$DATA/core.log" > "$SUB_ERROR_MARK" 2>/dev/null || true
         ensure_list
-        [ -s "$LIST_FILE" ] || { echo none; exit 1; }
+        if [ ! -s "$LIST_FILE" ]; then
+            [ ! -s "$SUBURL_FILE" ] && : > "$DATA/.restart_pending"
+            echo none
+            exit 1
+        fi
         ua=$(sub_ua_read)
         cur=$(cat "$SUBURL_FILE" 2>/dev/null | tr -d '\r')
         cand="$DATA/.auto_sub.cand.$$"; probe="$DATA/.auto_sub.probe.$$"
@@ -406,12 +415,44 @@ case "$cmd" in
             if [ "$ok" = "1" ]; then good="$u"; break; fi
         done < "$cand"
         rm -f "$cand" "$probe"
-        if [ -z "$good" ]; then echo none; exit 1; fi
+        if [ -z "$good" ]; then
+            [ ! -s "$SUBURL_FILE" ] && : > "$DATA/.restart_pending"
+            echo none
+            exit 1
+        fi
         if [ "$good" = "$cur" ]; then echo current; exit 0; fi
         printf '%s\n' "$good" > "$SUBURL_FILE"
         rm -f "$DATA/sub.yaml" "$DATA/sub.yaml.tmp"
         : > "$DATA/.apply_pending"
         echo switched
+        ;;
+    request-update-check)
+        rm -f "$DATA/update_check_result.json" "$DATA/.update_pending"
+        : > "$DATA/.update_pending"
+        echo ok
+        ;;
+    get-update-check)
+        if [ -s "$DATA/update_check_result.json" ]; then
+            cat "$DATA/update_check_result.json"
+        else
+            echo pending
+        fi
+        ;;
+    check-update)
+        tmp="$DATA/.update_check.$$"
+        got=0
+        if [ -n "$BB" ]; then
+            https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" "$BB" wget -q -T 8 -O "$tmp" "https://qiqi66013-spec.github.io/ClickFloat/latest.json" >/dev/null 2>&1 && [ -s "$tmp" ] && got=1
+            if [ "$got" = 0 ]; then
+                "$BB" wget -q -T 8 -O "$tmp" "https://qiqi66013-spec.github.io/ClickFloat/latest.json" >/dev/null 2>&1 && [ -s "$tmp" ] && got=1
+            fi
+        fi
+        if [ "$got" = 1 ]; then
+            cat "$tmp"
+        else
+            echo '{}'
+        fi
+        rm -f "$tmp"
         ;;
     request-diagnose)
         rm -f "$DATA/diagnose_result.txt" "$DATA/.diagnose_pending"
