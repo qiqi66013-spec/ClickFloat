@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.12">
+<meta name="ssq-version" content="4.13">
 <meta name="ssq-channel" content="ebpf">
 <style>
 :root {
@@ -659,6 +659,16 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
 
   function closeRuleModal() {
     el("ruleModal").classList.add("hidden");
+  }
+
+  async function setRuleSwitch(which, on) {
+    var r = await shell("set-rule-switch '" + which + "' '" + (on ? "1" : "0") + "'");
+    var out = (r.out || "").trim();
+    if (out !== "ok") throw new Error(out || "保存失败");
+    scheduleApply();
+    var label = which === "cn" ? "国内直连" : "DNS 防泄漏";
+    el("ruleMsg").textContent = label + (on ? "已开启" : "已关闭") + "，正在后台应用…";
+    showBanner(label + (on ? "已开启" : "已关闭") + "，正在后台应用。", "info");
   }
 
   async function saveRules() {
@@ -2280,6 +2290,24 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     el("ruleBtn").addEventListener("click", openRuleModal);
     el("ruleModalClose").addEventListener("click", closeRuleModal);
     el("ruleSaveBtn").addEventListener("click", saveRules);
+    if (el("ruleCnDirect")) {
+      el("ruleCnDirect").addEventListener("change", function () {
+        var sw = this;
+        setRuleSwitch("cn", sw.checked).catch(function (e) {
+          sw.checked = !sw.checked;
+          showBanner("保存开关失败：" + (e && e.message ? e.message : e), "error");
+        });
+      });
+    }
+    if (el("ruleDnsSafe")) {
+      el("ruleDnsSafe").addEventListener("change", function () {
+        var sw = this;
+        setRuleSwitch("dns", sw.checked).catch(function (e) {
+          sw.checked = !sw.checked;
+          showBanner("保存开关失败：" + (e && e.message ? e.message : e), "error");
+        });
+      });
+    }
     el("ruleTestBtn").addEventListener("click", testRule);
     el("ruleModal").addEventListener("click", function (e) { if (e.target === el("ruleModal")) closeRuleModal(); });
     el("injectTgBtn").addEventListener("click", injectTelegram);

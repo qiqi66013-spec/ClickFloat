@@ -540,6 +540,17 @@ case "$cmd" in
         echo "app_proxy_b64=$(rule_encode_file "$APP_PROXY_FILE" | tr -d '\n')"
         echo "app_direct_b64=$(rule_encode_file "$APP_DIRECT_FILE" | tr -d '\n')"
         ;;
+    set-rule-switch)
+        which=${2:-}; v=${3:-}
+        case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
+        case "$which" in
+            cn) printf '%s' "$v" > "$RULE_CN_FILE" ;;
+            dns) printf '%s' "$v" > "$DATA/dns_safe" ;;
+            *) echo "bad switch"; exit 1 ;;
+        esac
+        : > "$DATA/.apply_pending"
+        echo ok
+        ;;
     set-rules)
         cn=${2:-0}; d=${3:-}; p=${4:-}; r=${5:-}; dns=${6:-0}; ap=${7:-}; ad=${8:-}
         [ "$cn" = "1" ] || cn=0
