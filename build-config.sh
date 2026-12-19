@@ -101,6 +101,21 @@ rule_emit_app() {
 }
 rule_emit_app "$DATA/app_direct.txt" 'DIRECT'
 rule_emit_app "$DATA/app_proxy.txt" '🚀 节点选择'
+
+rule_emit_unselected() {
+    [ -s "$APPS_FILE" ] || return 0
+    all="$DATA/.all_pkgs.$$"
+    pm list packages 2>/dev/null | sed 's/^package://' | tr -d '\r' | sort -u > "$all"
+    if [ -s "$all" ]; then
+        grep -Fxvf "$APPS_FILE" "$all" | while IFS= read -r pkg; do
+            [ -n "$pkg" ] || continue
+            case "$pkg" in *[!A-Za-z0-9._]*) continue ;; esac
+            printf "  - 'PROCESS-NAME,%s,DIRECT'\n" "$pkg" >> "$RULE_FRAG"
+        done
+    fi
+    rm -f "$all"
+}
+rule_emit_unselected
 rule_emit "$DATA/rule_reject.txt" 'REJECT'
 rule_emit "$DATA/rule_direct.txt" 'DIRECT'
 rule_emit "$DATA/rule_proxy.txt" '🚀 节点选择'
