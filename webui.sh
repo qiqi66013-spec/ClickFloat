@@ -232,6 +232,7 @@ case "$cmd" in
         if [ "$next" = "$cur" ] || [ -z "$next" ]; then echo "no next"; exit 1; fi
         printf '%s\n' "$next" > "$SUBURL_FILE"
         rm -f "$DATA/sub.yaml" "$DATA/sub.yaml.tmp"
+        : > "$DATA/.apply_pending"
         echo ok
         ;;
     add-sub)
@@ -315,6 +316,7 @@ case "$cmd" in
         if [ "$oldurl" != "$URL" ]; then
             rm -f "$DATA/sub.yaml"
         fi
+        : > "$DATA/.apply_pending"
         echo "ok"
         ;;
 
@@ -403,8 +405,20 @@ case "$cmd" in
         if [ "$good" = "$cur" ]; then echo current; exit 0; fi
         printf '%s\n' "$good" > "$SUBURL_FILE"
         rm -f "$DATA/sub.yaml" "$DATA/sub.yaml.tmp"
-        TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" apply >/dev/null 2>&1 || true
+        : > "$DATA/.apply_pending"
         echo switched
+        ;;
+    request-apply)
+        : > "$DATA/.apply_pending"
+        echo ok
+        ;;
+    request-auto-sub)
+        : > "$DATA/.auto_sub_pending"
+        echo ok
+        ;;
+    request-restart)
+        : > "$DATA/.restart_pending"
+        echo ok
         ;;
     get-rules)
         echo "cn_direct=$(cat "$RULE_CN_FILE" 2>/dev/null || echo 0)"
@@ -426,6 +440,7 @@ case "$cmd" in
         printf '%s' "$cn" > "$RULE_CN_FILE"
         [ "$dns" = "1" ] || dns=0
         printf '%s' "$dns" > "$DATA/dns_safe"
+        : > "$DATA/.apply_pending"
         echo ok
         ;;
     rule-test)
@@ -486,6 +501,7 @@ case "$cmd" in
             exit 0
         fi
         rm -f "$backup"
+        : > "$DATA/.apply_pending"
         echo "ok"
         ;;
     api)
@@ -586,6 +602,7 @@ case "$cmd" in
         v=${2:-}
         case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
         printf '%s' "$v" > "$HOTSPOT_FILE"
+        : > "$DATA/.apply_pending"
         echo "ok"
         ;;
     lan-info)
@@ -614,6 +631,7 @@ case "$cmd" in
             *"'"*|*'"'*|*\\*) echo "invalid ua"; exit 1 ;;
         esac
         printf '%s' "$ua" > "$SUB_UA_FILE"
+        : > "$DATA/.apply_pending"
         echo "ok"
         ;;
     sub-error)
