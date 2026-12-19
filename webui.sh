@@ -16,7 +16,10 @@ RULE_CN_FILE="$DATA/rule_cn_direct"
 RULE_DIRECT_FILE="$DATA/rule_direct.txt"
 RULE_PROXY_FILE="$DATA/rule_proxy.txt"
 RULE_REJECT_FILE="$DATA/rule_reject.txt"
+CFG="$DATA/config.json"
 CN_DOMAINS_FILE="$DATA/cn-domains.txt"
+APP_PROXY_FILE="$DATA/app_proxy.txt"
+APP_DIRECT_FILE="$DATA/app_direct.txt"
 API_HOST=${TGPROXY_API_HOST:-127.0.0.1}
 API_PORT=${TGPROXY_API_PORT:-9095}
 
@@ -306,19 +309,72 @@ case "$cmd" in
         echo "ok"
         ;;
 
+    backup)
+        bfiles="sub_url.txt sub_list.txt sub_ua.txt tun_apps.txt hotspot net_auto_restart rule_cn_direct dns_safe rule_direct.txt rule_proxy.txt rule_reject.txt app_proxy.txt app_direct.txt"
+        set --; for f in $bfiles; do [ -f "$DATA/$f" ] && set -- "$@" "$f"; done
+        if [ "$#" -eq 0 ]; then echo ""; exit 0; fi
+        tmp="$DATA/.backup.$$.tar.gz"
+        (cd "$DATA" && tar -czf "$tmp" "$@") >/dev/null 2>&1 || { rm -f "$tmp"; echo "backup failed"; exit 1; }
+        rule_encode_file "$tmp" | tr -d '\n'
+        rm -f "$tmp"
+        ;;
+    restore)
+        b64=${2:-}
+        [ -n "$b64" ] || { echo "missing backup"; exit 1; }
+        tmp="$DATA/.restore.$$.tar.gz"; listf="$DATA/.restore.list.$$"
+        decode_b64 "$b64" > "$tmp" 2>/dev/null || { rm -f "$tmp"; echo "decode failed"; exit 1; }
+        tar -tzf "$tmp" > "$listf" 2>/dev/null || { rm -f "$tmp" "$listf"; echo "invalid backup"; exit 1; }
+        bad=0
+        while IFS= read -r f; do
+            case "$f" in
+                */*|""|.*) bad=1; break ;;
+                sub_url.txt|sub_list.txt|sub_ua.txt|tun_apps.txt|hotspot|net_auto_restart|rule_cn_direct|dns_safe|rule_direct.txt|rule_proxy.txt|rule_reject.txt|app_proxy.txt|app_direct.txt) ;;
+                *) bad=1; break ;;
+            esac
+        done < "$listf"
+        rm -f "$listf"
+        if [ "$bad" = "1" ]; then rm -f "$tmp"; echo "invalid backup"; exit 1; fi
+        tar -xzf "$tmp" -C "$DATA" 2>/dev/null || { rm -f "$tmp"; echo "restore failed"; exit 1; }
+        rm -f "$tmp"
+        if ! rebuild; then echo "config error"; exit 1; fi
+        restart_service
+        echo ok
+        ;;
+    diagnostics)
+        ver=$(grep '^version=' "$MODDIR/module.prop" 2>/dev/null | head -1 | cut -d= -f2)
+        echo "version=${ver:-unknown}"
+        run=0
+        for p in /proc/[0-9]*; do
+            [ -d "$p" ] || continue
+            cl=$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)
+            case "$cl" in *"$MODDIR/bin/"*) run=1; break ;; esac
+        done
+        echo "core_running=$run"
+        [ -s "$SUBURL_FILE" ] && echo "subscription_configured=1" || echo "subscription_configured=0"
+        [ -s "$CFG" ] && echo "config_exists=1" || echo "config_exists=0"
+        [ -s "$CN_DOMAINS_FILE" ] && echo "cn_domains_exists=1" || echo "cn_domains_exists=0"
+        echo "kernel=$(uname -r 2>/dev/null)"
+        echo "selinux=$(getenforce 2>/dev/null)"
+        echo "other_vpn=$(ps -A 2>/dev/null | grep -Ei 'clash|sing-box|v2ray|xray|netproxy' | grep -v grep | head -3 | tr '\n' ';')"
+        echo "sub_error=$(grep -E 'sub pull error|provider.*error|403 Forbidden|404 Not Found' "$DATA/core.log" 2>/dev/null | tail -1)"
+        ;;
     get-rules)
         echo "cn_direct=$(cat "$RULE_CN_FILE" 2>/dev/null || echo 0)"
         echo "direct_b64=$(rule_encode_file "$RULE_DIRECT_FILE" | tr -d '\n')"
         echo "proxy_b64=$(rule_encode_file "$RULE_PROXY_FILE" | tr -d '\n')"
         echo "reject_b64=$(rule_encode_file "$RULE_REJECT_FILE" | tr -d '\n')"
         echo "dns_safe=$(cat "$DATA/dns_safe" 2>/dev/null || echo 0)"
+        echo "app_proxy_b64=$(rule_encode_file "$APP_PROXY_FILE" | tr -d '\n')"
+        echo "app_direct_b64=$(rule_encode_file "$APP_DIRECT_FILE" | tr -d '\n')"
         ;;
     set-rules)
-        cn=${2:-0}; d=${3:-}; p=${4:-}; r=${5:-}; dns=${6:-0}
+        cn=${2:-0}; d=${3:-}; p=${4:-}; r=${5:-}; dns=${6:-0}; ap=${7:-}; ad=${8:-}
         [ "$cn" = "1" ] || cn=0
         rule_write_list "$RULE_DIRECT_FILE" "$d" || { echo "invalid direct rule"; exit 1; }
         rule_write_list "$RULE_PROXY_FILE" "$p" || { echo "invalid proxy rule"; exit 1; }
         rule_write_list "$RULE_REJECT_FILE" "$r" || { echo "invalid reject rule"; exit 1; }
+        rule_write_list "$APP_PROXY_FILE" "$ap" || { echo "invalid app proxy rule"; exit 1; }
+        rule_write_list "$APP_DIRECT_FILE" "$ad" || { echo "invalid app direct rule"; exit 1; }
         printf '%s' "$cn" > "$RULE_CN_FILE"
         [ "$dns" = "1" ] || dns=0
         printf '%s' "$dns" > "$DATA/dns_safe"

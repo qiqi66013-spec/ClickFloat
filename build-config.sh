@@ -83,6 +83,17 @@ rule_emit_json() {
         esac
     done < "$rf"
 }
+rule_emit_app_json() {
+    rf="$1"; act="$2"
+    [ -s "$rf" ] || return 0
+    while IFS= read -r pkg; do
+        pkg=$(printf '%s' "$pkg" | tr -d '\r')
+        [ -n "$pkg" ] || continue
+        printf '{"package_name":["%s"],"outbound":"%s"}\n' "$pkg" "$act" >> "$RULE_FRAG"
+    done < "$rf"
+}
+rule_emit_app_json "$DATA/app_direct.txt" 'direct'
+rule_emit_app_json "$DATA/app_proxy.txt" '🚀 节点选择'
 rule_emit_json "$DATA/rule_reject.txt" '' 1
 rule_emit_json "$DATA/rule_direct.txt" 'direct' 0
 rule_emit_json "$DATA/rule_proxy.txt" '🚀 节点选择' 0
