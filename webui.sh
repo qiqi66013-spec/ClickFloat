@@ -283,7 +283,7 @@ case "$cmd" in
         if [ "$found" = 1 ]; then
             mv -f "$tmp" "$LIST_FILE"
             if [ "$URL" = "$active" ]; then
-                rm -f "$SUBURL_FILE" "$DATA/sub.yaml" "$DATA/sub.yaml.bak"
+                rm -f "$SUBURL_FILE" "$DATA/sub.yaml" "$DATA/sub.yaml.tmp" "$DATA/sub.yaml.bak"
                 : > "$DATA/.restart_pending"
                 echo "ok_active"
             else
@@ -681,8 +681,12 @@ case "$cmd" in
         echo ok
         ;;
     refresh-sub)
+        if [ ! -s "$SUBURL_FILE" ]; then
+            echo "no subscription"
+            exit 1
+        fi
         wc -l < "$DATA/core.log" > "$SUB_ERROR_MARK" 2>/dev/null || true
-        rm -f "$DATA/sub.yaml" "$DATA/sub.yaml.tmp"
+        rm -f "$DATA/sub.yaml" "$DATA/sub.yaml.tmp" "$DATA/sub.yaml.bak"
         : > "$DATA/.apply_pending"
         echo ok
         ;;

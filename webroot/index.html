@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.13">
+<meta name="ssq-version" content="4.14">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -1969,6 +1969,11 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
 
   async function refreshSub() {
     if (busy) return;
+    if (!el("subUrl").value.trim()) {
+      el("subModalMsg").textContent = "当前没有订阅，无法更新";
+      showBanner("当前没有订阅，无法更新。", "error");
+      return;
+    }
     setBusy(true);
     el("subModalMsg").textContent = "正在重新下载订阅…";
     latestDelays = {};
