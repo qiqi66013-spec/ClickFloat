@@ -284,7 +284,7 @@ case "$cmd" in
             mv -f "$tmp" "$LIST_FILE"
             if [ "$URL" = "$active" ]; then
                 rm -f "$SUBURL_FILE" "$DATA/sub.yaml" "$DATA/sub.yaml.bak"
-                restart_service
+                : > "$DATA/.restart_pending"
                 echo "ok_active"
             else
                 echo "ok"
