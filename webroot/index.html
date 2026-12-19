@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.5">
+<meta name="ssq-version" content="4.6">
 <meta name="ssq-channel" content="ebpf">
 <style>
 :root {
@@ -707,9 +707,8 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     if (applyTimer) window.clearTimeout(applyTimer);
     applyTimer = window.setTimeout(function () {
       applyTimer = null;
-      runDetachedShell("apply");
-      window.setTimeout(function () { if (!busy) loadState(true); }, 6000);
-    }, 400);
+      window.setTimeout(function () { if (!busy) loadState(true); }, 3500);
+    }, 300);
   }
 
   function rootExec(cmd) {
@@ -1263,7 +1262,7 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       sessionStorage.setItem("ssqAutoSubDone", "1");
     } catch (e) { }
     showBanner("正在自动检测有效订阅…", "info");
-    runDetachedShell("auto-sub");
+    shell("request-auto-sub").catch(function () { });
     window.setTimeout(function () { if (!busy) loadState(true); }, 8000);
   }
 
@@ -1392,11 +1391,6 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     }
     setBusy(true);
     el("subModalMsg").textContent = "正在保存 UA 并更新订阅…";
-    var before = "";
-    try {
-      var p = await apiGet("/providers/proxies/sub");
-      before = p && p.updatedAt ? String(p.updatedAt) : "";
-    } catch (e) { }
     try {
       var r = await shell("set-sub-ua '" + b64url(ua) + "'");
       var out = (r.out || "").trim();
@@ -1938,7 +1932,8 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     setBusy(true);
     el("subModalMsg").textContent = "正在后台重启代理…";
     try {
-      runDetachedShell("restart");
+      var rr = await shell("request-restart");
+      if ((rr.out || "").trim() !== "ok") throw new Error((rr.out || "").trim() || "请求失败");
       showBanner("正在后台重启代理…", "info");
       window.setTimeout(function () { if (!busy) { loadState(true); refreshConnectionStatus(true); } }, 7000);
       el("subModalMsg").textContent = "已在后台重启代理";

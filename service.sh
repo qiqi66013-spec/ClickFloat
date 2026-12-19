@@ -229,6 +229,14 @@ while [ "$net_i" -lt 6 ]; do
     net_i=$((net_i + 1))
 done
 
+if [ -x "$MODDIR/apply-watch.sh" ]; then
+    if command -v setsid >/dev/null 2>&1; then
+        setsid sh "$MODDIR/apply-watch.sh" </dev/null >/dev/null 2>&1 &
+    else
+        sh "$MODDIR/apply-watch.sh" </dev/null >/dev/null 2>&1 &
+    fi
+fi
+
 while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
     if [ ! -x "$BIN" ]; then
         echo "missing sing-box binary" >> "$LOG"
