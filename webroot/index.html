@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.11">
+<meta name="ssq-version" content="4.12">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -1498,11 +1498,17 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     try {
       var r = await shell("del-sub '" + b64url(url) + "'");
       var out = (r.out || "").trim();
-      if (out !== "ok" && out !== "ok_active" && out !== "ok_switch") throw new Error(out || "删除失败");
-      el("subModalMsg").textContent = out === "ok_switch" ? "已删除当前订阅，正在自动切换到可用订阅…" : (out === "ok_active" ? "已删除当前订阅，代理已停止" : "已删除");
+      if (out !== "ok" && out !== "ok_active") throw new Error(out || "删除失败");
+      el("subModalMsg").textContent = out === "ok_active" ? "已删除当前订阅，节点已移除，代理正在断开" : "已删除";
+      if (out === "ok_active") {
+        latestGroup = null;
+        latestDelays = {};
+        tested = false;
+        renderNodes();
+        if (el("nodeEmpty")) el("nodeEmpty").textContent = "当前订阅已删除，代理已断开";
+      }
       await refreshSubList();
-      if (out === "ok_switch") showBanner("已删除当前订阅，正在自动切换到可用订阅…", "info");
-      if (out === "ok_active") showBanner("已删除当前订阅，代理已停止。", "info");
+      if (out === "ok_active") showBanner("已删除当前订阅，节点已移除，代理正在断开。", "info");
     } catch (e) {
       el("subModalMsg").textContent = "删除失败：" + (e && e.message ? e.message : e);
     }

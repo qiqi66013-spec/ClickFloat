@@ -284,13 +284,8 @@ case "$cmd" in
             mv -f "$tmp" "$LIST_FILE"
             if [ "$URL" = "$active" ]; then
                 rm -f "$SUBURL_FILE" "$DATA/sub.yaml" "$DATA/sub.yaml.bak"
-                if [ -s "$LIST_FILE" ]; then
-                    : > "$DATA/.auto_sub_pending"
-                    echo "ok_switch"
-                else
-                    : > "$DATA/.restart_pending"
-                    echo "ok_active"
-                fi
+                : > "$DATA/.restart_pending"
+                echo "ok_active"
             else
                 echo "ok"
             fi
