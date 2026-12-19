@@ -8,6 +8,7 @@ DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
 SUBURL_FILE="$DATA/sub_url.txt"
 SUB_UA_FILE="$DATA/sub_ua.txt"
 APPS_FILE="$DATA/tun_apps.txt"
+ALL_APPS_FILE="$DATA/all_apps.txt"
 CFG="$DATA/config.json"
 
 mkdir -p "$DATA" || exit 1
@@ -94,6 +95,14 @@ rule_emit_app_json() {
 }
 rule_emit_app_json "$DATA/app_direct.txt" 'direct'
 rule_emit_app_json "$DATA/app_proxy.txt" '🚀 节点选择'
+rule_emit_app_json "$APPS_FILE" '🚀 节点选择'
+if [ -s "$ALL_APPS_FILE" ]; then
+    grep -Fxvf "$APPS_FILE" "$ALL_APPS_FILE" | while IFS= read -r pkg; do
+        [ -n "$pkg" ] || continue
+        case "$pkg" in *[!A-Za-z0-9._]*) continue ;; esac
+        printf '{"package_name":["%s"],"outbound":"direct"}\n' "$pkg" >> "$RULE_FRAG"
+    done
+fi
 
 rule_emit_json "$DATA/rule_reject.txt" '' 1
 rule_emit_json "$DATA/rule_direct.txt" 'direct' 0

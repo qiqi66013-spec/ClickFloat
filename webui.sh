@@ -622,6 +622,23 @@ case "$cmd" in
         ;;
     set-apps)
         b64=${2:-}
+        allb64=${3:-}
+        allfile="$DATA/all_apps.txt"
+        if [ -n "$allb64" ]; then
+            tmpall="$DATA/.allapps.$$"
+            if decode_b64 "$allb64" > "$tmpall" 2>/dev/null; then
+                printf '\n' >> "$tmpall"
+                : > "$DATA/.allapps.valid.$$"
+                while IFS= read -r pkg; do
+                    pkg=$(printf '%s' "$pkg" | tr -d '\r')
+                    [ -n "$pkg" ] || continue
+                    case "$pkg" in *[!A-Za-z0-9._]*) continue ;; esac
+                    printf '%s\n' "$pkg" >> "$DATA/.allapps.valid.$$"
+                done < "$tmpall"
+                mv -f "$DATA/.allapps.valid.$$" "$allfile"
+            fi
+            rm -f "$tmpall"
+        fi
         tmp="$DATA/.apps.$$"
         valid="$DATA/.apps.valid.$$"
         backup="$DATA/.apps.prev.$$"

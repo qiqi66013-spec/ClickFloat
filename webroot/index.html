@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.23">
+<meta name="ssq-version" content="4.24">
 <meta name="ssq-channel" content="ebpf">
 <style>
 :root {
@@ -198,6 +198,13 @@ button.catbtn.active { background: rgba(42, 171, 238, .15); border-color: rgba(4
   border: 1px solid var(--line); border-radius: 999px; padding: 1px 6px; margin-top: 2px;
 }
 .empty-row { text-align: center; color: var(--muted); padding: 18px 0; font-size: 13px; }
+
+.app-icon { width: 38px; height: 38px; border-radius: 9px; flex: none; object-fit: contain; background: #1a1a1a; }
+.app-row.app-click:active { opacity: .72; }
+.app-state { flex: none; font-size: 11px; border-radius: 999px; padding: 3px 8px; border: 1px solid var(--line); color: var(--muted); margin-top: 2px; }
+.app-row.app-proxy .app-state { color: #041109; background: var(--ok); border-color: var(--ok); font-weight: 700; }
+.app-row.app-proxy { background: rgba(50, 214, 122, .04); }
+
 .about-text { color: var(--muted); font-size: 12px; line-height: 1.7; }
 
 select {
@@ -388,23 +395,18 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
         <h2 id="appModalTitle">代理应用</h2>
         <button id="appModalClose" class="ghost small" type="button">关闭</button>
       </div>
-      <div class="hint">勾选的应用会通过 root TUN 自动走代理，未勾选的应用直连。Telegram 原本的本地代理（127.0.0.1:7890）继续有效。</div>
+      <div class="hint">点击应用图标切换「代理 / 直连」，自动保存。Telegram 原本的本地代理（127.0.0.1:7890）继续有效。</div>
       <div class="app-cats">
         <button id="appCatUser" class="catbtn active" type="button">用户应用</button>
         <button id="appCatSystem" class="catbtn" type="button">系统应用</button>
       </div>
       <div class="app-tools">
         <input id="appSearch" type="search" placeholder="搜索应用名或包名" autocomplete="off" spellcheck="false">
-        <button id="appSelectedBtn" class="ghost small" type="button">已选应用（0）</button>
+        <button id="appSelectedBtn" class="ghost small" type="button" style="display:none">已选应用（0）</button>
       </div>
       <div id="appList" class="app-list"></div>
       <div id="appMsg" class="hint"></div>
-      <div class="row">
-        <button id="appApplyBtn" class="primary" type="button">应用</button>
-        <button id="appClearBtn" class="ghost" type="button">全部取消</button>
-        <button id="appCancelBtn" class="ghost" type="button">取消</button>
-      </div>
-      <div class="hint">⚠ 这是 root TUN 模式；如果某个应用或网络异常，取消勾选并再点「应用」即可恢复。</div>
+      <div class="hint">点击图标即可切换，自动保存生效；红色「直连」表示不走代理。</div>
     </div>
   </div>
 
@@ -1720,39 +1722,14 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       var label = item.appLabel || pkg;
       if (q && String(label).toLowerCase().indexOf(q) < 0 && String(pkg).toLowerCase().indexOf(q) < 0) return;
       shown++;
-      var row = document.createElement("label");
-      row.className = "app-row";
-      var cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.checked = !!selectedApps[pkg];
-      cb.addEventListener("change", async function () {
-        if (busy) { cb.checked = !cb.checked; return; }
-        if (cb.checked) {
-          selectedApps[pkg] = true;
-          updateAppCount();
-          return;
-        }
-        if (!selectedApps[pkg]) return;
-        var prev = Object.assign({}, selectedApps);
-        delete selectedApps[pkg];
-        updateAppCount();
-        renderSelectedApps();
-        el("appMsg").textContent = "正在断开该应用的代理…";
-        setBusy(true);
-        try {
-          var r = await shell("remove-app-now '" + b64url(pkg) + "'");
-          if ((r.out || "").trim() !== "ok") throw new Error((r.out || "").trim() || "断开失败");
-          el("appMsg").textContent = "已取消，正在断开该应用的代理";
-        } catch (e) {
-          selectedApps = prev;
-          cb.checked = true;
-          updateAppCount();
-          renderSelectedApps();
-          el("appMsg").textContent = "断开失败，已恢复选择：" + (e && e.message ? e.message : e);
-        } finally {
-          setBusy(false);
-        }
-      });
+      var row = document.createElement("div");
+      row.className = "app-row app-click";
+      row.dataset.pkg = pkg;
+      var img = document.createElement("img");
+      img.className = "app-icon";
+      img.alt = "";
+      img.src = "ksu://icon/" + pkg;
+      img.addEventListener("error", function () { img.style.visibility = "hidden"; });
       var text = document.createElement("span");
       text.className = "app-text";
       var lab = document.createElement("span");
@@ -1763,14 +1740,27 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       p.textContent = pkg;
       text.appendChild(lab);
       text.appendChild(p);
-      row.appendChild(cb);
-      row.appendChild(text);
-      if (item.isSystem) {
-        var tag = document.createElement("span");
-        tag.className = "app-tag";
-        tag.textContent = "系统";
-        row.appendChild(tag);
+      var state = document.createElement("span");
+      state.className = "app-state";
+      function paint() {
+        var on = !!selectedApps[pkg];
+        row.classList.toggle("app-proxy", on);
+        state.textContent = on ? "代理" : "直连";
       }
+      row.addEventListener("click", function () {
+        if (busy) return;
+        if (selectedApps[pkg]) delete selectedApps[pkg];
+        else selectedApps[pkg] = true;
+        paint();
+        updateAppCount();
+        renderSelectedApps();
+        el("appMsg").textContent = (selectedApps[pkg] ? "已设为代理" : "已设为直连") + "，正在保存…";
+        scheduleSaveApps(300);
+      });
+      paint();
+      row.appendChild(img);
+      row.appendChild(text);
+      row.appendChild(state);
       list.appendChild(row);
     });
     if (!shown) {
@@ -1791,6 +1781,32 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       if (allApps[i].packageName === pkg) return allApps[i];
     }
     return { packageName: pkg, appLabel: pkg, isSystem: false };
+  }
+
+  var appSaveTimer = null;
+  function appsAllString() {
+    return (allApps || []).map(function (a) { return a.packageName; }).filter(Boolean).join("\n");
+  }
+  function scheduleSaveApps(delay) {
+    if (appSaveTimer) window.clearTimeout(appSaveTimer);
+    appSaveTimer = window.setTimeout(saveAppsNow, delay || 300);
+  }
+  async function saveAppsNow() {
+    if (busy) { scheduleSaveApps(500); return; }
+    var pkgs = Object.keys(selectedApps).sort();
+    var b64 = btoa(unescape(encodeURIComponent(pkgs.join("\n"))));
+    var ab64 = btoa(unescape(encodeURIComponent(appsAllString())));
+    setBusy(true);
+    try {
+      var r = await shell("set-apps '" + b64 + "' '" + ab64 + "'");
+      if ((r.out || "").trim() !== "ok") throw new Error((r.out || "").trim() || "保存失败");
+      scheduleApply();
+      el("appMsg").textContent = "已保存，正在后台应用…";
+    } catch (e) {
+      el("appMsg").textContent = "保存失败：" + (e && e.message ? e.message : e);
+    } finally {
+      setBusy(false);
+    }
   }
 
   function renderSelectedApps() {
@@ -1892,7 +1908,8 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     el("appMsg").textContent = "正在写入应用名单并重启代理…";
     try {
       var b64 = btoa(unescape(encodeURIComponent(pkgs.join("\n"))));
-      var r = await shell("set-apps '" + b64 + "'");
+      var ab64 = btoa(unescape(encodeURIComponent(appsAllString())));
+      var r = await shell("set-apps '" + b64 + "' '" + ab64 + "'");
       var out = (r.out || "").trim();
       if (out !== "ok") throw new Error(out || "应用失败");
       if (closeModal !== false) closeAppModal();
