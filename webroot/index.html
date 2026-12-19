@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="3.9">
+<meta name="ssq-version" content="4.0">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -91,6 +91,11 @@ button.green { background: var(--ok); border-color: var(--ok); color: #041109; f
 button.green:active { background: #4ae391; }
 button.has-update, .tab.has-update { position: relative; overflow: visible; }
 button.has-update::after, .tab.has-update::after { content: ""; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #ff4d4f; box-shadow: 0 0 0 2px #000; }
+.conn-list { max-height: 45vh; overflow: auto; margin-top: 8px; }
+.conn-row { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.conn-row:last-child { border-bottom: 0; }
+.conn-title { color: var(--text); font-weight: 600; word-break: break-all; }
+.conn-meta { color: var(--muted); margin-top: 3px; word-break: break-all; }
 button.submanage { font-size: 17px; padding: 10px 15px; border-radius: 12px; color: var(--ok); border-color: rgba(50, 214, 122, .55); background: rgba(50, 214, 122, .08); font-weight: 700; }
 button.ghost { background: transparent; color: var(--muted); }
 button.ghost:active { background: #16233a; color: var(--text); }
@@ -310,7 +315,11 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
   <section class="card" id="logCard">
     <div class="section-head">
       <h2>日志</h2>
-      <button id="logBtn" class="ghost small" type="button">查看日志</button>
+      <div class="head-actions">
+        <button id="connBtn" class="ghost small" type="button">连接/流量</button>
+        <button id="toolBtn" class="ghost small" type="button">备份/诊断</button>
+        <button id="logBtn" class="ghost small" type="button">查看日志</button>
+      </div>
     </div>
     <pre id="logBox" class="log hidden"></pre>
   </section>
@@ -445,6 +454,11 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       <textarea id="ruleProxy" spellcheck="false" placeholder="google.com&#10;youtube.com"></textarea>
       <label for="ruleReject" style="margin-top:10px">拒绝域名/IP（每行一个）</label>
       <textarea id="ruleReject" spellcheck="false" placeholder="ads.example.com"></textarea>
+      <label for="ruleAppProxy" style="margin-top:10px">强制代理的应用包名（每行一个）</label>
+      <textarea id="ruleAppProxy" spellcheck="false" placeholder="com.android.chrome"></textarea>
+      <label for="ruleAppDirect" style="margin-top:10px">强制直连的应用包名（每行一个）</label>
+      <textarea id="ruleAppDirect" spellcheck="false" placeholder="com.android.browser"></textarea>
+      <div class="hint">不填的应用继续使用上面的国内直连/自定义规则。</div>
       <div class="row"><button id="ruleSaveBtn" class="green" type="button">保存并应用</button></div>
       <div id="ruleMsg" class="hint"></div>
       <div class="modal-sep"></div>
@@ -455,6 +469,36 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       </div>
       <div id="ruleTestResult" class="hint"></div>
       <div class="hint">说明：测试只按自定义列表、.cn 和内置国内域名库判断；最终以内核分流结果为准。</div>
+    </div>
+  </div>
+
+
+  <div id="connModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="connModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="connModalTitle">连接 / 流量</h2>
+        <button id="connModalClose" class="ghost small" type="button">关闭</button>
+      </div>
+      <div id="connStats" class="hint"></div>
+      <div id="connList" class="conn-list"></div>
+      <div class="row"><button id="connRefreshBtn" class="green" type="button">刷新</button></div>
+    </div>
+  </div>
+
+  <div id="toolModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="toolModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="toolModalTitle">备份 / 恢复 / 诊断</h2>
+        <button id="toolModalClose" class="ghost small" type="button">关闭</button>
+      </div>
+      <div class="hint">备份文本包含订阅链接和规则配置，请勿公开；导入会覆盖当前配置并重启代理。</div>
+      <textarea id="toolBox" spellcheck="false" style="min-height:150px" placeholder="点击「导出备份」生成备份文本，或粘贴备份后点「导入备份」"></textarea>
+      <div class="row">
+        <button id="toolExportBtn" class="green" type="button">导出备份</button>
+        <button id="toolImportBtn" class="green" type="button">导入备份</button>
+        <button id="toolDiagBtn" type="button">运行诊断</button>
+      </div>
+      <div id="toolMsg" class="hint"></div>
     </div>
   </div>
 
@@ -518,9 +562,10 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
   function el(id) { return document.getElementById(id); }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function anyModalOpen() {
-    var a = el("subModal"), b = el("appModal"), c = el("selModal"), r = el("ruleModal");
+    var a = el("subModal"), b = el("appModal"), c = el("selModal"), r = el("ruleModal"), cm = el("connModal"), tm = el("toolModal");
     return (a && !a.classList.contains("hidden")) || (b && !b.classList.contains("hidden")) ||
-      (c && !c.classList.contains("hidden")) || (r && !r.classList.contains("hidden"));
+      (c && !c.classList.contains("hidden")) || (r && !r.classList.contains("hidden")) ||
+      (cm && !cm.classList.contains("hidden")) || (tm && !tm.classList.contains("hidden"));
   }
 
 
@@ -541,6 +586,8 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       el("ruleDirect").value = decodeB64Text(map.direct_b64);
       el("ruleProxy").value = decodeB64Text(map.proxy_b64);
       el("ruleReject").value = decodeB64Text(map.reject_b64);
+      el("ruleAppProxy").value = decodeB64Text(map.app_proxy_b64);
+      el("ruleAppDirect").value = decodeB64Text(map.app_direct_b64);
       el("ruleMsg").textContent = "";
       el("ruleTestResult").textContent = "";
     } catch (e) {
@@ -568,7 +615,9 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       var d = b64url(el("ruleDirect").value || "");
       var p = b64url(el("ruleProxy").value || "");
       var x = b64url(el("ruleReject").value || "");
-      var r = await shell("set-rules '" + cn + "' '" + d + "' '" + p + "' '" + x + "' '" + dns + "'");
+      var ap = b64url(el("ruleAppProxy").value || "");
+      var ad = b64url(el("ruleAppDirect").value || "");
+      var r = await shell("set-rules '" + cn + "' '" + d + "' '" + p + "' '" + x + "' '" + dns + "' '" + ap + "' '" + ad + "'");
       var out = (r.out || "").trim();
       if (out !== "ok") throw new Error(out || r.err || "保存失败");
       el("ruleMsg").textContent = "规则已保存并应用";
@@ -624,7 +673,7 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
 
   function setBusy(v) {
     busy = v;
-    ["saveBtn", "refreshBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn"].forEach(function (id) {
+    ["saveBtn", "refreshBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn", "connBtn", "toolBtn", "connRefreshBtn", "toolExportBtn", "toolImportBtn", "toolDiagBtn"].forEach(function (id) {
       var b = el(id);
       if (b) b.disabled = v;
     });
@@ -1935,6 +1984,129 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     return false;
   }
 
+
+  function renderConnections(data) {
+    var list = el("connList");
+    var stats = el("connStats");
+    while (list.firstChild) list.removeChild(list.firstChild);
+    var connections = (data && data.connections) || [];
+    stats.textContent = "下载总量：" + fmtBytes(Number(data && data.downloadTotal) || 0) +
+      " · 上传总量：" + fmtBytes(Number(data && data.uploadTotal) || 0) +
+      " · 当前连接：" + connections.length;
+    if (!connections.length) {
+      var empty = document.createElement("div");
+      empty.className = "empty-row";
+      empty.textContent = "当前没有连接，或内核不支持连接接口";
+      list.appendChild(empty);
+      return;
+    }
+    connections.slice(0, 80).forEach(function (c) {
+      var md = c.metadata || {};
+      var row = document.createElement("div");
+      row.className = "conn-row";
+      var title = document.createElement("div");
+      title.className = "conn-title";
+      var host = md.host || md.destinationIP || "未知目标";
+      if (md.destinationPort) host += ":" + md.destinationPort;
+      title.textContent = host;
+      var meta = document.createElement("div");
+      meta.className = "conn-meta";
+      var parts = [];
+      if (c.rule) parts.push("规则：" + c.rule + (c.rulePayload ? " " + c.rulePayload : ""));
+      if (c.chains && c.chains.length) parts.push("链路：" + c.chains.join(" → "));
+      parts.push("↓" + fmtBytes(Number(c.download) || 0) + " ↑" + fmtBytes(Number(c.upload) || 0));
+      meta.textContent = parts.join(" · ");
+      row.appendChild(title);
+      row.appendChild(meta);
+      list.appendChild(row);
+    });
+  }
+
+  async function refreshConnections() {
+    el("connStats").textContent = "读取中…";
+    try {
+      var data = await apiGet("/connections");
+      renderConnections(data);
+    } catch (e) {
+      el("connStats").textContent = "读取连接失败：" + (e && e.message ? e.message : e);
+      el("connList").textContent = "";
+    }
+  }
+
+  function openConnModal() {
+    if (busy) return;
+    el("connModal").classList.remove("hidden");
+    refreshConnections();
+  }
+
+  function closeConnModal() {
+    el("connModal").classList.add("hidden");
+  }
+
+  function openToolModal() {
+    if (busy) return;
+    el("toolModal").classList.remove("hidden");
+    el("toolMsg").textContent = "";
+  }
+
+  function closeToolModal() {
+    el("toolModal").classList.add("hidden");
+  }
+
+  async function exportBackup() {
+    if (busy) return;
+    setBusy(true);
+    el("toolMsg").textContent = "正在导出备份…";
+    try {
+      var r = await shell("backup");
+      var out = (r.out || "").trim();
+      el("toolBox").value = out;
+      el("toolMsg").textContent = out ? "备份已生成，请复制上面的文本保存。" : "没有可备份的配置";
+    } catch (e) {
+      el("toolMsg").textContent = "导出失败：" + (e && e.message ? e.message : e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function importBackup() {
+    if (busy) return;
+    var b64 = (el("toolBox").value || "").trim();
+    if (!b64) {
+      el("toolMsg").textContent = "请先粘贴备份文本";
+      return;
+    }
+    if (!window.confirm("导入备份会覆盖当前配置并重启代理，确定继续？")) return;
+    setBusy(true);
+    el("toolMsg").textContent = "正在导入备份…";
+    try {
+      var r = await shell("restore '" + b64.replace(/[^A-Za-z0-9+/=]/g, "") + "'");
+      var out = (r.out || "").trim();
+      if (out !== "ok") throw new Error(out || r.err || "导入失败");
+      el("toolMsg").textContent = "备份已导入，代理已重启";
+      showBanner("备份已导入，代理已重启。", "ok");
+    } catch (e) {
+      el("toolMsg").textContent = "导入失败：" + (e && e.message ? e.message : e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runDiagnostics() {
+    if (busy) return;
+    setBusy(true);
+    el("toolMsg").textContent = "正在诊断…";
+    try {
+      var r = await shell("diagnostics");
+      el("toolBox").value = (r.out || "").trim();
+      el("toolMsg").textContent = "诊断完成";
+    } catch (e) {
+      el("toolMsg").textContent = "诊断失败：" + (e && e.message ? e.message : e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function openAirport() {
     var url = "https://16.76.177.124/auth/register?code=TmcsFIOg";
     try {
@@ -2102,6 +2274,16 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     el("refreshBtn").addEventListener("click", refreshSub);
     el("restartBtn").addEventListener("click", restartCore);
     el("logBtn").addEventListener("click", toggleLog);
+    el("connBtn").addEventListener("click", openConnModal);
+    el("toolBtn").addEventListener("click", openToolModal);
+    el("connModalClose").addEventListener("click", closeConnModal);
+    el("connRefreshBtn").addEventListener("click", refreshConnections);
+    el("connModal").addEventListener("click", function (e) { if (e.target === el("connModal")) closeConnModal(); });
+    el("toolModalClose").addEventListener("click", closeToolModal);
+    el("toolModal").addEventListener("click", function (e) { if (e.target === el("toolModal")) closeToolModal(); });
+    el("toolExportBtn").addEventListener("click", exportBackup);
+    el("toolImportBtn").addEventListener("click", importBackup);
+    el("toolDiagBtn").addEventListener("click", runDiagnostics);
     el("nodeToggleBtn").addEventListener("click", function () {
       nodesExpanded = !nodesExpanded;
       applyNodeVisibility();

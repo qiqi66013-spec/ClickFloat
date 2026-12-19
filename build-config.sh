@@ -90,6 +90,17 @@ rule_emit() {
         esac
     done < "$rf"
 }
+rule_emit_app() {
+    rf="$1"; act="$2"
+    [ -s "$rf" ] || return 0
+    while IFS= read -r pkg; do
+        pkg=$(printf '%s' "$pkg" | tr -d '\r')
+        [ -n "$pkg" ] || continue
+        printf "  - 'PROCESS-NAME,%s,%s'\n" "$pkg" "$act" >> "$RULE_FRAG"
+    done < "$rf"
+}
+rule_emit_app "$DATA/app_direct.txt" 'DIRECT'
+rule_emit_app "$DATA/app_proxy.txt" '🚀 节点选择'
 rule_emit "$DATA/rule_reject.txt" 'REJECT'
 rule_emit "$DATA/rule_direct.txt" 'DIRECT'
 rule_emit "$DATA/rule_proxy.txt" '🚀 节点选择'
