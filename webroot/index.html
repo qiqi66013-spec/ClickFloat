@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.1">
+<meta name="ssq-version" content="4.2">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -685,15 +685,20 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       for (var i = 0; i < sbs.length; i++) sbs[i].disabled = v;
     }  }
 
+  function runDetachedShell(sub) {
+    if (!window.ksu || typeof window.ksu.exec !== "function") return;
+    var name = "__tgproxy_detached_" + Date.now() + "_" + Math.floor(Math.random() * 1e9);
+    window[name] = function () { try { delete window[name]; } catch (e) { } };
+    try { window.ksu.exec("sh " + WEBUI_SH + " " + sub, name); } catch (e) { }
+    window.setTimeout(function () { try { delete window[name]; } catch (e) { } }, 120000);
+  }
+
   function scheduleApply() {
     if (applyTimer) window.clearTimeout(applyTimer);
     applyTimer = window.setTimeout(function () {
       applyTimer = null;
-      try {
-        shell("apply").then(function () {
-          window.setTimeout(function () { if (!busy) loadState(true); }, 1200);
-        }).catch(function () { });
-      } catch (e) { }
+      runDetachedShell("apply");
+      window.setTimeout(function () { if (!busy) loadState(true); }, 6000);
     }, 400);
   }
 
