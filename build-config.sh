@@ -95,20 +95,6 @@ rule_emit_app_json() {
 rule_emit_app_json "$DATA/app_direct.txt" 'direct'
 rule_emit_app_json "$DATA/app_proxy.txt" '🚀 节点选择'
 
-rule_emit_unselected_json() {
-    [ -s "$APPS_FILE" ] || return 0
-    all="$DATA/.all_pkgs.$$"
-    pm list packages 2>/dev/null | sed 's/^package://' | tr -d '\r' | sort -u > "$all"
-    if [ -s "$all" ]; then
-        grep -Fxvf "$APPS_FILE" "$all" | while IFS= read -r pkg; do
-            [ -n "$pkg" ] || continue
-            case "$pkg" in *[!A-Za-z0-9._]*) continue ;; esac
-            printf '{"package_name":["%s"],"outbound":"direct"}\n' "$pkg" >> "$RULE_FRAG"
-        done
-    fi
-    rm -f "$all"
-}
-rule_emit_unselected_json
 rule_emit_json "$DATA/rule_reject.txt" '' 1
 rule_emit_json "$DATA/rule_direct.txt" 'direct' 0
 rule_emit_json "$DATA/rule_proxy.txt" '🚀 节点选择' 0
