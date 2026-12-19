@@ -10,6 +10,7 @@ DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
 BIN="$MODDIR/bin/sing-box"
 CFG="$DATA/config.json"
 LOG="$DATA/core.log"
+wc -l < "$LOG" > "$DATA/sub_error_mark" 2>/dev/null || true
 PIDFILE="$DATA/sing-box.pid"
 STATUS=/sdcard/Download/DSH-Go/tgproxy-status.txt
 
