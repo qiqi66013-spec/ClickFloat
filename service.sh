@@ -6,6 +6,7 @@ MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
 DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
 [ -s "$DATA/cn-domains.txt" ] || cp "$MODDIR/cn-domains.txt" "$DATA/cn-domains.txt" 2>/dev/null
+[ -s "$DATA/cn-domains.json" ] || cp "$MODDIR/cn-domains.json" "$DATA/cn-domains.json" 2>/dev/null
 BIN="$MODDIR/bin/sing-box"
 CFG="$DATA/config.json"
 LOG="$DATA/core.log"

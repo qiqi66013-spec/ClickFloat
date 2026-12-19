@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="4.0">
+<meta name="ssq-version" content="4.1">
 <meta name="ssq-channel" content="ebpf">
 <style>
 :root {
@@ -541,6 +541,7 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
   var latestGroup = null;
   var nodeSortByDelay = false;
   var nodeHideTimeout = false;
+  var applyTimer = null;
   var latestProxies = null;
   var providerInfo = null;
   var latestDelays = {};
@@ -620,8 +621,9 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       var r = await shell("set-rules '" + cn + "' '" + d + "' '" + p + "' '" + x + "' '" + dns + "' '" + ap + "' '" + ad + "'");
       var out = (r.out || "").trim();
       if (out !== "ok") throw new Error(out || r.err || "保存失败");
-      el("ruleMsg").textContent = "规则已保存并应用";
-      showBanner("代理规则已保存并应用。", "ok");
+      scheduleApply();
+      el("ruleMsg").textContent = "规则已保存，正在后台应用…";
+      showBanner("规则已保存，正在后台应用配置。", "info");
     } catch (e) {
       el("ruleMsg").textContent = "保存失败：" + (e && e.message ? e.message : e);
     } finally {
@@ -682,6 +684,18 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       var sbs = sel.querySelectorAll("button");
       for (var i = 0; i < sbs.length; i++) sbs[i].disabled = v;
     }  }
+
+  function scheduleApply() {
+    if (applyTimer) window.clearTimeout(applyTimer);
+    applyTimer = window.setTimeout(function () {
+      applyTimer = null;
+      try {
+        shell("apply").then(function () {
+          window.setTimeout(function () { if (!busy) loadState(true); }, 1200);
+        }).catch(function () { });
+      } catch (e) { }
+    }, 400);
+  }
 
   function rootExec(cmd) {
     // 串行执行 root 命令，避免多个 ksu.exec 同时跑造成卡顿
@@ -1555,15 +1569,23 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
     appsLoading = true;
     try {
       if (!appsLoaded) {
-        el("appMsg").textContent = "正在读取应用列表…";
-        el("appList").textContent = "";
-        var infos = getAppsFromKsu();
-        if (!infos) {
-          try { infos = await getAppsFromShell(); } catch (e) { infos = []; }
+        var cached = null;
+        try { cached = JSON.parse(localStorage.getItem("ssqAppsCache") || "null"); } catch (e) { }
+        if (cached && cached.at && Date.now() - cached.at < 600000 && Array.isArray(cached.apps) && cached.apps.length) {
+          allApps = normalizeApps(cached.apps);
+          appsLoaded = true;
+        } else {
+          el("appMsg").textContent = "正在读取应用列表…";
+          el("appList").textContent = "";
+          var infos = getAppsFromKsu();
+          if (!infos) {
+            try { infos = await getAppsFromShell(); } catch (e) { infos = []; }
+          }
+          allApps = normalizeApps(infos);
+          appsLoaded = allApps.length > 0;
+          try { localStorage.setItem("ssqAppsCache", JSON.stringify({ at: Date.now(), apps: allApps })); } catch (e) { }
+          el("appMsg").textContent = allApps.length ? "" : "没有读到应用列表；请确认 KernelSU 管理器是最新版。";
         }
-        allApps = normalizeApps(infos);
-        appsLoaded = allApps.length > 0;
-        el("appMsg").textContent = allApps.length ? "" : "没有读到应用列表；请确认 KernelSU 管理器是最新版。";
       } else {
         el("appMsg").textContent = "";
       }
@@ -1770,17 +1792,8 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       var out = (r.out || "").trim();
       if (out !== "ok") throw new Error(out || "应用失败");
       if (closeModal !== false) closeAppModal();
-      showBanner(count ? "已开启应用代理：" + count + " 个应用会走 TUN；正在重启代理…" : "已关闭应用代理；正在重启代理…", "info");
-      await sleep(4000);
-      var ok = await loadState(true);
-      if (ok) {
-        await refreshConnectionStatus(true);
-        if (closeModal === false) {
-          showBanner(count ? "应用代理已更新（当前 " + count + " 个应用）" : "应用代理已关闭", "ok");
-        } else {
-          showBanner(count ? "应用代理已开启（" + count + " 个应用）" : "应用代理已关闭", "ok");
-        }
-      }
+      scheduleApply();
+      showBanner(count ? "应用名单已保存（" + count + " 个），正在后台应用…" : "应用名单已保存，正在后台关闭应用代理…", "info");
       return true;
     } catch (e) {
       var emsg = "应用失败：" + (e && e.message ? e.message : e);
@@ -1864,23 +1877,10 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
       if (out !== "ok") throw new Error(out || r.err || "保存失败");
       latestDelays = {};
       tested = false;
-      el("subModalMsg").textContent = "已保存，正在重启代理并下载新订阅…";
-      showBanner("已保存，正在重启代理并下载新订阅…", "info");
-      var ok = await waitForSubscriptionNodes(25000);
-      if (!ok) {
-        await shell("refresh-sub");
-        ok = await waitForSubscriptionNodes(25000);
-      }
-      if (ok) {
-        showBanner("订阅已生效，节点列表已更新。", "ok");
-        if (el("subError")) el("subError").textContent = "";
-      } else {
-        showBanner("订阅暂时没加载出来，请查看错误信息或日志。", "error");
-        await loadSubError();
-      }
+      scheduleApply();
+      showBanner("订阅已保存，正在后台下载订阅…", "info");
       await loadSubUrl();
       refreshSubList();
-      refreshConnectionStatus(true);
       closeSubModal();
     } catch (e) {
       var msg = "保存失败：" + (e && e.message ? e.message : e);

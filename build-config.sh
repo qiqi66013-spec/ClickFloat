@@ -97,16 +97,8 @@ rule_emit_app_json "$DATA/app_proxy.txt" '🚀 节点选择'
 rule_emit_json "$DATA/rule_reject.txt" '' 1
 rule_emit_json "$DATA/rule_direct.txt" 'direct' 0
 rule_emit_json "$DATA/rule_proxy.txt" '🚀 节点选择' 0
-if [ "$CN_DIRECT" = "1" ] && [ -s "$CN_FILE" ]; then
-    {
-        printf '{"domain_suffix":['
-        awk 'BEGIN { first=1 } {
-            if (!first) printf ",";
-            printf "\"%s\"", $0;
-            first=0;
-        }' "$CN_FILE"
-        printf '],"outbound":"direct"}\n'
-    } >> "$RULE_FRAG"
+if [ "$CN_DIRECT" = "1" ]; then
+    printf '{"rule_set":["cn-domains"],"outbound":"direct"}\n' >> "$RULE_FRAG"
 fi
 ROUTE_RULES=$(awk 'BEGIN { first=1 } { if (!first) printf ","; printf "%s", $0; first=0 }' "$RULE_FRAG")
 rm -f "$RULE_FRAG"
@@ -154,6 +146,7 @@ TMP="$CFG.tmp"
   printf '  ],\n'
   printf '  "route": {\n'
   printf '    "rules": [%s],\n' "$ROUTE_RULES"
+  printf '    "rule_set": [{"type": "local", "tag": "cn-domains", "format": "source", "path": "%s/cn-domains.json"}],\n' "$DATA"
   
   printf '    "final": "🚀 节点选择",\n'
   printf '    "auto_detect_interface": true,\n'
