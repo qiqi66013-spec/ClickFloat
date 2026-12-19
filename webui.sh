@@ -194,6 +194,24 @@ rule_write_list() {
     return 0
 }
 
+
+try_singbox_reload() {
+    found=0
+    for pd in /proc/[0-9]*; do
+        [ -d "$pd" ] || continue
+        cmd=$(tr '\0' ' ' < "$pd/cmdline" 2>/dev/null)
+        case "$cmd" in
+            *"$MODDIR/bin/sing-box"*|*"/tgproxy/bin/sing-box"*)
+                pid=${pd#/proc/}
+                kill -HUP "$pid" 2>/dev/null && found=1
+                ;;
+        esac
+    done
+    [ "$found" = "1" ] || return 1
+    sleep 1
+    return 0
+}
+
 case "$cmd" in
     get-sub)
         ensure_list
@@ -484,6 +502,10 @@ case "$cmd" in
         if ! rebuild; then
             echo "config error"
             exit 1
+        fi
+        if try_singbox_reload; then
+            echo ok
+            exit 0
         fi
         restart_service
         echo ok
