@@ -184,11 +184,103 @@ ver_gt() {
         exit 1
     }'
 }
+# 通过本地 mihomo 的 HTTP 代理 CONNECT 隧道 + ssl_client 取 HTTPS 资源。
+# （busybox wget 的 HTTPS 走 http_proxy 会把请求发成绝对 URI，被 mihomo 回 502）
+proxy_fetch() {
+    pf_url="$1"; pf_out="$2"
+    pf_tmp="$DATA/.pfetch.$$"
+    mkdir -p "$pf_tmp" || return 1
+    pf_cr=$(printf '\r')
+    pf_n=0
+    while [ "$pf_n" -lt 5 ]; do
+        pf_n=$((pf_n + 1))
+        case "$pf_url" in
+            https://*) pf_rest=${pf_url#https://} ;;
+            *) rm -rf "$pf_tmp"; return 1 ;;
+        esac
+        pf_host=${pf_rest%%/*}
+        if [ "$pf_rest" = "$pf_host" ]; then pf_path=/; else pf_path="/${pf_rest#*/}"; fi
+        pf_host=${pf_host%%:*}
+        rm -f "$pf_tmp/in" "$pf_tmp/out" "$pf_tmp/raw" "$pf_tmp/body"
+        "$BB" mkfifo "$pf_tmp/in" "$pf_tmp/out" || { rm -rf "$pf_tmp"; return 1; }
+        exec 8<>"$pf_tmp/in"
+        exec 9<>"$pf_tmp/out"
+        "$BB" nc -w 120 127.0.0.1 7890 <"$pf_tmp/in" >"$pf_tmp/out" 2>/dev/null &
+        pf_nc=$!
+        printf 'CONNECT %s:443 HTTP/1.1\r\nHost: %s:443\r\nProxy-Connection: keep-alive\r\n\r\n' "$pf_host" "$pf_host" >&8
+        IFS= read -r -t 10 pf_status <&9 || { kill "$pf_nc" 2>/dev/null; exec 8>&-; exec 9<&-; rm -rf "$pf_tmp"; return 1; }
+        pf_status=$(printf '%s' "$pf_status" | tr -d '\r')
+        while IFS= read -r -t 10 pf_line <&9; do
+            [ "$pf_line" = "$pf_cr" ] && break
+        done
+        case "$pf_status" in
+            *" 200"*) ;;
+            *) kill "$pf_nc" 2>/dev/null; exec 8>&-; exec 9<&-; rm -rf "$pf_tmp"; return 1 ;;
+        esac
+        printf 'GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: SSQ-Downloader\r\nAccept: */*\r\nConnection: close\r\n\r\n' "$pf_path" "$pf_host" | timeout 120 "$BB" ssl_client -s 8 -r 9 -n "$pf_host" >"$pf_tmp/raw" 2>/dev/null
+        pf_sr=$?
+        kill "$pf_nc" 2>/dev/null
+        exec 8>&-
+        exec 9<&-
+        [ "$pf_sr" = 0 ] || { rm -rf "$pf_tmp"; return 1; }
+        exec 10<"$pf_tmp/raw"
+        IFS= read -r pf_status <&10 || { exec 10<&-; rm -rf "$pf_tmp"; return 1; }
+        pf_status=$(printf '%s' "$pf_status" | tr -d '\r')
+        pf_loc=""; pf_chunked=0
+        while IFS= read -r pf_line <&10; do
+            pf_line=$(printf '%s' "$pf_line" | tr -d '\r')
+            [ -z "$pf_line" ] && break
+            case "$pf_line" in
+                [Ll]ocation:*) pf_loc=$(printf '%s' "${pf_line#*:}" | sed 's/^[[:space:]]*//') ;;
+                [Tt]ransfer-[Ee]ncoding:*chunked*) pf_chunked=1 ;;
+            esac
+        done
+        cat <&10 >"$pf_tmp/body"
+        exec 10<&-
+        case "$pf_status" in
+            *" 200"*)
+                [ "$pf_chunked" = 0 ] || { rm -rf "$pf_tmp"; return 1; }
+                mv -f "$pf_tmp/body" "$pf_out" || { rm -rf "$pf_tmp"; return 1; }
+                rm -rf "$pf_tmp"
+                return 0
+                ;;
+            *" 301"*|*" 302"*|*" 303"*|*" 307"*|*" 308"*)
+                [ -n "$pf_loc" ] || { rm -rf "$pf_tmp"; return 1; }
+                case "$pf_loc" in
+                    https://*) pf_url="$pf_loc" ;;
+                    /*) pf_url="https://$pf_host$pf_loc" ;;
+                    *) rm -rf "$pf_tmp"; return 1 ;;
+                esac
+                ;;
+            *) rm -rf "$pf_tmp"; return 1 ;;
+        esac
+    done
+    rm -rf "$pf_tmp"
+    return 1
+}
+take_update_lock() {
+    lk="$DATA/.update.lock"
+    if mkdir "$lk" 2>/dev/null; then return 0; fi
+    age=$(($(date +%s) - $(stat -c %Y "$lk" 2>/dev/null || echo 0)))
+    if [ "$age" -ge 600 ]; then
+        rm -rf "$lk"
+        mkdir "$lk" 2>/dev/null && return 0
+    fi
+    return 1
+}
+release_update_lock() {
+    rm -rf "$DATA/.update.lock"
+}
 fetch_latest_ver() {
     tmp="$DATA/.latest.$$"
     got=0
     if [ -n "$BB" ]; then
-        https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" "$BB" wget -q -T 10 -O "$tmp" "https://qiqi66013-spec.github.io/ClickFloat/latest.json" >/dev/null 2>&1 && [ -s "$tmp" ] && got=1
+        if proxy_fetch "https://qiqi66013-spec.github.io/ClickFloat/latest.json" "$tmp" && [ -s "$tmp" ]; then
+            got=1
+        fi
+        if [ "$got" = "0" ]; then
+            https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" "$BB" wget -q -T 10 -O "$tmp" "https://qiqi66013-spec.github.io/ClickFloat/latest.json" >/dev/null 2>&1 && [ -s "$tmp" ] && got=1
+        fi
         if [ "$got" = "0" ]; then
             "$BB" wget -q -T 10 -O "$tmp" "https://qiqi66013-spec.github.io/ClickFloat/latest.json" >/dev/null 2>&1 && [ -s "$tmp" ] && got=1
         fi
@@ -207,7 +299,12 @@ download_and_install() {
     rm -rf "$d" "$z"; mkdir -p "$d"
     ok=0
     if [ -n "$BB" ]; then
-        https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" "$BB" wget -q -T 20 -O "$z" "$url" >/dev/null 2>&1 && [ -s "$z" ] && ok=1
+        if proxy_fetch "$url" "$z" && [ -s "$z" ]; then
+            ok=1
+        fi
+        if [ "$ok" = "0" ]; then
+            https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" "$BB" wget -q -T 20 -O "$z" "$url" >/dev/null 2>&1 && [ -s "$z" ] && ok=1
+        fi
         if [ "$ok" = "0" ]; then
             "$BB" wget -q -T 20 -O "$z" "$url" >/dev/null 2>&1 && [ -s "$z" ] && ok=1
         fi
@@ -890,6 +987,11 @@ case "$cmd" in
         fi
         ;;
     do-auto-update)
+        if ! take_update_lock; then
+            printf 'error 已有更新任务在运行，请稍后再试' > "$UPDATE_RESULT_FILE"
+            exit 0
+        fi
+        trap release_update_lock 0
         ch=$(current_channel)
         cur=$(current_version)
         printf 'checking' > "$UPDATE_STATUS_FILE"
@@ -911,6 +1013,11 @@ case "$cmd" in
         exit 0
         ;;
     do-switch-edition)
+        if ! take_update_lock; then
+            printf 'error 已有更新任务在运行，请稍后再试' > "$SWITCH_RESULT_FILE"
+            exit 0
+        fi
+        trap release_update_lock 0
         ch=$(current_channel)
         if [ "$ch" = "ebpf" ]; then target=normal; else target=ebpf; fi
         printf 'checking' > "$SWITCH_RESULT_FILE"
