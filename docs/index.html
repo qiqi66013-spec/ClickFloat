@@ -257,6 +257,21 @@
       var versionLabel = document.getElementById('versionLabel');
       var meta = document.getElementById('downloadMeta');
       if (!btn) return;
+      // 优先用站点内 latest.json 更新版本号与下载链接（同源，不受 GitHub API 限流/缓存影响）
+      fetch('latest.json?_=' + Date.now())
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('no latest.json')); })
+        .then(function (j) {
+          var v = j && j.normal;
+          if (!v) return;
+          var links = document.querySelectorAll('a[href*="SSQ-v"][href$=".zip"]');
+          for (var i = 0; i < links.length; i++) {
+            var isE = /-ebpf\.zip$/i.test(links[i].href);
+            var ver = isE ? (j.ebpf || v) : v;
+            links[i].href = 'https://github.com/qiqi66013-spec/ClickFloat/releases/download/v' + ver + (isE ? '-ebpf' : '') + '/SSQ-v' + ver + (isE ? '-ebpf' : '') + '.zip';
+          }
+          if (versionLabel) versionLabel.textContent = 'v' + v;
+        })
+        .catch(function () { });
       fetch('https://api.github.com/repos/' + repo + '/releases?per_page=30')
         .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('rate limited')); })
         .then(function (list) {
