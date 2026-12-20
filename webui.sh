@@ -281,6 +281,238 @@ app_list_write() {
     mv -f "$valid" "$outfile"
 }
 
+
+diag_api_up() {
+    tmp="$DATA/.diag.api.$$"
+    ok=0
+    if [ -n "$BB" ] && "$BB" wget -q -T 3 -O "$tmp" "http://$API_HOST:$API_PORT/version" >/dev/null 2>&1 && grep -q '"version"' "$tmp" 2>/dev/null; then
+        ok=1
+    fi
+    rm -f "$tmp" 2>/dev/null
+    [ "$ok" = "1" ]
+}
+
+diag_nodes_count() {
+    tmp="$DATA/.diag.prov.$$"
+    n=0
+    if [ -n "$BB" ] && "$BB" wget -q -T 4 -O "$tmp" "http://$API_HOST:$API_PORT/providers/proxies/sub" >/dev/null 2>&1; then
+        n=$(grep -o '"name"[[:space:]]*:[[:space:]]*"[^"]*"' "$tmp" 2>/dev/null | wc -l | tr -d ' ')
+    fi
+    rm -f "$tmp" 2>/dev/null
+    [ -n "$n" ] || n=0
+    printf '%s' "$n"
+}
+
+diag_collect() {
+    d_core=0; d_api=0; d_nodes=0; d_apps=0; d_cfgerr=0; d_bad=0; d_err=""
+    if [ -s "$PIDFILE" ]; then
+        dpid=$(cat "$PIDFILE" 2>/dev/null | tr -dc '0-9')
+        [ -n "$dpid" ] && [ -d "/proc/$dpid" ] && d_core=1
+    fi
+    d_api=0; diag_api_up && d_api=1
+    if [ "$d_api" = "1" ]; then
+        d_nodes=$(diag_nodes_count)
+    fi
+    d_apps=$(grep -c . "$APPS_FILE" 2>/dev/null | tr -d ' ')
+    [ -n "$d_apps" ] || d_apps=0
+    d_suburl=$(cat "$SUBURL_FILE" 2>/dev/null | tr -d '\r\n')
+    d_cfgerr=0; [ -s "$CFG" ] || d_cfgerr=1
+    if [ -f "$DATA/core.log" ]; then
+        d_total=$(wc -l < "$DATA/core.log" 2>/dev/null | tr -d ' ')
+    else
+        d_total=0
+    fi
+    [ -n "$d_total" ] || d_total=0
+    d_mark=$(cat "$SUB_ERROR_MARK" 2>/dev/null | tr -dc '0-9')
+    [ -n "$d_mark" ] || d_mark=0
+    [ "$d_mark" -le "$d_total" ] 2>/dev/null || d_mark=0
+    d_err=$(tail -n "+$((d_mark + 1))" "$DATA/core.log" 2>/dev/null | grep -E 'sub pull error|initial proxy provider sub error|proxy provider.*error|403 Forbidden|404 Not Found' | tail -n 3)
+    if [ "$d_api" = "0" ]; then d_bad=1; fi
+    if [ "$d_cfgerr" = "1" ]; then d_bad=1; fi
+    if [ -z "$d_suburl" ]; then
+        d_bad=1
+    elif [ "$d_api" = "1" ] && [ "$d_nodes" = "0" ]; then
+        d_bad=1
+    fi
+}
+
+diag_print() {
+    d_bad=0
+    if [ "$d_api" = "0" ]; then d_bad=1; fi
+    if [ "$d_cfgerr" = "1" ]; then d_bad=1; fi
+    if [ -z "$d_suburl" ]; then
+        d_bad=1
+    elif [ "$d_api" = "1" ] && [ "$d_nodes" = "0" ]; then
+        d_bad=1
+    fi
+    printf '检查时间：%s\n\n' "$(date)"
+    if [ "$d_api" = "0" ]; then
+        if [ "$d_core" = "1" ]; then
+            printf '【模块问题】内核进程在，但 9095 管理接口没有响应。\n'
+        else
+            printf '【模块问题】代理内核没有运行。\n'
+        fi
+        printf '解决办法：点「一键修复问题」会自动清理残留状态并重启内核；还不行就重新安装模块，或换普通版/eBPF 版测试。\n\n'
+    else
+        printf '【模块】内核运行，9095 管理接口正常。\n'
+        if [ "$d_cfgerr" = "1" ]; then
+            printf '【模块问题】没有找到运行配置。\n解决办法：点「一键修复问题」自动重建配置并重启。\n\n'
+        fi
+    fi
+    if [ -z "$d_suburl" ]; then
+        printf '【订阅问题】还没有保存订阅链接。\n解决办法：打开订阅管理，填入订阅链接并点「保存并应用」。\n\n'
+    elif [ "$d_api" = "1" ] && [ "$d_nodes" = "0" ]; then
+        printf '【订阅问题】订阅链接已保存，但当前没有加载出任何节点。\n'
+        if [ -n "$d_err" ]; then printf '最近错误：\n%s\n' "$d_err"; fi
+        printf '解决办法：点「一键修复问题」会自动清理订阅缓存并重启；如果订阅本身失效，请更新订阅链接。\n\n'
+    elif [ "$d_api" = "1" ]; then
+        printf '【订阅】已加载 %s 个节点。\n' "$d_nodes"
+    fi
+    if [ "$d_api" = "1" ] && [ "$d_nodes" -gt 0 ] && [ "$d_apps" = "0" ]; then
+        printf '【提示】没有勾选代理应用，除 Telegram 外其他应用不会走 TUN。\n解决办法：到「代理应用」勾选需要走代理的应用。\n\n'
+    fi
+    if [ "$d_bad" = "0" ]; then
+        printf '【结论】模块和订阅目前没有发现明显问题。\n'
+        echo "RESULT=ok"
+    else
+        printf '【结论】上面标出的就是当前问题。\n'
+        echo "RESULT=bad"
+    fi
+}
+
+repair_wait_api() {
+    wait_limit=${1:-15}
+    wait_i=0
+    while [ "$wait_i" -lt "$wait_limit" ]; do
+        diag_api_up && return 0
+        sleep 1
+        wait_i=$((wait_i + 1))
+    done
+    return 1
+}
+
+repair_wait_nodes() {
+    wait_limit=${1:-12}
+    wait_i=0
+    while [ "$wait_i" -lt "$wait_limit" ]; do
+        diag_api_up || { sleep 1; wait_i=$((wait_i + 1)); continue; }
+        wait_n=$(diag_nodes_count)
+        [ "$wait_n" -gt 0 ] 2>/dev/null && return 0
+        sleep 1
+        wait_i=$((wait_i + 1))
+    done
+    return 1
+}
+
+repair_pick_sub() {
+    rep_skip=${1:-0}
+    ensure_list
+    [ -s "$LIST_FILE" ] || return 1
+    rep_cur=$(cat "$SUBURL_FILE" 2>/dev/null | tr -d '\r\n')
+    rep_ua=$(sub_ua_read)
+    rep_probe="$DATA/.repair.probe.$$"
+    rep_count=0
+    while IFS= read -r rep_u; do
+        [ -n "$rep_u" ] || continue
+        validate_url "$rep_u" || continue
+        if [ "$rep_skip" = "1" ] && [ "$rep_u" = "$rep_cur" ]; then continue; fi
+        rep_count=$((rep_count + 1))
+        [ "$rep_count" -le 5 ] || break
+        if [ -n "$BB" ]; then
+            if "$BB" wget -q -T 4 -U "$rep_ua" -O "$rep_probe" "$rep_u" >/dev/null 2>&1 && [ -s "$rep_probe" ]; then
+                if ! grep -qiE 'token is error|invalid token|403 Forbidden|404 Not Found' "$rep_probe" 2>/dev/null; then
+                    rm -f "$rep_probe" 2>/dev/null
+                    printf '%s' "$rep_u"
+                    return 0
+                fi
+            fi
+        fi
+    done < "$LIST_FILE"
+    rm -f "$rep_probe" 2>/dev/null
+    while IFS= read -r rep_u; do
+        [ -n "$rep_u" ] || continue
+        validate_url "$rep_u" || continue
+        if [ "$rep_skip" = "1" ] && [ "$rep_u" = "$rep_cur" ]; then continue; fi
+        printf '%s' "$rep_u"
+        return 0
+    done < "$LIST_FILE"
+    return 1
+}
+
+cmd_repair_run() {
+    mkdir -p "$DATA" 2>/dev/null
+    ensure_cn_domains
+    diag_collect
+    if [ "$d_bad" = "0" ]; then
+        printf '【一键修复】检查没有发现问题，无需修复。\n\n'
+        diag_print
+        return 0
+    fi
+    printf '【一键修复】开始从底层修复问题…\n\n'
+    printf '1/6 修复运行目录与文件权限…\n'
+    mkdir -p "$DATA" 2>/dev/null
+    chmod 755 "$MODDIR/bin/"* "$MODDIR/"*.sh 2>/dev/null
+    ensure_cn_domains
+
+    printf '2/6 清理残留锁、中断标记与旧缓存…\n'
+    rm -f "$DATA/service.lock" "$DATA/.restart_pending" "$DATA/.apply_pending" "$DATA/.auto_sub_pending" "$DATA/sub.yaml.tmp" "$DATA/sub.yaml.bak" 2>/dev/null
+
+    printf '3/6 检查订阅地址…\n'
+    rep_cur=$(cat "$SUBURL_FILE" 2>/dev/null | tr -d '\r\n')
+    if ! validate_url "$rep_cur"; then
+        rep_new=$(repair_pick_sub 0)
+        if [ -n "$rep_new" ]; then
+            printf '%s\n' "$rep_new" > "$SUBURL_FILE"
+            ensure_list
+            rep_cur="$rep_new"
+            printf '已从订阅列表恢复当前订阅地址。\n'
+        fi
+    fi
+
+    printf '4/6 重建运行配置…\n'
+    rm -f "$DATA/sub.yaml" 2>/dev/null
+    rep_config_ok=0
+    if [ -n "$rep_cur" ]; then
+        if rebuild; then rep_config_ok=1; else printf '配置重建失败，继续尝试清理并重启内核…\n'; fi
+    fi
+
+    printf '5/6 重启内核并等待接口与节点…\n'
+    if validate_url "$rep_cur"; then
+        restart_service
+        if ! repair_wait_api 16; then
+            printf '首次启动接口未就绪，清理残留内核后重试…\n'
+            kill_core 2>/dev/null || true
+            restart_service
+            repair_wait_api 12
+        fi
+        if diag_api_up; then
+            if ! repair_wait_nodes 12; then
+                rep_alt=$(repair_pick_sub 1)
+                if [ -n "$rep_alt" ] && [ "$rep_alt" != "$rep_cur" ]; then
+                    printf '当前订阅未加载出节点，尝试切换备用订阅…\n'
+                    printf '%s\n' "$rep_alt" > "$SUBURL_FILE"
+                    ensure_list
+                    rep_cur="$rep_alt"
+                    rm -f "$DATA/sub.yaml" 2>/dev/null
+                    if rebuild; then
+                        restart_service
+                        repair_wait_api 12
+                        repair_wait_nodes 12
+                    fi
+                else
+                    repair_wait_nodes 8
+                fi
+            fi
+        fi
+    else
+        printf '订阅地址为空，无法启动内核；请在订阅管理里添加订阅链接后重试。\n'
+    fi
+
+    printf '\n6/6 复查修复结果…\n\n'
+    diag_collect
+    diag_print
+}
+
 case "$cmd" in
     get-sub)
         ensure_list
@@ -573,62 +805,36 @@ case "$cmd" in
         fi
         ;;
     diagnose)
-        core=0; api=0; nodes=0; apps=0
-        [ -s "$PIDFILE" ] && pid=$(cat "$PIDFILE" 2>/dev/null) && [ -n "$pid" ] && [ -d "/proc/$pid" ] && core=1
-        api_tmp="$DATA/.diag.api.$$"; prov_tmp="$DATA/.diag.prov.$$"
-        if [ -n "$BB" ] && "$BB" wget -q -T 4 -O "$api_tmp" "http://$API_HOST:$API_PORT/version" >/dev/null 2>&1 && grep -q '"version"' "$api_tmp" 2>/dev/null; then
-            api=1
-        fi
-        if [ "$api" = 1 ] && [ -n "$BB" ] && "$BB" wget -q -T 5 -O "$prov_tmp" "http://$API_HOST:$API_PORT/providers/proxies/sub" >/dev/null 2>&1; then
-            nodes=$(grep -o '"name"[[:space:]]*:[[:space:]]*"[^"]*"' "$prov_tmp" 2>/dev/null | wc -l)
-        fi
-        [ -s "$APPS_FILE" ] && apps=$(grep -c . "$APPS_FILE" 2>/dev/null)
-        suburl=$(cat "$SUBURL_FILE" 2>/dev/null)
-        cfgerr=0; [ -s "$CFG" ] || cfgerr=1
-        err=""
-        total=$(wc -l < "$DATA/core.log" 2>/dev/null || echo 0)
-        mark=$(cat "$SUB_ERROR_MARK" 2>/dev/null | tr -dc '0-9'); [ -n "$mark" ] || mark=0
-        [ "$mark" -le "$total" ] 2>/dev/null || mark=0
-        err=$(tail -n "+$((mark + 1))" "$DATA/core.log" 2>/dev/null | grep -E 'sub pull error|initial proxy provider sub error|proxy provider.*error|403 Forbidden|404 Not Found' | tail -n 3)
-        rm -f "$api_tmp" "$prov_tmp"
-        bad=0
-        printf '检查时间：%s\n\n' "$(date)"
-        if [ "$api" = 0 ]; then
-            bad=1
-            if [ "$core" = 1 ]; then
-                printf '【模块问题】内核进程在，但 9095 管理接口没有响应。\n'
-            else
-                printf '【模块问题】代理内核没有运行。\n'
-            fi
-            printf '解决办法：\n1. 点「重启代理」\n2. 查看模块日志是否有 config error\n3. 还不行就重新安装模块，或换普通版/eBPF 版测试\n\n'
-        else
-            printf '【模块】内核运行，9095 管理接口正常。\n'
-            if [ "$cfgerr" = 1 ]; then
-                bad=1
-                printf '【模块问题】没有找到运行配置。\n解决办法：重新点一次保存/重启代理；还不行就重装模块。\n\n'
+        diag_collect
+        diag_print
+        ;;
+    repair-start)
+        lock="$DATA/.repair.lock"
+        if [ -f "$lock" ]; then
+            rp=$(cat "$lock" 2>/dev/null | tr -dc '0-9')
+            if [ -n "$rp" ] && [ -d "/proc/$rp" ] && tr '\0' ' ' < "/proc/$rp/cmdline" 2>/dev/null | grep -q 'repair-run'; then
+                echo busy
+                exit 0
             fi
         fi
-        if [ -z "$suburl" ]; then
-            bad=1
-            printf '【订阅问题】还没有保存订阅链接。\n解决办法：打开订阅管理，填入订阅链接并点「保存并应用」。\n\n'
-        elif [ "$api" = 1 ] && [ "$nodes" = 0 ]; then
-            bad=1
-            printf '【订阅问题】订阅链接已保存，但当前没有加载出任何节点。\n'
-            if [ -n "$err" ]; then printf '最近错误：\n%s\n' "$err"; fi
-            printf '解决办法：\n1. 点「更新订阅」\n2. 如果提示 403/404，换 UA 后再保存\n3. 到机场后台重新复制订阅链接\n4. 浏览器打开订阅链接确认是否失效\n\n'
-        elif [ "$api" = 1 ]; then
-            printf '【订阅】已加载 %s 个节点。\n' "$nodes"
-        fi
-        if [ "$api" = 1 ] && [ "$nodes" -gt 0 ] && [ "$apps" = 0 ]; then
-            printf '【提示】没有勾选代理应用，除 Telegram 外其他应用不会走 TUN。\n解决办法：到「代理应用」勾选需要走代理的应用。\n\n'
-        fi
-        if [ "$bad" = 0 ]; then
-            printf '【结论】模块和订阅目前没有发现明显问题。\n'
-            echo "RESULT=ok"
+        rm -f "$DATA/repair_result.txt" "$lock" "$DATA/.repair_result.$$" 2>/dev/null
+        tmp="$DATA/.repair_result.$$"
+        if command -v setsid >/dev/null 2>&1; then
+            setsid sh -c 'echo $$ > "$1"; TGPROXY_MODDIR="$2" TGPROXY_DATA="$3" sh "$4" repair-run > "$5" 2>&1; mv -f "$5" "$6"; rm -f "$1"' _ "$lock" "$MODDIR" "$DATA" "$MODDIR/webui.sh" "$tmp" "$DATA/repair_result.txt" < /dev/null > /dev/null 2>&1 &
         else
-            printf '【结论】上面标出的就是当前问题。\n'
-            echo "RESULT=bad"
+            ( echo $$ > "$lock"; TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" repair-run > "$tmp" 2>&1; mv -f "$tmp" "$DATA/repair_result.txt"; rm -f "$lock" ) < /dev/null > /dev/null 2>&1 &
         fi
+        echo started
+        ;;
+    repair-status)
+        if [ -s "$DATA/repair_result.txt" ]; then
+            cat "$DATA/repair_result.txt"
+        else
+            echo pending
+        fi
+        ;;
+    repair-run)
+        cmd_repair_run
         ;;
     request-apply)
         : > "$DATA/.apply_pending"

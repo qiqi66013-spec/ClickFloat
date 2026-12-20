@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="5.8.3">
+<meta name="ssq-version" content="5.8.4">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -901,7 +901,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     </div>
 
     <div class="row">
-      <button id="diagBtn" class="green" type="button">一键检测问题</button>
+      <button id="diagBtn" class="green" type="button">一键修复问题</button>
       <button id="airportBtn" class="green" type="button">机场地址</button>
       <button id="channelBtn" class="green" type="button">加入频道</button>
     </div>
@@ -909,7 +909,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       <button id="updateBtn" class="green" type="button">版本更新</button>
       <button id="shortcutBtn" class="green" type="button">桌面快捷</button>
     </div>
-    <div id="versionLabel" class="version-foot">SSQ：v5.8.3</div>
+    <div id="versionLabel" class="version-foot">SSQ：v5.8.4</div>
   </section>
 
   <div id="ruleModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ruleModalTitle">
@@ -1096,26 +1096,67 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     }
   }
   function hideDiagPanel() { if (el("diagPanel")) el("diagPanel").classList.add("hidden"); }
+  function diagResultBad(text) {
+    return /(^|\n)RESULT=bad(\n|$)/.test(text || "");
+  }
+  function cleanDiagText(text) {
+    return String(text || "").replace(/^RESULT=(bad|ok)\s*$/gm, "").trim();
+  }
   async function runDiagnose(show) {
     if (diagPolling) return;
     diagPolling = true;
     var btn = el("diagBtn");
     var oldText = btn ? btn.textContent : "";
     try {
-      if (btn) btn.textContent = "检测中…";
+      if (btn && show) btn.textContent = "检测中…";
       var r = await shell("diagnose");
       var text = (r.out || "").trim();
       if (!text) throw new Error("检测没有返回结果");
-      var bad = /(^|\n)RESULT=bad(\n|$)/.test(text);
+      var bad = diagResultBad(text);
       if (btn) btn.classList.toggle("diag-bad", bad);
       if (show) {
-        if (bad) showDiagPanel(text.replace(/^RESULT=(bad|ok)\n?/m, ""));
+        if (bad) showDiagPanel(cleanDiagText(text));
         else showDiagPanel("没有问题呢，哥哥真厉害😘😘😘", true);
       }
     } catch (e) {
       if (show) showBanner("检测失败：" + (e && e.message ? e.message : e), "error");
     } finally {
-      if (btn) btn.textContent = oldText || "一键检测问题";
+      if (btn) btn.textContent = oldText || "一键修复问题";
+      diagPolling = false;
+    }
+  }
+  async function runRepair(show) {
+    if (diagPolling) return;
+    diagPolling = true;
+    var btn = el("diagBtn");
+    var oldText = btn ? btn.textContent : "";
+    try {
+      if (btn) btn.textContent = "修复中…";
+      if (show) showDiagPanel("正在从底层检查并修复问题，请稍候…");
+      var r = await shell("repair-start");
+      var started = (r.out || "").trim();
+      if (started.indexOf("started") < 0 && started.indexOf("busy") < 0) {
+        throw new Error(started || "启动修复失败");
+      }
+      var text = "pending", tries = 0;
+      while (tries < 100) {
+        await new Promise(function (resolve) { window.setTimeout(resolve, 800); });
+        var rr = await shell("repair-status");
+        text = (rr.out || "").trim();
+        if (text && text !== "pending") break;
+        tries++;
+      }
+      if (!text || text === "pending") throw new Error("修复超时，请稍后重试");
+      var bad = diagResultBad(text);
+      if (btn) btn.classList.toggle("diag-bad", bad);
+      if (show) {
+        if (bad) showDiagPanel(cleanDiagText(text));
+        else showDiagPanel("已修复问题，哥哥真厉害😘😘😘", true);
+      }
+    } catch (e) {
+      if (show) showBanner("修复失败：" + (e && e.message ? e.message : e), "error");
+    } finally {
+      if (btn) btn.textContent = oldText || "一键修复问题";
       diagPolling = false;
     }
   }
@@ -3228,7 +3269,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   function init() {
     try {
       var vm = document.querySelector('meta[name="ssq-version"]');
-      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.8.3");
+      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.8.4");
     } catch (e) { }
     loadThemeColors();
     if (el("bgColorBtn")) el("bgColorBtn").addEventListener("click", function () { el("bgImageInput").click(); });
@@ -3313,7 +3354,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     el("ruleTestBtn").addEventListener("click", testRule);
     el("ruleModal").addEventListener("click", function (e) { if (e.target === el("ruleModal")) closeRuleModal(); });
     el("injectTgBtn").addEventListener("click", injectTelegram);
-    if (el("diagBtn")) el("diagBtn").addEventListener("click", function () { runDiagnose(true); });
+    if (el("diagBtn")) el("diagBtn").addEventListener("click", function () { runRepair(true); });
     document.addEventListener("click", function (e) {
       var p = el("diagPanel"), b = el("diagBtn");
       if (!p || p.classList.contains("hidden")) return;
