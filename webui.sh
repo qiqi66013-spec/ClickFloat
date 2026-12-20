@@ -417,7 +417,7 @@ repair_pick_sub() {
         validate_url "$rep_u" || continue
         if [ "$rep_skip" = "1" ] && [ "$rep_u" = "$rep_cur" ]; then continue; fi
         rep_count=$((rep_count + 1))
-        [ "$rep_count" -le 5 ] || break
+        [ "$rep_count" -le 3 ] || break
         if [ -n "$BB" ]; then
             if "$BB" wget -q -T 4 -U "$rep_ua" -O "$rep_probe" "$rep_u" >/dev/null 2>&1 && [ -s "$rep_probe" ]; then
                 if ! grep -qiE 'token is error|invalid token|403 Forbidden|404 Not Found' "$rep_probe" 2>/dev/null; then
@@ -479,14 +479,14 @@ cmd_repair_run() {
     printf '5/6 重启内核并等待接口与节点…\n'
     if validate_url "$rep_cur"; then
         restart_service
-        if ! repair_wait_api 16; then
+        if ! repair_wait_api 12; then
             printf '首次启动接口未就绪，清理残留内核后重试…\n'
             kill_core 2>/dev/null || true
             restart_service
-            repair_wait_api 12
+            repair_wait_api 8
         fi
         if diag_api_up; then
-            if ! repair_wait_nodes 12; then
+            if ! repair_wait_nodes 10; then
                 rep_alt=$(repair_pick_sub 1)
                 if [ -n "$rep_alt" ] && [ "$rep_alt" != "$rep_cur" ]; then
                     printf '当前订阅未加载出节点，尝试切换备用订阅…\n'
@@ -496,11 +496,11 @@ cmd_repair_run() {
                     rm -f "$DATA/sub.yaml" 2>/dev/null
                     if rebuild; then
                         restart_service
-                        repair_wait_api 12
-                        repair_wait_nodes 12
+                        repair_wait_api 8
+                        repair_wait_nodes 10
                     fi
                 else
-                    repair_wait_nodes 8
+                    repair_wait_nodes 6
                 fi
             fi
         fi

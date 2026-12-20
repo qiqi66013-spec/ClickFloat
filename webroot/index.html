@@ -1139,7 +1139,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
         throw new Error(started || "启动修复失败");
       }
       var text = "pending", tries = 0;
-      while (tries < 100) {
+      while (tries < 150) {
         await new Promise(function (resolve) { window.setTimeout(resolve, 800); });
         var rr = await shell("repair-status");
         text = (rr.out || "").trim();
