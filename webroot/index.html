@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="5.9.0">
+<meta name="ssq-version" content="5.9.1">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -679,7 +679,9 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 
 
 
-/* v5.9.0 设置项 / 订阅配置导入导出 / 容差弹窗 */
+/* v5.9.1 设置项 / 订阅配置导入导出 / 容差弹窗 */
+.row.row4 button { flex:1 1 0; padding:10px 4px; font-size:12px; }
+#opacityModal, #toleranceModal { z-index:9999 !important; }
 .sub-card-body { flex-wrap: wrap; }
 .sub-actions { display:flex; gap:6px; flex:0 0 auto; margin-left:auto; }
 .sub-actions button { flex:0 0 auto; margin:0; }
@@ -690,7 +692,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 .tol-options .tol-opt { flex:1 1 0; }
 .tol-options .tol-opt.active { background:#6fcf97 !important; color:#fff !important; border-color:#6fcf97 !important; }
 
-/* v5.9.0 流畅优化：去掉逐元素实时背景模糊（卡片/按钮/输入框/开关），仅保留弹窗轻量玻璃；停掉水面位移无限动画，减少每帧重绘 */
+/* v5.9.1 流畅优化：去掉逐元素实时背景模糊（卡片/按钮/输入框/开关），仅保留弹窗轻量玻璃；停掉水面位移无限动画，减少每帧重绘 */
 #app .card, #app button:not(.swatch-btn), #app .app-modes button, #app .ua-item,
 #app .appearance-btn, #app .switch .slider, #app input[type="text"], #app input[type="search"],
 #app textarea, #app select, #app .diag-panel, #app .bottom-nav {
@@ -714,6 +716,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   <header>
     <h1>SSQ</h1>
     <div class="header-actions">
+      <button id="headerSettingsBtn" class="green small" type="button">设置</button>
       <span id="statusPill" class="pill hidden"></span>
     </div>
   </header>
@@ -725,12 +728,8 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
         <h2>订阅</h2>
         <div id="subMeta" class="meta">读取订阅状态…</div>
       </div>
-      <div class="sub-actions">
-        <button id="subRestartBtn" class="green sub-restart-btn" type="button">重启代理</button>
-        <button id="subListBtn" class="submanage" type="button">管理订阅</button>
-        <button id="subExportBtn" class="submanage" type="button">导出配置</button>
-        <button id="subImportBtn" class="submanage" type="button">导入配置</button>
-      </div>
+      <button id="subRestartBtn" class="green sub-restart-btn" type="button">重启代理</button>
+      <button id="subListBtn" class="submanage" type="button">管理订阅</button>
     </div>
   </section>
 
@@ -904,9 +903,21 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   </div>
 
   <section class="card" id="settingsCard">
-    <div class="section-head">
+    <div class="section-head" id="settingsEntry">
       <h2>设置</h2>
+      <button id="openSettingsBtn" class="green small" type="button">打开设置</button>
     </div>
+    <div class="hint">点击打开设置：网络开关、外观、自动更新、IPv6、广告拦截、容差、新装应用策略、版本切换等。</div>
+  </section>
+
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-card settings-modal-card">
+      <div class="modal-head">
+        <h2 id="settingsModalTitle">设置</h2>
+        <div class="modal-head-actions">
+          <button id="settingsModalClose" class="ghost small" type="button">关闭</button>
+        </div>
+      </div>
     <div class="switch-row">
       <div class="switch-copy">
         <div class="switch-title">切换网络自动重启代理</div>
@@ -1007,15 +1018,18 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       <button id="airportBtn" class="green" type="button">机场地址</button>
       <button id="channelBtn" class="green" type="button">加入频道</button>
     </div>
-    <div class="row">
+    <div class="row row4">
       <button id="updateBtn" class="green" type="button">版本更新</button>
       <button id="shortcutBtn" class="green" type="button">桌面快捷</button>
+      <button id="subExportBtn" class="green" type="button">导出配置</button>
+      <button id="subImportBtn" class="green" type="button">导入配置</button>
     </div>
     <div class="row">
       <button id="switchEditionBtn" class="green" type="button">切换到 eBPF 版</button>
     </div>
     <div id="versionLabel" class="version-foot">SSQ：v5.8.5</div>
-  </section>
+    </div>
+  </div>
 
   <div id="toleranceModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="toleranceModalTitle">
     <div class="modal-card">
@@ -1357,7 +1371,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 
   function setBusy(v) {
     busy = v;
-    ["saveBtn", "refreshBtn", "refreshNodesBtn", "switchEditionBtn", "toleranceBtn", "subExportBtn", "subImportBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn", "connBtn", "toolBtn", "connRefreshBtn", "toolExportBtn", "toolImportBtn", "toolDiagBtn"].forEach(function (id) {
+    ["saveBtn", "refreshBtn", "refreshNodesBtn", "openSettingsBtn", "headerSettingsBtn", "switchEditionBtn", "toleranceBtn", "subExportBtn", "subImportBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn", "connBtn", "toolBtn", "connRefreshBtn", "toolExportBtn", "toolImportBtn", "toolDiagBtn"].forEach(function (id) {
       var b = el(id);
       if (b) b.disabled = v;
     });
@@ -2054,6 +2068,11 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     }
   }
 
+  function openSettingsModal() {
+    if (busy) return;
+    el("settingsModal").classList.remove("hidden");
+  }
+  function closeSettingsModal() { el("settingsModal").classList.add("hidden"); }
   function openToleranceModal() {
     if (busy) return;
     el("toleranceModal").classList.remove("hidden");
@@ -3634,7 +3653,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   function init() {
     try {
       var vm = document.querySelector('meta[name="ssq-version"]');
-      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.9.0");
+      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.9.1");
     } catch (e) { }
     loadThemeColors();
     if (el("bgColorBtn")) el("bgColorBtn").addEventListener("click", function () { el("bgImageInput").click(); });
@@ -3835,6 +3854,12 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     bindFlagToggle("ipv6Switch", "set-ipv6", function (on) { flagsState.ipv6 = on ? "1" : "0"; showRestartStatus(on ? "IPv6 已开启，正在应用…" : "IPv6 已关闭，正在应用…", true, true); window.setTimeout(function () { if (!busy) loadState(true); }, 4000); });
     bindFlagToggle("adBlockSwitch", "set-ad-block", function (on) { flagsState.ad_block = on ? "1" : "0"; showRestartStatus(on ? "广告拦截已开启，正在应用…" : "广告拦截已关闭，正在应用…", true, true); window.setTimeout(function () { if (!busy) loadState(true); }, 4000); });
     bindFlagToggle("powerSaveSwitch", "set-power-save", function (on) { flagsState.power_save = on ? "1" : "0"; showRestartStatus(on ? "已开启：充电/省电时降低测速频率" : "已关闭充电/省电降测速", true, true); });
+    if (el("openSettingsBtn")) el("openSettingsBtn").addEventListener("click", openSettingsModal);
+    if (el("headerSettingsBtn")) el("headerSettingsBtn").addEventListener("click", openSettingsModal);
+    if (el("settingsCard")) el("settingsCard").addEventListener("click", function (e) { if (e.target && e.target.closest("button")) return; openSettingsModal(); });
+    if (el("settingsEntry")) el("settingsEntry").addEventListener("click", function (e) { if (e.target && e.target.closest("button")) return; openSettingsModal(); });
+    if (el("settingsModalClose")) el("settingsModalClose").addEventListener("click", closeSettingsModal);
+    if (el("settingsModal")) el("settingsModal").addEventListener("click", function (e) { if (e.target === el("settingsModal")) closeSettingsModal(); });
     if (el("toleranceBtn")) el("toleranceBtn").addEventListener("click", openToleranceModal);
     if (el("toleranceModalClose")) el("toleranceModalClose").addEventListener("click", closeToleranceModal);
     if (el("toleranceModal")) el("toleranceModal").addEventListener("click", function (e) { if (e.target === el("toleranceModal")) closeToleranceModal(); });
