@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="5.8.7">
+<meta name="ssq-version" content="5.8.8">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -306,7 +306,7 @@ button.node .latency { font-size:11px; color:var(--muted); margin-top:auto; }
 button.node.selected { border-color:#34c759; background:#eafaf0; color:#1c1c1e; box-shadow:inset 3px 0 0 #34c759; }
 button.node.auto { color:#1c8f45; border-style:dashed; }
 .latency.fast { color:#1c8f45; } .latency.mid { color:#c76b00; } .latency.bad { color:#c92a2a; }
-.quick-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.quick-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .quick-grid button { width:100%; padding:10px 6px; font-size:13px; }
 .quick-note { display:none; }
 .app-icon { background:#f2f2f7; }
@@ -337,7 +337,7 @@ h1, h2, .switch-title, .app-label, .node-name, .section-head h2 { font-weight:70
 .app-modes button.active[data-mode="rule"] { background:#ff9f0a; color:#fff; border-color:#ff9f0a; }
 .app-row { align-items:center; }
 .app-row.app-proxy, .app-row.app-rule { background:transparent; }
-.quick-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.quick-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .quick-grid button { font-size:12px; padding:10px 4px; font-weight:700; }
 .modal-head-actions { display:flex; align-items:center; gap:8px; }
 .modal-head-actions button { min-height:36px; padding:7px 12px; font-size:12px; font-weight:700; }
@@ -677,6 +677,24 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 /* v5.5 restart status text */
 #app .restart-status.loading { color:rgba(229,115,115,var(--text-alpha,1)) !important; }
 
+
+
+/* v5.8.8 流畅优化：去掉逐元素实时背景模糊（卡片/按钮/输入框/开关），仅保留弹窗轻量玻璃；停掉水面位移无限动画，减少每帧重绘 */
+#app .card, #app button:not(.swatch-btn), #app .app-modes button, #app .ua-item,
+#app .appearance-btn, #app .switch .slider, #app input[type="text"], #app input[type="search"],
+#app textarea, #app select, #app .diag-panel, #app .bottom-nav {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#app .modal-card {
+  -webkit-backdrop-filter: blur(10px) saturate(1.2) !important;
+  backdrop-filter: blur(10px) saturate(1.2) !important;
+}
+#app .modal-card, #app .diag-panel, .modal-card, .diag-panel {
+  animation: none !important;
+}
+#app .card { box-shadow: 0 2px 10px rgba(27,35,48,.05) !important; }
+#bgLayer { will-change: transform; transform: translateZ(0); }
 </style>
 </head>
 <body>
@@ -735,6 +753,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       <button id="injectTgBtn" class="primary" type="button">注入 Telegram</button>
       <button id="appBtn" class="primary" type="button">代理应用</button>
       <button id="ruleBtn" class="primary" type="button">规则设置</button>
+      <button id="refreshNodesBtn" class="primary" type="button">刷新节点</button>
     </div>
   </section>
 
@@ -1234,7 +1253,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 
   function setBusy(v) {
     busy = v;
-    ["saveBtn", "refreshBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn", "connBtn", "toolBtn", "connRefreshBtn", "toolExportBtn", "toolImportBtn", "toolDiagBtn"].forEach(function (id) {
+    ["saveBtn", "refreshBtn", "refreshNodesBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn", "connBtn", "toolBtn", "connRefreshBtn", "toolExportBtn", "toolImportBtn", "toolDiagBtn"].forEach(function (id) {
       var b = el(id);
       if (b) b.disabled = v;
     });
@@ -2732,6 +2751,44 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     }
   }
 
+  async function refreshNodesNow() {
+    if (busy) return;
+    if (!el("subUrl").value.trim()) {
+      showBanner("当前没有订阅，先去「管理订阅」添加订阅。", "error");
+      return;
+    }
+    var btn = el("refreshNodesBtn");
+    var old = btn ? btn.textContent : "刷新节点";
+    setBusy(true);
+    if (btn) { btn.disabled = true; btn.textContent = "刷新中…"; }
+    try {
+      var snap = await subSnapshot();
+      latestDelays = {};
+      tested = false;
+      var r = await shell("refresh-sub");
+      var out = (r.out || "").trim();
+      if (out !== "ok") throw new Error(out || r.err || "刷新订阅失败");
+      scheduleApply();
+      if (el("subError")) el("subError").textContent = "";
+      showBanner("正在刷新订阅和节点…", "info");
+      var refreshed = await waitSubRefreshed(snap, 22000);
+      if (!refreshed) {
+        try { await forceProviderUpdate(); } catch (e) { }
+        refreshed = await waitSubRefreshed(snap, 12000);
+      }
+      await loadState(true);
+      await refreshSubList();
+      var total = (latestGroup && latestGroup.all && latestGroup.all.length) || 0;
+      if (refreshed) showBanner("订阅和节点已刷新，共 " + total + " 个节点", "ok");
+      else showBanner("已提交刷新，节点稍后会自动更新", "info");
+    } catch (e) {
+      showBanner("刷新节点失败：" + (e && e.message ? e.message : e), "error");
+    } finally {
+      if (btn) { btn.textContent = old || "刷新节点"; btn.disabled = false; }
+      setBusy(false);
+    }
+  }
+
   var restartStatusTimer = null, restartStatusHide = null;
   function showRestartStatus(text, ok, autoFade) {
     var n = el("restartStatus");
@@ -3116,7 +3173,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       layer.style.backgroundImage = t.bgImage ? 'url("' + t.bgImage + '")' : "none";
       layer.style.backgroundSize = "cover";
       layer.style.backgroundPosition = "center";
-      layer.style.backgroundAttachment = "fixed";
+      layer.style.backgroundAttachment = "scroll";
     }
     document.documentElement.style.setProperty("background", "transparent", "important");
     document.body.style.setProperty("background", "transparent", "important");
@@ -3330,7 +3387,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   function init() {
     try {
       var vm = document.querySelector('meta[name="ssq-version"]');
-      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.8.5");
+      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.8.8");
     } catch (e) { }
     loadThemeColors();
     if (el("bgColorBtn")) el("bgColorBtn").addEventListener("click", function () { el("bgImageInput").click(); });
@@ -3480,6 +3537,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     el("testBtn").addEventListener("click", speedTest);
     el("saveBtn").addEventListener("click", saveSub);
     el("refreshBtn").addEventListener("click", refreshSub);
+    if (el("refreshNodesBtn")) el("refreshNodesBtn").addEventListener("click", refreshNodesNow);
     el("restartBtn").addEventListener("click", restartCore);
     if (el("logBtn")) el("logBtn").addEventListener("click", toggleLog);
     if (el("connBtn")) el("connBtn").addEventListener("click", openConnModal);
@@ -3568,7 +3626,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     loadLanInfo();
     loadState(true);
     window.setTimeout(function () { if (!busy) runDiagnose(false); }, 1800);
-    window.setInterval(pollNetRestart, 3000);
+    window.setInterval(pollNetRestart, 8000);
     // 不再后台定时轮询：所有 root 命令串行执行，回到页面时才更新一次
     document.addEventListener("visibilitychange", function () {
       if (document.hidden || busy || anyModalOpen()) return;

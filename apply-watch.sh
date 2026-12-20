@@ -71,6 +71,6 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
         sleep 1
         continue
     fi
-    sleep 1
+    sleep 2
 done
 rm -f "$PIDFILE"
