@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="5.9.4">
+<meta name="ssq-version" content="5.9.5">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -80,7 +80,7 @@ button {
   appearance: none; border: 1px solid var(--line); border-radius: 10px;
   background: #16233a; color: var(--text); padding: 9px 12px;
   font-size: 13px; font-family: inherit; cursor: pointer;
-  transition: background .15s, border-color .15s, opacity .15s;
+  transition: background calc(.15s * var(--anim-scale, 1)), border-color calc(.15s * var(--anim-scale, 1)), opacity calc(.15s * var(--anim-scale, 1));
   -webkit-tap-highlight-color: transparent;
 }
 button:active { background: #1d2e4b; }
@@ -245,12 +245,12 @@ select:focus { border-color: rgba(42, 171, 238, .7); }
 .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
 .switch .slider {
   position: absolute; inset: 0; border-radius: 999px; background: #334155;
-  transition: background .18s ease;
+  transition: background calc(.18s * var(--anim-scale, 1)) ease;
 }
 .switch .slider:before {
   content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px;
   border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
-  transition: transform .18s ease;
+  transition: transform calc(.18s * var(--anim-scale, 1)) ease;
 }
 .switch input:checked + .slider { background: var(--accent); }
 .switch input:checked + .slider:before { transform: translateX(20px); }
@@ -396,7 +396,7 @@ h1, h2, .switch-title, .app-label, .node-name, .section-head h2 { font-weight:70
 #uaModal, #colorModal { z-index:9999 !important; }
 
 .sub-current-btn { color:#1c8f45 !important; background:#eafaf0 !important; border-color:#b7ebc9 !important; font-weight:700; }
-.diag-panel.diag-ok { background:transparent !important; border-color:transparent !important; box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; transition:opacity .8s ease, filter .8s ease; }
+.diag-panel.diag-ok { background:transparent !important; border-color:transparent !important; box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; transition:opacity calc(.8s * var(--anim-scale, 1)) ease, filter calc(.8s * var(--anim-scale, 1)) ease; }
 .diag-panel.diag-ok.diag-fade { opacity:0; filter:blur(12px); }
 /* water droplet glass for modals and diagnostic card */
 .modal-card { background-color:rgba(255,255,255,.74) !important; background-image:radial-gradient(circle at 18% 26%,rgba(255,255,255,.95) 0 1.2px,rgba(255,255,255,.32) 2px,transparent 4px),radial-gradient(ellipse at 72% 58%,rgba(255,255,255,.68) 0 2px,rgba(255,255,255,.22) 4px,transparent 7px),radial-gradient(circle at 42% 82%,rgba(210,235,248,.55) 0 1.5px,rgba(255,255,255,.16) 3px,transparent 5px),radial-gradient(circle at 86% 18%,rgba(255,255,255,.55) 0 1px,transparent 3px) !important; background-size:110px 140px,170px 200px,80px 100px,130px 170px !important; -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3); border:1px solid rgba(255,255,255,.7) !important; animation:waterSlide 14s linear infinite; }
@@ -409,7 +409,7 @@ h1, h2, .switch-title, .app-label, .node-name, .section-head h2 { font-weight:70
 .modal-card { background-color:rgba(255,255,255,.56) !important; -webkit-backdrop-filter:blur(24px) saturate(1.35); backdrop-filter:blur(24px) saturate(1.35); background-image:radial-gradient(circle at 16% 22%,rgba(255,255,255,.98) 0 1.6px,rgba(255,255,255,.45) 2.6px,transparent 5px),radial-gradient(ellipse at 70% 52%,rgba(255,255,255,.75) 0 2.4px,rgba(255,255,255,.28) 4.5px,transparent 8px),radial-gradient(circle at 42% 78%,rgba(205,232,248,.75) 0 1.8px,rgba(255,255,255,.22) 3.2px,transparent 6px),radial-gradient(circle at 86% 16%,rgba(255,255,255,.65) 0 1.4px,rgba(255,255,255,.18) 2.6px,transparent 5px),radial-gradient(ellipse at 28% 60%,rgba(255,255,255,.55) 0 2px,transparent 6px) !important; background-size:120px 150px,180px 210px,90px 110px,140px 180px,160px 190px !important; animation:waterSlide 16s linear infinite; }
 @keyframes waterSlide { from { background-position:0 0,0 0,0 0,0 0,0 0; } to { background-position:0 150px,0 210px,0 110px,0 180px,0 190px; } }
 .diag-panel { background-color:rgba(255,255,255,.30) !important; -webkit-backdrop-filter:blur(24px) saturate(1.35); backdrop-filter:blur(24px) saturate(1.35); }
-.diag-panel.diag-ok { transition:opacity 3s ease, filter 3s ease; }
+.diag-panel.diag-ok { transition:opacity calc(3s * var(--anim-scale, 1)) ease, filter calc(3s * var(--anim-scale, 1)) ease; }
 .diag-panel.diag-ok.diag-fade { opacity:0; filter:blur(18px); }
 .node-modal-card #nodeList { max-height:calc(4 * 88px + 3 * 8px); overflow:auto; }
 
@@ -609,7 +609,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 
 
 /* v442 font opacity */
-#app, #app * { color: rgba(17,17,17,var(--text-alpha,1)) !important; }
+#app, #app * { color: rgba(17,17,17,1) !important; }
 #app input::placeholder, #app textarea::placeholder { color: rgba(85,85,85,var(--text-alpha,1)) !important; opacity:1; }
 #app button.primary, #app button.green, #app .catbtn.active, #app #nodeSortBtn.active, #app #nodeTimeoutBtn.active, #app .card-tabs button.active, #app .app-modes button.active[data-mode="proxy"], #app .app-modes button.active[data-mode="rule"], #app .diag-bad { color: rgba(var(--btn-text-rgb,255,255,255),var(--text-alpha,1)) !important; }
 
@@ -669,7 +669,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 
 
 /* v5.3 restart status */
-#app .restart-status { position:fixed; left:50%; bottom:48px; transform:translateX(-50%); z-index:9998; font-size:16px; font-weight:800; color:rgba(17,17,17,var(--text-alpha,1)) !important; text-shadow:0 1px 2px rgba(255,255,255,.95),0 0 10px rgba(255,255,255,.85); pointer-events:none; opacity:1; filter:blur(0); transition:opacity 3s ease, filter 3s ease; white-space:nowrap; }
+#app .restart-status { position:fixed; left:50%; bottom:48px; transform:translateX(-50%); z-index:9998; font-size:16px; font-weight:800; color:rgba(17,17,17,var(--text-alpha,1)) !important; text-shadow:0 1px 2px rgba(255,255,255,.95),0 0 10px rgba(255,255,255,.85); pointer-events:none; opacity:1; filter:blur(0); transition:opacity calc(3s * var(--anim-scale, 1)) ease, filter calc(3s * var(--anim-scale, 1)) ease; white-space:nowrap; }
 #app .restart-status.success { color:rgba(21,133,68,var(--text-alpha,1)) !important; }
 #app .restart-status.fade { opacity:0; filter:blur(14px); }
 
@@ -679,7 +679,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 
 
 
-/* v5.9.4 设置项 / 订阅配置导入导出 / 容差弹窗 */
+/* v5.9.5 设置项 / 订阅配置导入导出 / 容差弹窗 */
 .row.row4 button { flex:1 1 0; padding:10px 4px; font-size:12px; }
 #opacityModal, #toleranceModal { z-index:9999 !important; }
 .sub-card-body { flex-wrap: wrap; }
@@ -692,7 +692,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 .tol-options .tol-opt { flex:1 1 0; }
 .tol-options .tol-opt.active { background:#6fcf97 !important; color:#fff !important; border-color:#6fcf97 !important; }
 
-/* v5.9.4 流畅优化：去掉逐元素实时背景模糊（卡片/按钮/输入框/开关），仅保留弹窗轻量玻璃；停掉水面位移无限动画，减少每帧重绘 */
+/* v5.9.5 流畅优化：去掉逐元素实时背景模糊（卡片/按钮/输入框/开关），仅保留弹窗轻量玻璃；停掉水面位移无限动画，减少每帧重绘 */
 #app .card, #app button:not(.swatch-btn), #app .app-modes button, #app .ua-item,
 #app .appearance-btn, #app .switch .slider, #app input[type="text"], #app input[type="search"],
 #app textarea, #app select, #app .diag-panel, #app .bottom-nav {
@@ -708,15 +708,139 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 }
 #app .card { box-shadow: 0 2px 10px rgba(27,35,48,.05) !important; }
 #bgLayer { will-change: transform; transform: translateZ(0); }
+
+/* ===== v5.9.5：标题版本标签 + 毛玻璃按钮 + 悬浮力度 ===== */
+.edition-tag { font-size:12px; font-weight:700; margin-left:6px; opacity:.55; letter-spacing:0; vertical-align:middle; }
+/* 全部按钮毛玻璃（颜色跟随「按钮颜色」设置 --btn-rgb，含管理订阅） */
+#app button, #app .appearance-btn, #app .catbtn, #app .tol-opt, #app .app-modes button,
+#app .swatch-btn, #app .card-tabs button, #app .ua-item, #app .submanage {
+  background: linear-gradient(160deg, rgba(255,255,255,var(--btn-alpha,.55)), rgba(var(--btn-rgb),calc(var(--btn-alpha,.55) * .4))) !important;
+  border: 1px solid rgba(255,255,255,.7) !important;
+  transition: transform calc(.3s * var(--anim-scale, 1)) cubic-bezier(.34,1.56,.64,1) !important;
+}
+#app button.primary, #app button.green {
+  background: linear-gradient(160deg, rgba(var(--btn-rgb),calc(var(--btn-alpha,.55) * 1.2)), rgba(var(--btn-rgb),calc(var(--btn-alpha,.55) * .7))) !important;
+}
+#app button:active { transform: scale(.95) !important; }
+@media (hover:hover) { #app button:hover { transform: scale(1.035) !important; } }
+
+/* 悬浮力度：4 条滑条 → CSS 变量 */
+:root { --float-text-strength:.3; --float-btn-strength:.3; --float-card-strength:.3; --float-modal-strength:.3; }
+#app .card {
+  box-shadow: 0 calc(var(--float-card-strength) * 28px) calc(var(--float-card-strength) * 56px) rgba(20,35,50,calc(var(--float-card-strength) * .30)), 0 1px 2px rgba(27,35,48,.04) !important;
+}
+#app .modal-card {
+  box-shadow: 0 calc(var(--float-modal-strength) * 30px) calc(var(--float-modal-strength) * 70px) rgba(0,0,0,calc(var(--float-modal-strength) * .45)) !important;
+}
+#app button, #app .appearance-btn, #app .switch .slider {
+  box-shadow: 0 calc(var(--float-btn-strength) * 12px) calc(var(--float-btn-strength) * 26px) rgba(20,40,30,calc(var(--float-btn-strength) * .32)) !important;
+}
+#app h1, #app h2, #app .switch-title, #app #current {
+  text-shadow: 0 calc(var(--float-text-strength) * 2px) calc(var(--float-text-strength) * 8px) rgba(0,0,0,calc(var(--float-text-strength) * .30)) !important;
+}
+
+
+/* ---- v5.9.5 续：开关颜色（按钮颜色弹窗里的「开关颜色」页签） ---- */
+#app .switch input:checked + .slider {
+  background: linear-gradient(180deg, rgba(var(--switch-rgb,var(--btn-rgb)),.98), rgba(var(--switch-rgb,var(--btn-rgb)),.80)) !important;
+}
+
+/* 测速延迟颜色：0-200 绿 / 201-400 黄 / >400 红 */
+#app .latency.fast { color: #16a34a !important; }
+#app .latency.mid { color: #d9a400 !important; }
+#app .latency.slow { color: #e53935 !important; }
+#app .latency.bad { color: #e53935 !important; }
+
+/* 代理应用 · 直连/代理/规则：未点击跟 UI 走，点击后 代理=浅绿、规则=浅黄（固定色） */
+#app .app-modes button.active[data-mode="proxy"] {
+  background: linear-gradient(160deg, #c3f2d6 0%, #96e3b5 100%) !important;
+  color: #0b3d22 !important;
+  border-color: rgba(255,255,255,.75) !important;
+}
+#app .app-modes button.active[data-mode="rule"] {
+  background: linear-gradient(160deg, #ffeda8 0%, #ffd76b 100%) !important;
+  color: #5a4200 !important;
+  border-color: rgba(255,255,255,.75) !important;
+}
+
+/* ===== v5.9.5 续2：全局透明度 / 开关透明度 / 字体模糊 ===== */
+/* 全局透明度：作用于页头、卡片、弹窗；测速延迟数字(.latency)不受影响 */
+#app > header, #app > section { opacity: var(--text-alpha, 1); }
+#app .modal { opacity: var(--text-alpha, 1); }
+#app #nodeModal { opacity: 1 !important; }
+#app #nodeModal .modal-card > *:not(#nodeList) { opacity: var(--text-alpha, 1); }
+#app #nodeModal #nodeList button.node .node-name { opacity: var(--text-alpha, 1); }
+#app #nodeModal #nodeList button.node .latency { opacity: 1 !important; }
+/* 按钮透明度 → 开关也一起（滑块整体透明度） */
+#app .switch .slider { opacity: var(--btn-alpha, 1) !important; }
+
+/* 测速延迟数字：悬浮高度 150%（= 悬浮文字强度高度的 1.5 倍） */
+#app .latency {
+  text-shadow: 0 calc(var(--float-text-strength) * 3px) calc(var(--float-text-strength) * 12px) rgba(0,0,0,calc(var(--float-text-strength) * .45)) !important;
+}
+
+/* ===== v5.9.5 续3：沉下去 active 状态 ===== */
+#app .tol-options .tol-opt.active,
+#app .newapp-policy button.active {
+  background: rgba(0,0,0,.08) !important;
+  color: #111 !important;
+  border-color: rgba(0,0,0,.16) !important;
+  box-shadow: inset 0 2px 6px rgba(0,0,0,.28), inset 0 -1px 0 rgba(255,255,255,.5) !important;
+  transform: scale(.96) !important;
+}
+
+/* ===== v5.9.5 续4：UI 固定，禁止长按选择/复制文字（输入框除外） ===== */
+#app, #app * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#app input, #app textarea, #app [contenteditable], #app [contenteditable] * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+
+/* 模块动画时长倍率（不涉及系统设置）：默认 1 = 原时长 */
+:root { --anim-scale: 1; }
+
+/* ===== v5.9.5 续5：5 列外观行 + inline 面板 + 动画滑条 + 按钮更饱满 ===== */
+#app .appearance-row { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+#app .inline-panel { margin-top: 8px; padding: 8px 12px; border-radius: 16px; background: rgba(255,255,255,.35); }
+@keyframes ssqPop { from { opacity: .55; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+#app .modal:not(.hidden) .modal-card { animation: ssqPop calc(.22s * var(--anim-window, 1)) ease-out !important; }
+#app .diag-panel:not(.hidden) { transition-duration: calc(.8s * var(--anim-program, 1)) !important; }
+#app .restart-status { transition: opacity calc(.4s * var(--anim-program, 1)) ease, filter calc(.4s * var(--anim-program, 1)) ease !important; }
+/* 这些按钮更饱满：提高底色不透明度 + 内高光 */
+#app button, #app .appearance-btn, #app .catbtn, #app .tol-opt, #app .app-modes button,
+#app .swatch-btn, #app .card-tabs button, #app .ua-item, #app .submanage {
+  background: linear-gradient(160deg, rgba(255,255,255,calc(.42 + var(--btn-alpha,.55) * .5)), rgba(var(--btn-rgb),calc(.28 + var(--btn-alpha,.55) * .55))) !important;
+  box-shadow: 0 calc(var(--float-btn-strength) * 12px) calc(var(--float-btn-strength) * 26px) rgba(20,40,30,calc(var(--float-btn-strength) * .32)), inset 0 1px 0 rgba(255,255,255,.85) !important;
+}
+#app button.primary, #app button.green {
+  background: linear-gradient(160deg, rgba(var(--btn-rgb),calc(.55 + var(--btn-alpha,.55) * .45)), rgba(var(--btn-rgb),calc(.42 + var(--btn-alpha,.55) * .35))) !important;
+}
+
+/* 截图里这 6 个按钮 → 「管理订阅」同款玻璃样式（大小不变，不改字号/内边距） */
+#app #subRestartBtn, #app #refreshNodesBtn, #app #injectTgBtn, #app #appBtn, #app #ruleBtn, #app #openSettingsBtn {
+  background: linear-gradient(160deg, rgba(255,255,255,calc(.42 + var(--btn-alpha,.55) * .5)), rgba(var(--btn-rgb),calc(.28 + var(--btn-alpha,.55) * .55))) !important;
+  border-radius: 12px !important;
+  font-weight: 700 !important;
+  color: #111 !important;
+}
+
+/* 关闭动画：与打开一致，受 --anim-window 缩放 */
+@keyframes ssqPopOut { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(.96); } }
+#app .modal.closing .modal-card { animation: ssqPopOut calc(.18s * var(--anim-window, 1)) ease-in forwards !important; }
+
+/* ===== v5.9.5 流畅度优化 ===== */
+/* 弹窗背景模糊降为 6px（原 10px），更省 GPU */
+#app .modal-card { -webkit-backdrop-filter: blur(6px) saturate(1.1) !important; backdrop-filter: blur(6px) saturate(1.1) !important; }
+/* 输入框 / 开关滑块不再做背景模糊 */
+#app .switch .slider, #app input, #app textarea, #app select {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
 </style>
 </head>
 <body>
 <div id="bgLayer"></div>
 <div id="app">
   <header>
-    <h1>SSQ</h1>
+    <h1>SSQ<span class="edition-tag">普通版</span></h1>
     <div class="header-actions">
-      <button id="headerSettingsBtn" class="green small" type="button">设置</button>
       <span id="statusPill" class="pill hidden"></span>
     </div>
   </header>
@@ -790,6 +914,10 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
         <button data-card="2" type="button">卡片3</button>
         <button data-card="3" type="button">卡片4</button>
       </div>
+      <div id="btnColorTabs" class="card-tabs hidden">
+        <button data-bst="button" type="button">按钮颜色</button>
+        <button data-bst="switch" type="button">开关颜色</button>
+      </div>
       <div id="colorPane">
         <div id="colorSwatches" class="swatches"></div>
         <div class="row">
@@ -820,13 +948,16 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       </div>
       <div id="opacityPanel" class="opacity-row">
         <label>卡片透明度 <input id="cardOpacity" type="range" min="20" max="100" value="84"><span id="cardOpacityVal">84%</span></label>
-        <label>按钮透明度 <input id="btnOpacity" type="range" min="20" max="100" value="55"><span id="btnOpacityVal">55%</span></label>
-        <label>字体透明度 <input id="textOpacity" type="range" min="20" max="100" value="100"><span id="textOpacityVal">100%</span></label>
-        <label>模糊程度 <input id="blurAmount" type="range" min="0" max="40" value="18"><span id="blurAmountVal">18px</span></label>
+        <label>按钮/开关透明度 <input id="btnOpacity" type="range" min="20" max="100" value="55"><span id="btnOpacityVal">55%</span></label>
+        <label>全局透明度 <input id="textOpacity" type="range" min="20" max="100" value="100"><span id="textOpacityVal">100%</span></label>
+        <label>卡片模糊程度 <input id="blurAmount" type="range" min="0" max="40" value="18"><span id="blurAmountVal">18px</span></label>
         <label>弹窗透明度 <input id="modalOpacity" type="range" min="20" max="100" value="72"><span id="modalOpacityVal">72%</span></label>
-        <label>弹窗按钮透明度 <input id="modalBtnOpacity" type="range" min="20" max="100" value="100"><span id="modalBtnOpacityVal">100%</span></label>
-        <label>弹窗模糊 <input id="modalBlur" type="range" min="0" max="60" value="34"><span id="modalBlurVal">34px</span></label>
+        <label>全局弹窗模糊 <input id="modalBlur" type="range" min="0" max="60" value="34"><span id="modalBlurVal">34px</span></label>
         <label>弹窗字体透明度 <input id="modalTextOpacity" type="range" min="20" max="100" value="100"><span id="modalTextOpacityVal">100%</span></label>
+        <label>悬浮文字强度 <input id="floatTextStrength" type="range" min="0" max="100" value="30"><span id="floatTextStrengthVal">30%</span></label>
+        <label>悬浮按钮强度 <input id="floatBtnStrength" type="range" min="0" max="100" value="30"><span id="floatBtnStrengthVal">30%</span></label>
+        <label>悬浮卡片强度 <input id="floatCardStrength" type="range" min="0" max="100" value="30"><span id="floatCardStrengthVal">30%</span></label>
+        <label>悬浮弹窗强度 <input id="floatModalStrength" type="range" min="0" max="100" value="30"><span id="floatModalStrengthVal">30%</span></label>
       </div>
     </div>
   </div>
@@ -902,12 +1033,11 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     </div>
   </div>
 
-  <section class="card" id="settingsCard">
+  <section class="card" id="settingsCard" data-tip="点击打开设置：网络开关、外观、自动更新、IPv6、广告拦截、容差、新装应用策略、版本切换等。">
     <div class="section-head" id="settingsEntry">
       <h2>设置</h2>
       <button id="openSettingsBtn" class="green small" type="button">打开设置</button>
     </div>
-    <div class="hint">点击打开设置：网络开关、外观、自动更新、IPv6、广告拦截、容差、新装应用策略、版本切换等。</div>
   </section>
 
   <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
@@ -936,67 +1066,60 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
         <span class="slider"></span>
       </label>
     </div>
-    <div class="switch-row">
+    <div class="switch-row" data-tip="开启后每次进入本页自动检查更新；有新版本会自动下载并安装（重启生效）。">
       <div class="switch-copy">
         <div class="switch-title">自动更新</div>
-        <div class="hint">开启后每次进入本页自动检查更新；有新版本会自动下载并安装（重启生效）。</div>
       </div>
       <label class="switch" aria-label="自动更新">
         <input id="autoUpdateSwitch" type="checkbox">
         <span class="slider"></span>
       </label>
     </div>
-    <div class="switch-row">
+    <div class="switch-row" data-tip="开启后每次进入本页自动检测订阅是否有效，失效自动切换到可用订阅。">
       <div class="switch-copy">
         <div class="switch-title">自动更新有效订阅</div>
-        <div class="hint">开启后每次进入本页自动检测订阅是否有效，失效自动切换到可用订阅。</div>
       </div>
       <label class="switch" aria-label="自动更新有效订阅">
         <input id="autoValidSubSwitch" type="checkbox">
         <span class="slider"></span>
       </label>
     </div>
-    <div class="switch-row">
+    <div class="switch-row" data-tip="关闭后强制走 IPv4，可缓解部分 IPv6 不通导致的断网。">
       <div class="switch-copy">
         <div class="switch-title">IPv6</div>
-        <div class="hint">关闭后强制走 IPv4，可缓解部分 IPv6 不通导致的断网。</div>
       </div>
       <label class="switch" aria-label="IPv6">
         <input id="ipv6Switch" type="checkbox">
         <span class="slider"></span>
       </label>
     </div>
-    <div class="switch-row">
+    <div class="switch-row" data-tip="开启后广告域名直接拒绝连接。">
       <div class="switch-copy">
         <div class="switch-title">广告拦截</div>
-        <div class="hint">开启后广告域名直接拒绝连接。</div>
       </div>
       <label class="switch" aria-label="广告拦截">
         <input id="adBlockSwitch" type="checkbox">
         <span class="slider"></span>
       </label>
     </div>
-    <div class="switch-row">
+    <div class="switch-row" data-tip="开启后充电或省电模式下自动选择测速间隔变长，省电省流量。">
       <div class="switch-copy">
         <div class="switch-title">充电/省电时降低测速频率</div>
-        <div class="hint">开启后充电或省电模式下自动选择测速间隔变长，省电省流量。</div>
       </div>
       <label class="switch" aria-label="充电省电降测速频率">
         <input id="powerSaveSwitch" type="checkbox">
         <span class="slider"></span>
       </label>
     </div>
-    <div class="switch-row">
+    <div class="switch-row" data-tip="决定多久才换节点（防抖），当前 50 ms。">
       <div class="switch-copy">
         <div class="switch-title">自动选择容差</div>
-        <div class="hint">决定多久才换节点（防抖），当前 <span id="toleranceLabel">50</span> ms。</div>
       </div>
       <button id="toleranceBtn" class="ghost small" type="button">选择</button>
     </div>
-    <div class="switch-row">
+    <div class="switch-row" data-tip="新装应用默认使用哪种代理策略。">
       <div class="switch-copy">
         <div class="switch-title">新装应用默认策略</div>
-        <div class="hint">新装应用默认使用哪种代理策略。</div>
       </div>
       <div class="newapp-policy">
         <button id="newAppDirectBtn" class="ghost small" type="button">直连</button>
@@ -1011,6 +1134,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       <button id="cardColorBtn" class="appearance-btn" type="button"><span id="cardSwatch" class="swatch"></span>卡片颜色</button>
       <button id="btnColorBtn" class="appearance-btn" type="button"><span id="btnSwatch" class="swatch"></span>按钮颜色</button>
       <button id="opacityToggleBtn" class="appearance-btn" type="button"><span id="opacitySwatch" class="swatch opacity-swatch"></span>透明度</button>
+      <button id="animToggleBtn" class="appearance-btn" type="button"><span id="animSwatch" class="swatch opacity-swatch"></span>过渡动画</button>
     </div>
 
     <div class="row">
@@ -1028,6 +1152,20 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       <button id="switchEditionBtn" class="green" type="button">切换到 eBPF 版</button>
     </div>
     <div id="versionLabel" class="version-foot">SSQ：v5.8.5</div>
+    </div>
+  </div>
+
+  <div id="animModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="animModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="animModalTitle">过渡动画</h2>
+        <button id="animModalClose" class="ghost small" type="button">关闭</button>
+      </div>
+      <div id="animPanel" class="opacity-row">
+        <label>窗口动画缩放 <input id="animWindow" type="range" min="0" max="10" step="0.5" value="1"><span id="animWindowVal">1x</span></label>
+        <label>过渡动画缩放 <input id="animTransition" type="range" min="0" max="10" step="0.5" value="1"><span id="animTransitionVal">1x</span></label>
+        <label>动画程序时长缩放 <input id="animProgram" type="range" min="0" max="10" step="0.5" value="1"><span id="animProgramVal">1x</span></label>
+      </div>
     </div>
   </div>
 
@@ -1371,7 +1509,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 
   function setBusy(v) {
     busy = v;
-    ["saveBtn", "refreshBtn", "refreshNodesBtn", "openSettingsBtn", "headerSettingsBtn", "switchEditionBtn", "toleranceBtn", "subExportBtn", "subImportBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn", "connBtn", "toolBtn", "connRefreshBtn", "toolExportBtn", "toolImportBtn", "toolDiagBtn"].forEach(function (id) {
+    ["saveBtn", "refreshBtn", "refreshNodesBtn", "openSettingsBtn", "switchEditionBtn", "toleranceBtn", "subExportBtn", "subImportBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn", "connBtn", "toolBtn", "connRefreshBtn", "toolExportBtn", "toolImportBtn", "toolDiagBtn"].forEach(function (id) {
       var b = el(id);
       if (b) b.disabled = v;
     });
@@ -1582,7 +1720,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
         if (Object.prototype.hasOwnProperty.call(latestDelays, name)) {
           var d = Number(latestDelays[name]);
           lat.textContent = d + " ms";
-          lat.className += d <= 150 ? " fast" : (d <= 400 ? " mid" : " slow");
+          lat.className += d <= 200 ? " fast" : (d <= 400 ? " mid" : " slow");
         } else {
           lat.textContent = "超时";
           lat.className += " bad";
@@ -2088,7 +2226,6 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       if ((r.out || "").trim() !== "ok") throw new Error((r.out || "").trim() || "保存失败");
       flagsState.tolerance = String(ms);
       if (el("toleranceLabel")) el("toleranceLabel").textContent = flagsState.tolerance;
-      el("toleranceMsg").textContent = "已切换到 " + ms + " ms，正在应用…";
       var opts = el("toleranceModal").querySelectorAll(".tol-opt");
       for (var i = 0; i < opts.length; i++) opts[i].classList.toggle("active", opts[i].getAttribute("data-ms") === String(ms));
       window.setTimeout(function () { if (!busy) loadState(true); }, 3500);
@@ -2103,7 +2240,6 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       if ((r.out || "").trim() !== "ok") throw new Error((r.out || "").trim() || "保存失败");
       flagsState.new_app_policy = pol;
       syncNewAppPolicyButtons();
-      showRestartStatus("新装应用默认策略已设为「" + (pol === "direct" ? "直连" : pol === "proxy" ? "代理" : "规则") + "」", true, true);
     } catch (e) {
       showRestartStatus("保存失败：" + (e && e.message ? e.message : e), false, true);
     }
@@ -3373,8 +3509,8 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   }
 
   var THEME_BG_DEFAULT = "#ffffff", THEME_CARD_DEFAULT = "#ffffff";
-  var themeState = { bg: THEME_BG_DEFAULT, bgImage: "", btnColor: "#6fcf97", cardOpacity: 0.84, btnOpacity: 0.55, textOpacity: 1, blurAmount: 18, modalOpacity: 0.72, modalBtnOpacity: 1, modalBlur: 34, modalTextOpacity: 1, cards: [{ color: THEME_CARD_DEFAULT, image: "" }, { color: THEME_CARD_DEFAULT, image: "" }, { color: THEME_CARD_DEFAULT, image: "" }, { color: THEME_CARD_DEFAULT, image: "" }] };
-  var colorMode = "bg", colorCard = 0, pickerState = null, imageTarget = "";
+  var themeState = { bg: THEME_BG_DEFAULT, bgImage: "", btnColor: "#6fcf97", cardOpacity: 0.84, btnOpacity: 0.55, textOpacity: 1, blurAmount: 18, modalOpacity: 0.72, modalBtnOpacity: 1, modalBlur: 34, modalTextOpacity: 1, floatTextStrength: 0.3, floatBtnStrength: 0.3, floatCardStrength: 0.3, floatModalStrength: 0.3, switchColor: "", cards: [{ color: THEME_CARD_DEFAULT, image: "" }, { color: THEME_CARD_DEFAULT, image: "" }, { color: THEME_CARD_DEFAULT, image: "" }, { color: THEME_CARD_DEFAULT, image: "" }] };
+  var colorMode = "bg", colorCard = 0, pickerState = null, imageTarget = "", btnColorTarget = "button";
   function cloneTheme(t) { return JSON.parse(JSON.stringify(t)); }
   function btnTextColor(hex) {
     var parts = hexToRgb(hex).split(",");
@@ -3405,6 +3541,8 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     var btxt = btnTextColor(t.btnColor || "#6fcf97");
     document.documentElement.style.setProperty("--btn-color", t.btnColor || "#6fcf97");
     document.documentElement.style.setProperty("--btn-rgb", brgb);
+  var swc = t.switchColor || t.btnColor || "#6fcf97";
+  document.documentElement.style.setProperty("--switch-rgb", hexToRgb(swc));
     document.documentElement.style.setProperty("--btn-text", btxt);
     document.documentElement.style.setProperty("--btn-text-rgb", btxt === "#000000" ? "0,0,0" : "255,255,255");
     var ta = Number(t.textOpacity); if (isNaN(ta) || ta < .2 || ta > 1) ta = 1;
@@ -3421,6 +3559,13 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     document.documentElement.style.setProperty("--modal-btn-opacity", mbo);
     document.documentElement.style.setProperty("--modal-blur", mbl + "px");
     document.documentElement.style.setProperty("--modal-text-alpha", mta);
+    ["floatTextStrength", "floatBtnStrength", "floatCardStrength", "floatModalStrength"].forEach(function (k) {
+      var fv = Number(t[k]); if (isNaN(fv) || fv < 0 || fv > 1) fv = 0.3;
+      var cssName = "--" + k.replace(/[A-Z]/g, function (m) { return "-" + m.toLowerCase(); });
+      document.documentElement.style.setProperty(cssName, String(fv));
+      if (el(k)) el(k).value = Math.round(fv * 100);
+      if (el(k + "Val")) el(k + "Val").textContent = Math.round(fv * 100) + "%";
+    });
     if (el("modalOpacity")) { el("modalOpacity").value = Math.round(mo * 100); el("modalOpacityVal").textContent = Math.round(mo * 100) + "%"; }
     if (el("modalBtnOpacity")) { el("modalBtnOpacity").value = Math.round(mbo * 100); el("modalBtnOpacityVal").textContent = Math.round(mbo * 100) + "%"; }
     if (el("modalBlur")) { el("modalBlur").value = Math.round(mbl); el("modalBlurVal").textContent = Math.round(mbl) + "px"; }
@@ -3486,6 +3631,11 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       var mbl = localStorage.getItem("ssqModalBlur"); if (mbl !== null) themeState.modalBlur = Number(mbl);
       if (isNaN(themeState.modalBlur) || themeState.modalBlur < 0 || themeState.modalBlur > 60) themeState.modalBlur = 34;
       var mta = localStorage.getItem("ssqModalTextOpacity"); if (mta) themeState.modalTextOpacity = Number(mta) || 1;
+      ["floatTextStrength", "floatBtnStrength", "floatCardStrength", "floatModalStrength"].forEach(function (k) {
+        var fv = localStorage.getItem("ssq" + k[0].toUpperCase() + k.slice(1));
+        if (fv !== null) { var fn = Number(fv); if (!isNaN(fn) && fn >= 0 && fn <= 1) themeState[k] = fn; }
+      });
+      var swc0 = localStorage.getItem("ssqSwitchColor"); if (swc0) themeState.switchColor = swc0;
       var ci = localStorage.getItem("ssqCardImages");
       if (ci) {
         var imgs = JSON.parse(ci);
@@ -3509,11 +3659,15 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       localStorage.setItem("ssqModalBtnOpacity", String(themeState.modalBtnOpacity));
       localStorage.setItem("ssqModalBlur", String(themeState.modalBlur));
       localStorage.setItem("ssqModalTextOpacity", String(themeState.modalTextOpacity));
+      ["floatTextStrength", "floatBtnStrength", "floatCardStrength", "floatModalStrength"].forEach(function (k) {
+        try { localStorage.setItem("ssq" + k[0].toUpperCase() + k.slice(1), String(themeState[k])); } catch (e) { }
+      });
+      try { localStorage.setItem("ssqSwitchColor", themeState.switchColor || ""); } catch (e) { }
     } catch (e) { el("colorMsg").textContent = "图片太大，保存失败，请换小一点的图片"; }
   }
   function pickerCurrentColor() {
     if (colorMode === "bg") return pickerState.bg;
-    if (colorMode === "button") return pickerState.btnColor;
+    if (colorMode === "button") return btnColorTarget === "switch" ? (pickerState.switchColor || pickerState.btnColor) : pickerState.btnColor;
     return pickerState.cards[colorCard].color;
   }
   function renderColorPicker() {
@@ -3533,7 +3687,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       b.style.setProperty("background-image", "none", "important");
       b.addEventListener("click", function () {
         if (colorMode === "bg") pickerState.bg = c;
-        else if (colorMode === "button") pickerState.btnColor = c;
+        else if (colorMode === "button") { if (btnColorTarget === "switch") pickerState.switchColor = c; else pickerState.btnColor = c; }
         else pickerState.cards[colorCard].color = c;
         if (colorMode === "bg") pickerState.bgImage = "";
         applyThemeState(pickerState);
@@ -3543,6 +3697,9 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     });
     Array.prototype.forEach.call(el("cardColorTabs").querySelectorAll("button"), function (b) {
       b.classList.toggle("active", colorMode === "card" && Number(b.dataset.card) === colorCard);
+    });
+    Array.prototype.forEach.call(el("btnColorTabs").querySelectorAll("button"), function (b) {
+      b.classList.toggle("active", colorMode === "button" && (b.dataset.bst || "button") === btnColorTarget);
     });
     var imageMode = colorMode !== "button";
     if (el("chooseImageBtn")) el("chooseImageBtn").classList.toggle("hidden", !imageMode);
@@ -3556,6 +3713,8 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     el("colorModal").classList.remove("hidden");
     el("cardColorTabs").classList.toggle("hidden", mode !== "card");
     if (mode === "card") colorCard = 0;
+    el("btnColorTabs").classList.toggle("hidden", mode !== "button");
+    if (mode === "button") btnColorTarget = "button";
     renderColorPicker();
   }
   function closeColorModal() {
@@ -3653,7 +3812,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   function init() {
     try {
       var vm = document.querySelector('meta[name="ssq-version"]');
-      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.9.4");
+      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.9.5");
     } catch (e) { }
     loadThemeColors();
     if (el("bgColorBtn")) el("bgColorBtn").addEventListener("click", function () { el("bgImageInput").click(); });
@@ -3661,6 +3820,12 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     if (el("cardColorBtn")) el("cardColorBtn").addEventListener("click", function () { openColorModal("card"); });
     if (el("btnColorBtn")) el("btnColorBtn").addEventListener("click", function () { openColorModal("button"); });
     if (el("colorSaveBtn")) el("colorSaveBtn").addEventListener("click", saveColorPicker);
+    Array.prototype.forEach.call(el("btnColorTabs").querySelectorAll("button"), function (b) {
+      b.addEventListener("click", function () {
+        btnColorTarget = b.dataset.bst === "switch" ? "switch" : "button";
+        renderColorPicker();
+      });
+    });
     function onCardOpacity() {
       themeState.cardOpacity = Number(el("cardOpacity").value) / 100;
       el("cardOpacityVal").textContent = Math.round(themeState.cardOpacity * 100) + "%";
@@ -3702,8 +3867,14 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     bindModalOpacity("modalBtnOpacity", "modalBtnOpacityVal", "modalBtnOpacity", false);
     bindModalOpacity("modalBlur", "modalBlurVal", "modalBlur", true);
     bindModalOpacity("modalTextOpacity", "modalTextOpacityVal", "modalTextOpacity", false);
-    if (el("opacityToggleBtn")) el("opacityToggleBtn").addEventListener("click", function () {
-      if (el("opacityModal")) el("opacityModal").classList.remove("hidden");
+    ["floatTextStrength", "floatBtnStrength", "floatCardStrength", "floatModalStrength"].forEach(function (k) {
+      var sn = el(k); if (!sn) return;
+      sn.addEventListener("input", function () {
+        themeState[k] = Number(sn.value) / 100;
+        if (el(k + "Val")) el(k + "Val").textContent = Math.round(themeState[k] * 100) + "%";
+        applyThemeState();
+        try { localStorage.setItem("ssq" + k[0].toUpperCase() + k.slice(1), String(themeState[k])); } catch (e) { }
+      });
     });
     if (el("opacityModalClose")) el("opacityModalClose").addEventListener("click", function () { el("opacityModal").classList.add("hidden"); });
     if (el("opacityModal")) el("opacityModal").addEventListener("click", function (e) { if (e.target === el("opacityModal")) el("opacityModal").classList.add("hidden"); });
@@ -3855,7 +4026,6 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     bindFlagToggle("adBlockSwitch", "set-ad-block", function (on) { flagsState.ad_block = on ? "1" : "0"; showRestartStatus(on ? "广告拦截已开启，正在应用…" : "广告拦截已关闭，正在应用…", true, true); window.setTimeout(function () { if (!busy) loadState(true); }, 4000); });
     bindFlagToggle("powerSaveSwitch", "set-power-save", function (on) { flagsState.power_save = on ? "1" : "0"; showRestartStatus(on ? "已开启：充电/省电时降低测速频率" : "已关闭充电/省电降测速", true, true); });
     if (el("openSettingsBtn")) el("openSettingsBtn").addEventListener("click", openSettingsModal);
-    if (el("headerSettingsBtn")) el("headerSettingsBtn").addEventListener("click", openSettingsModal);
     if (el("settingsCard")) el("settingsCard").addEventListener("click", function (e) { if (e.target && e.target.closest("button")) return; openSettingsModal(); });
     if (el("settingsEntry")) el("settingsEntry").addEventListener("click", function (e) { if (e.target && e.target.closest("button")) return; openSettingsModal(); });
     if (el("settingsModalClose")) el("settingsModalClose").addEventListener("click", closeSettingsModal);
@@ -3936,7 +4106,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     loadLanInfo();
     loadState(true);
     window.setTimeout(function () { if (!busy) runDiagnose(false); }, 1800);
-    window.setInterval(pollNetRestart, 8000);
+    window.setInterval(pollNetRestart, 20000);
     // 不再后台定时轮询：所有 root 命令串行执行，回到页面时才更新一次
     document.addEventListener("visibilitychange", function () {
       if (document.hidden || busy || anyModalOpen()) return;
@@ -3955,6 +4125,166 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
+})();
+</script>
+
+<script>
+/* 点击音效 + 振动：无开关，跟随系统（系统静音/音量决定实际效果） */
+(function () {
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var ctx = null;
+  function tone(f0, f1, dur, vol) {
+    if (!AC) return;
+    try {
+      if (!ctx) ctx = new AC();
+      if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) { } }
+      var t = ctx.currentTime;
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    } catch (e) { }
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('button, .tol-opt, .catbtn, .appearance-btn, .switch')) {
+      tone(1250, 780, 0.07, 0.06);
+      try { if (navigator.vibrate) navigator.vibrate(8); } catch (x) { }
+    }
+  }, true);
+})();
+</script>
+
+<script>
+/* 长按项目显示介绍（原介绍小字改为 data-tip） */
+(function () {
+  var bubble = null, timer = null, hideTimer = null;
+  function ensure() {
+    if (bubble) return bubble;
+    bubble = document.createElement('div');
+    bubble.id = 'tipBubble';
+    bubble.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);max-width:84%;z-index:99999;padding:10px 14px;border-radius:14px;font-size:12px;line-height:1.5;color:#111;background:rgba(255,255,255,.94);box-shadow:0 8px 24px rgba(0,0,0,.2);display:none;pointer-events:none;text-align:center;';
+    document.body.appendChild(bubble);
+    return bubble;
+  }
+  function showTip(text) {
+    if (!text) return;
+    var b = ensure();
+    b.textContent = text;
+    b.style.display = 'block';
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(function () { b.style.display = 'none'; }, 2600);
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-tip]') : null;
+    if (!t) return;
+    clearTimeout(timer);
+    timer = setTimeout(function () { showTip(t.getAttribute('data-tip')); }, 500);
+  }, true);
+  ['pointerup', 'pointercancel', 'touchend'].forEach(function (ev) {
+    document.addEventListener(ev, function () { clearTimeout(timer); }, true);
+  });
+})();
+</script>
+
+<script>
+/* UI 固定：长按不弹系统文字菜单/选择（输入框、文本域除外） */
+(function () {
+  document.addEventListener('contextmenu', function (e) {
+    var t = e.target;
+    if (t && t.closest && t.closest('input, textarea, [contenteditable]')) return;
+    e.preventDefault();
+  }, true);
+  document.addEventListener('dragstart', function (e) {
+    var t = e.target;
+    if (t && t.closest && t.closest('input, textarea, [contenteditable]')) return;
+    e.preventDefault();
+  }, true);
+})();
+</script>
+
+<script>
+/* 透明度/过渡动画 inline 展开 + 三条动画缩放滑条（模块自己的，不动系统） */
+(function () {
+  function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); }
+  ready(function () {
+    var ot = document.getElementById('opacityToggleBtn');
+    if (ot) ot.addEventListener('click', function () {
+      var m = document.getElementById('opacityModal'); if (m) m.classList.remove('hidden');
+    });
+    var at = document.getElementById('animToggleBtn');
+    if (at) at.addEventListener('click', function () {
+      var m = document.getElementById('animModal'); if (m) m.classList.remove('hidden');
+    });
+    var amc = document.getElementById('animModalClose');
+    if (amc) amc.addEventListener('click', function () { var m = document.getElementById('animModal'); if (m) m.classList.add('hidden'); });
+    var am = document.getElementById('animModal');
+    if (am) am.addEventListener('click', function (e) { if (e.target === am) am.classList.add('hidden'); });
+
+    var KEYS = [
+      ['animWindow', 'ssqAnimWindow', '--anim-window'],
+      ['animTransition', 'ssqAnimTransition', '--anim-scale'],
+      ['animProgram', 'ssqAnimProgram', '--anim-program']
+    ];
+    function setOne(k, v) {
+      document.documentElement.style.setProperty(k[2], String(v));
+      var n = document.getElementById(k[0]); if (n) n.value = v;
+      var l = document.getElementById(k[0] + 'Val'); if (l) l.textContent = v + 'x';
+    }
+    KEYS.forEach(function (k) {
+      var v = localStorage.getItem(k[1]);
+      v = (v === null) ? 1 : Number(v);
+      if (isNaN(v) || v < 0 || v > 10) v = 1;
+      setOne(k, v);
+      var n = document.getElementById(k[0]); if (!n) return;
+      n.addEventListener('input', function () {
+        var val = Number(n.value);
+        setOne(k, val);
+        try { localStorage.setItem(k[1], String(val)); } catch (e) { }
+      });
+    });
+  });
+})();
+</script>
+
+<script>
+/* 弹窗关闭动画：拦截 .modal 被加 hidden 的一瞬间，先播收回动画再隐藏 */
+(function () {
+  function durMs() {
+    var v = Number(getComputedStyle(document.documentElement).getPropertyValue('--anim-window'));
+    if (!v || isNaN(v) || v < 0) v = 1;
+    return Math.max(20, 180 * v);
+  }
+  var obs = new MutationObserver(function (muts) {
+    muts.forEach(function (m) {
+      var el = m.target;
+      if (!el.classList || !el.classList.contains('hidden') || !el.classList.contains('modal')) return;
+      if (el.dataset.closing === '1') return;
+      var old = m.oldValue || '';
+      if (old.indexOf('hidden') !== -1) return;
+      el.classList.remove('hidden');
+      el.dataset.closing = '1';
+      el.classList.add('closing');
+      setTimeout(function () {
+        el.dataset.closing = '1';
+        el.classList.add('hidden');
+        el.classList.remove('closing');
+        setTimeout(function () { el.dataset.closing = ''; }, 80);
+      }, durMs());
+    });
+  });
+  function attach() {
+    Array.prototype.forEach.call(document.querySelectorAll('.modal'), function (m) {
+      obs.observe(m, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach); else attach();
 })();
 </script>
 </body>
