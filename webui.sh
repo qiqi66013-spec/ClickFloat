@@ -40,6 +40,15 @@ RULE_DIRECT_FILE="$DATA/rule_direct.txt"
 RULE_PROXY_FILE="$DATA/rule_proxy.txt"
 RULE_REJECT_FILE="$DATA/rule_reject.txt"
 AUTO_SUB_FILE="$DATA/auto_sub_switch"
+AUTO_UPDATE_FILE="$DATA/auto_update"
+IPV6_FILE="$DATA/ipv6_enable"
+AD_BLOCK_FILE="$DATA/ad_block"
+TOLERANCE_FILE="$DATA/tolerance"
+POWER_SAVE_FILE="$DATA/power_save_speed"
+NEW_APP_POLICY_FILE="$DATA/new_app_policy"
+UPDATE_STATUS_FILE="$DATA/auto_update_status"
+UPDATE_RESULT_FILE="$DATA/auto_update_result.txt"
+SWITCH_RESULT_FILE="$DATA/switch_result.txt"
 SUB_ERROR_MARK="$DATA/sub_error_mark"
 CFG="$DATA/config.yaml"
 CN_DOMAINS_FILE="$DATA/cn-domains.txt"
@@ -156,6 +165,68 @@ validate_url() {
 rebuild() {
     TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/build-config.sh" >/dev/null 2>&1
 }
+
+current_channel() {
+    if [ -x "$MODDIR/bin/sing-box" ] || grep -qi 'ebpf' "$MODDIR/module.prop" 2>/dev/null; then
+        echo ebpf
+    else
+        echo normal
+    fi
+}
+current_version() {
+    v=$(grep '^version=' "$MODDIR/module.prop" 2>/dev/null | head -1 | cut -d= -f2 | tr -d '\r')
+    echo "${v:-0.0.0}"
+}
+ver_gt() {
+    awk -v a="$1" -v b="$2" 'BEGIN{
+        na=split(a,A,"."); nb=split(b,B,"."); n=(na>nb?na:nb);
+        for(i=1;i<=n;i++){x=(i<=na?A[i]:0)+0; y=(i<=nb?B[i]:0)+0; if(x>y) exit 0; if(x<y) exit 1}
+        exit 1
+    }'
+}
+fetch_latest_ver() {
+    tmp="$DATA/.latest.$$"
+    got=0
+    if [ -n "$BB" ]; then
+        https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" "$BB" wget -q -T 10 -O "$tmp" "https://qiqi66013-spec.github.io/ClickFloat/latest.json" >/dev/null 2>&1 && [ -s "$tmp" ] && got=1
+        if [ "$got" = "0" ]; then
+            "$BB" wget -q -T 10 -O "$tmp" "https://qiqi66013-spec.github.io/ClickFloat/latest.json" >/dev/null 2>&1 && [ -s "$tmp" ] && got=1
+        fi
+    fi
+    if [ "$got" = "1" ]; then
+        sed -n 's/.*"'"$1"'"[[:space:]]*:[[:space:]]*"\([0-9][0-9.]*\)".*/\1/p' "$tmp" | head -1
+    fi
+    rm -f "$tmp"
+}
+download_and_install() {
+    ch="$1"; ver="$2"
+    [ -n "$ver" ] || { echo "error 无法获取最新版本号"; return 1; }
+    if [ "$ch" = "ebpf" ]; then suf="-ebpf"; else suf=""; fi
+    url="https://github.com/qiqi66013-spec/ClickFloat/releases/download/v${ver}${suf}/SSQ-v${ver}${suf}.zip"
+    z="$DATA/.update.zip"; d="$DATA/.update.dir.$$"
+    rm -rf "$d" "$z"; mkdir -p "$d"
+    ok=0
+    if [ -n "$BB" ]; then
+        https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" "$BB" wget -q -T 20 -O "$z" "$url" >/dev/null 2>&1 && [ -s "$z" ] && ok=1
+        if [ "$ok" = "0" ]; then
+            "$BB" wget -q -T 20 -O "$z" "$url" >/dev/null 2>&1 && [ -s "$z" ] && ok=1
+        fi
+        [ "$ok" = "1" ] && "$BB" unzip -o -q "$z" -d "$d" >/dev/null 2>&1
+    fi
+    rm -f "$z"
+    if [ ! -s "$d/module.prop" ]; then rm -rf "$d"; echo "error 下载或解压失败"; return 1; fi
+    # 逐文件 mv 覆盖（当前脚本正在运行，mv 替换 inode 比 cp 覆盖安全）
+    ( cd "$d" && for f in $(find . -type f | sed 's|^\./||'); do
+          mkdir -p "$MODDIR/$(dirname "$f")" 2>/dev/null
+          mv -f "$f" "$MODDIR/$f" 2>/dev/null || exit 1
+      done ) || { rm -rf "$d"; echo "error 写入模块目录失败"; return 1; }
+    chmod 755 "$MODDIR/bin/mihomo" "$MODDIR/bin/sing-box" 2>/dev/null
+    chmod 755 "$MODDIR"/*.sh 2>/dev/null
+    rm -rf "$d"
+    echo "ok $ver"
+    return 0
+}
+
 
 decode_b64() {
     if printf '%s' "$1" | base64 -d 2>/dev/null; then
@@ -669,7 +740,7 @@ case "$cmd" in
         ;;
 
     backup)
-        bfiles="sub_url.txt sub_list.txt sub_ua.txt tun_apps.txt hotspot net_auto_restart rule_cn_direct dns_safe rule_direct.txt rule_proxy.txt rule_reject.txt app_proxy.txt app_direct.txt"
+        bfiles="sub_url.txt sub_list.txt sub_ua.txt tun_apps.txt hotspot net_auto_restart rule_cn_direct dns_safe rule_direct.txt rule_proxy.txt rule_reject.txt app_proxy.txt app_direct.txt auto_sub_switch auto_update ipv6_enable ad_block tolerance power_save_speed new_app_policy"
         set --; for f in $bfiles; do [ -f "$DATA/$f" ] && set -- "$@" "$f"; done
         if [ "$#" -eq 0 ]; then echo ""; exit 0; fi
         tmp="$DATA/.backup.$$.tar.gz"
@@ -687,7 +758,7 @@ case "$cmd" in
         while IFS= read -r f; do
             case "$f" in
                 */*|""|.*) bad=1; break ;;
-                sub_url.txt|sub_list.txt|sub_ua.txt|tun_apps.txt|hotspot|net_auto_restart|rule_cn_direct|dns_safe|rule_direct.txt|rule_proxy.txt|rule_reject.txt|app_proxy.txt|app_direct.txt) ;;
+                sub_url.txt|sub_list.txt|sub_ua.txt|tun_apps.txt|hotspot|net_auto_restart|rule_cn_direct|dns_safe|rule_direct.txt|rule_proxy.txt|rule_reject.txt|app_proxy.txt|app_direct.txt|auto_sub_switch|auto_update|ipv6_enable|ad_block|tolerance|power_save_speed|new_app_policy) ;;
                 *) bad=1; break ;;
             esac
         done < "$listf"
@@ -791,6 +862,70 @@ case "$cmd" in
             echo '{}'
         fi
         rm -f "$tmp"
+        ;;
+    request-auto-update)
+        rm -f "$UPDATE_STATUS_FILE" "$UPDATE_RESULT_FILE" "$DATA/.autoupd_pending"
+        : > "$DATA/.autoupd_pending"
+        echo "ok"
+        ;;
+    get-auto-update)
+        if [ -s "$UPDATE_RESULT_FILE" ]; then
+            cat "$UPDATE_RESULT_FILE"
+        elif [ -s "$UPDATE_STATUS_FILE" ]; then
+            cat "$UPDATE_STATUS_FILE"
+        else
+            echo "pending"
+        fi
+        ;;
+    request-switch-edition)
+        rm -f "$SWITCH_RESULT_FILE" "$DATA/.switch_edition_pending"
+        : > "$DATA/.switch_edition_pending"
+        echo "ok"
+        ;;
+    get-switch-result)
+        if [ -s "$SWITCH_RESULT_FILE" ]; then
+            cat "$SWITCH_RESULT_FILE"
+        else
+            echo "pending"
+        fi
+        ;;
+    do-auto-update)
+        ch=$(current_channel)
+        cur=$(current_version)
+        printf 'checking' > "$UPDATE_STATUS_FILE"
+        latest=$(fetch_latest_ver "$ch")
+        if [ -z "$latest" ]; then
+            printf 'error 检查更新失败（网络不可用）' > "$UPDATE_RESULT_FILE"
+            exit 0
+        fi
+        if ! ver_gt "$latest" "$cur"; then
+            printf 'latest %s' "$cur" > "$UPDATE_RESULT_FILE"
+            exit 0
+        fi
+        printf 'downloading %s' "$latest" > "$UPDATE_STATUS_FILE"
+        res=$(download_and_install "$ch" "$latest")
+        case "$res" in
+            ok*) printf 'ok %s' "$latest" > "$UPDATE_RESULT_FILE"; restart_service ;;
+            *) printf '%s' "$res" > "$UPDATE_RESULT_FILE" ;;
+        esac
+        exit 0
+        ;;
+    do-switch-edition)
+        ch=$(current_channel)
+        if [ "$ch" = "ebpf" ]; then target=normal; else target=ebpf; fi
+        printf 'checking' > "$SWITCH_RESULT_FILE"
+        latest=$(fetch_latest_ver "$target")
+        if [ -z "$latest" ]; then
+            printf 'error 获取版本失败（网络不可用）' > "$SWITCH_RESULT_FILE"
+            exit 0
+        fi
+        printf 'downloading %s' "$latest" > "$SWITCH_RESULT_FILE"
+        res=$(download_and_install "$target" "$latest")
+        case "$res" in
+            ok*) printf 'ok %s %s' "$target" "$latest" > "$SWITCH_RESULT_FILE"; restart_service ;;
+            *) printf '%s' "$res" > "$SWITCH_RESULT_FILE" ;;
+        esac
+        exit 0
         ;;
     request-diagnose)
         rm -f "$DATA/diagnose_result.txt" "$DATA/.diagnose_pending"
@@ -1106,6 +1241,71 @@ case "$cmd" in
         [ "$v" = "1" ] && echo "hotspot=1" || echo "hotspot=0"
         v=$(cat "$AUTO_SUB_FILE" 2>/dev/null)
         [ "$v" = "1" ] && echo "auto_sub=1" || echo "auto_sub=0"
+        v=$(cat "$AUTO_UPDATE_FILE" 2>/dev/null)
+        [ "$v" = "1" ] && echo "auto_update=1" || echo "auto_update=0"
+        v=$(cat "$IPV6_FILE" 2>/dev/null)
+        [ "$v" = "0" ] && echo "ipv6=0" || echo "ipv6=1"
+        v=$(cat "$AD_BLOCK_FILE" 2>/dev/null)
+        [ "$v" = "1" ] && echo "ad_block=1" || echo "ad_block=0"
+        v=$(cat "$POWER_SAVE_FILE" 2>/dev/null)
+        [ "$v" = "1" ] && echo "power_save=1" || echo "power_save=0"
+        v=$(cat "$TOLERANCE_FILE" 2>/dev/null)
+        case "$v" in 100|200) echo "tolerance=$v" ;; *) echo "tolerance=50" ;; esac
+        v=$(cat "$NEW_APP_POLICY_FILE" 2>/dev/null)
+        case "$v" in proxy|rule) echo "new_app_policy=$v" ;; *) echo "new_app_policy=direct" ;; esac
+        ;;
+    set-auto-update)
+        v=${2:-}
+        case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
+        printf '%s' "$v" > "$AUTO_UPDATE_FILE"
+        echo "ok"
+        ;;
+    set-ipv6)
+        v=${2:-}
+        case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
+        printf '%s' "$v" > "$IPV6_FILE"
+        : > "$DATA/.apply_pending"
+        echo "ok"
+        ;;
+    set-ad-block)
+        v=${2:-}
+        case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
+        printf '%s' "$v" > "$AD_BLOCK_FILE"
+        : > "$DATA/.apply_pending"
+        echo "ok"
+        ;;
+    set-tolerance)
+        v=${2:-}
+        case "$v" in 50|100|200) ;; *) echo "bad value"; exit 1 ;; esac
+        printf '%s' "$v" > "$TOLERANCE_FILE"
+        : > "$DATA/.apply_pending"
+        echo "ok"
+        ;;
+    set-power-save)
+        v=${2:-}
+        case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
+        printf '%s' "$v" > "$POWER_SAVE_FILE"
+        : > "$DATA/.apply_pending"
+        echo "ok"
+        ;;
+    set-new-app-policy)
+        v=${2:-}
+        case "$v" in direct|proxy|rule) ;; *) echo "bad value"; exit 1 ;; esac
+        printf '%s' "$v" > "$NEW_APP_POLICY_FILE"
+        echo "ok"
+        ;;
+    power-watch)
+        flag=$(cat "$POWER_SAVE_FILE" 2>/dev/null)
+        [ "$flag" = "1" ] || exit 0
+        st=0
+        dumpsys battery 2>/dev/null | grep -Eq '^[[:space:]]*(AC|USB|Wireless) powered: true' && st=1
+        lp=$(settings get global low_power 2>/dev/null)
+        [ "$lp" = "1" ] && st=1
+        prev=$(cat "$DATA/power_save_state" 2>/dev/null)
+        if [ "$st" != "$prev" ]; then
+            printf '%s' "$st" > "$DATA/power_save_state"
+            : > "$DATA/.apply_pending"
+        fi
         ;;
     set-net-auto)
         v=${2:-}

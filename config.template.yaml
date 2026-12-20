@@ -3,7 +3,7 @@ allow-lan: __ALLOW_LAN__
 bind-address: __BIND_ADDRESS__
 mode: rule
 log-level: info
-ipv6: true
+ipv6: __IPV6__
 external-controller: 127.0.0.1:9095
 global-ua: '__SUB_UA__'
 profile:
@@ -11,7 +11,7 @@ profile:
   store-fake-ip: false
 dns:
   enable: true
-  ipv6: true
+  ipv6: __IPV6__
   enhanced-mode: redir-host
   default-nameserver: [223.5.5.5, 119.29.29.29]
   nameserver: __DNS_NAMESERVERS__
@@ -45,8 +45,8 @@ proxy-groups:
     use:
       - sub
     url: 'https://www.gstatic.com/generate_204'
-    interval: 300
-    tolerance: 50
+    interval: __TEST_INTERVAL__
+    tolerance: __TOLERANCE__
 rules:
   - 'IP-CIDR,127.0.0.0/8,DIRECT,no-resolve'
   - 'IP-CIDR,10.0.0.0/8,DIRECT,no-resolve'

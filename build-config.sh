@@ -59,8 +59,19 @@ if [ "$HOTSPOT" = "1" ]; then
 fi
 DNS_SAFE=$(cat "$DATA/dns_safe" 2>/dev/null)
 case "$DNS_SAFE" in 1) DNS_NAMESERVERS="['https://1.1.1.1/dns-query#DNS', 'https://8.8.8.8/dns-query#DNS', 223.5.5.5]" ;; *) DNS_NAMESERVERS="[223.5.5.5, 119.29.29.29, 223.6.6.6]" ;; esac
+IPV6_ON=$(cat "$DATA/ipv6_enable" 2>/dev/null)
+case "$IPV6_ON" in 0) IPV6_VAL="false" ;; *) IPV6_VAL="true" ;; esac
+TOL=$(cat "$DATA/tolerance" 2>/dev/null)
+case "$TOL" in 50|100|200) ;; *) TOL=50 ;; esac
+TEST_INTERVAL=300
+if [ "$(cat "$DATA/power_save_speed" 2>/dev/null)" = "1" ]; then
+    ps=0
+    dumpsys battery 2>/dev/null | grep -Eq '^[[:space:]]*(AC|USB|Wireless) powered: true' && ps=1
+    [ "$(settings get global low_power 2>/dev/null)" = "1" ] && ps=1
+    [ "$ps" = "1" ] && TEST_INTERVAL=1800
+fi
 TMP="$CFG.tmp"
-if ! sed "s|__SUB_URL__|$ESC|g; s|__ALLOW_LAN__|$ALLOW_LAN|g; s|__BIND_ADDRESS__|$BIND_ADDRESS|g; s|__SUB_UA__|$ESC_UA|g; s|__DNS_NAMESERVERS__|$DNS_NAMESERVERS|g" "$TEMPLATE" > "$TMP"; then
+if ! sed "s|__SUB_URL__|$ESC|g; s|__ALLOW_LAN__|$ALLOW_LAN|g; s|__BIND_ADDRESS__|$BIND_ADDRESS|g; s|__SUB_UA__|$ESC_UA|g; s|__DNS_NAMESERVERS__|$DNS_NAMESERVERS|g; s|__IPV6__|$IPV6_VAL|g; s|__TOLERANCE__|$TOL|g; s|__TEST_INTERVAL__|$TEST_INTERVAL|g" "$TEMPLATE" > "$TMP"; then
     rm -f "$TMP"
     echo "build config failed" >&2
     exit 1
@@ -102,6 +113,14 @@ rule_emit_app() {
 }
 rule_emit_app "$DATA/app_direct.txt" 'DIRECT'
 rule_emit_app "$DATA/app_proxy.txt" '🚀 节点选择'
+
+if [ "$(cat "$DATA/ad_block" 2>/dev/null)" = "1" ] && [ -s "$MODDIR/ad-domains.txt" ]; then
+    while IFS= read -r d; do
+        d=$(printf '%s' "$d" | tr -d '\r')
+        [ -n "$d" ] || continue
+        printf "  - 'DOMAIN-SUFFIX,%s,REJECT'\n" "$d" >> "$RULE_FRAG"
+    done < "$MODDIR/ad-domains.txt"
+fi
 
 rule_emit "$DATA/rule_reject.txt" 'REJECT'
 rule_emit "$DATA/rule_direct.txt" 'DIRECT'

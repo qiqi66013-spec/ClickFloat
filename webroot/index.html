@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="5.8.10">
+<meta name="ssq-version" content="5.9.0">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -306,7 +306,7 @@ button.node .latency { font-size:11px; color:var(--muted); margin-top:auto; }
 button.node.selected { border-color:#34c759; background:#eafaf0; color:#1c1c1e; box-shadow:inset 3px 0 0 #34c759; }
 button.node.auto { color:#1c8f45; border-style:dashed; }
 .latency.fast { color:#1c8f45; } .latency.mid { color:#c76b00; } .latency.bad { color:#c92a2a; }
-.quick-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.quick-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .quick-grid button { width:100%; padding:10px 6px; font-size:13px; }
 .quick-note { display:none; }
 .app-icon { background:#f2f2f7; }
@@ -337,7 +337,7 @@ h1, h2, .switch-title, .app-label, .node-name, .section-head h2 { font-weight:70
 .app-modes button.active[data-mode="rule"] { background:#ff9f0a; color:#fff; border-color:#ff9f0a; }
 .app-row { align-items:center; }
 .app-row.app-proxy, .app-row.app-rule { background:transparent; }
-.quick-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.quick-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .quick-grid button { font-size:12px; padding:10px 4px; font-weight:700; }
 .modal-head-actions { display:flex; align-items:center; gap:8px; }
 .modal-head-actions button { min-height:36px; padding:7px 12px; font-size:12px; font-weight:700; }
@@ -679,7 +679,18 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 
 
 
-/* v5.8.10 流畅优化：去掉逐元素实时背景模糊（卡片/按钮/输入框/开关），仅保留弹窗轻量玻璃；停掉水面位移无限动画，减少每帧重绘 */
+/* v5.9.0 设置项 / 订阅配置导入导出 / 容差弹窗 */
+.sub-card-body { flex-wrap: wrap; }
+.sub-actions { display:flex; gap:6px; flex:0 0 auto; margin-left:auto; }
+.sub-actions button { flex:0 0 auto; margin:0; }
+.newapp-policy { display:flex; gap:6px; flex:0 0 auto; }
+.newapp-policy button { flex:0 0 auto; }
+.newapp-policy button.active { background:#6fcf97 !important; color:#fff !important; border-color:#6fcf97 !important; }
+.tol-options { display:flex; gap:8px; margin-top:10px; }
+.tol-options .tol-opt { flex:1 1 0; }
+.tol-options .tol-opt.active { background:#6fcf97 !important; color:#fff !important; border-color:#6fcf97 !important; }
+
+/* v5.9.0 流畅优化：去掉逐元素实时背景模糊（卡片/按钮/输入框/开关），仅保留弹窗轻量玻璃；停掉水面位移无限动画，减少每帧重绘 */
 #app .card, #app button:not(.swatch-btn), #app .app-modes button, #app .ua-item,
 #app .appearance-btn, #app .switch .slider, #app input[type="text"], #app input[type="search"],
 #app textarea, #app select, #app .diag-panel, #app .bottom-nav {
@@ -714,14 +725,19 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
         <h2>订阅</h2>
         <div id="subMeta" class="meta">读取订阅状态…</div>
       </div>
-      <button id="subRestartBtn" class="green sub-restart-btn" type="button">重启代理</button>
-      <button id="subListBtn" class="submanage" type="button">管理订阅</button>
+      <div class="sub-actions">
+        <button id="subRestartBtn" class="green sub-restart-btn" type="button">重启代理</button>
+        <button id="subListBtn" class="submanage" type="button">管理订阅</button>
+        <button id="subExportBtn" class="submanage" type="button">导出配置</button>
+        <button id="subImportBtn" class="submanage" type="button">导入配置</button>
+      </div>
     </div>
   </section>
 
   <section class="card" id="nodeCard">
     <div class="section-head">
       <h2>节点选择<span id="nodeCount" class="count"></span></h2>
+      <button id="refreshNodesBtn" class="green small" type="button">刷新节点</button>
     </div>
     <div id="current" class="current">当前节点：读取中…</div>
   </section>
@@ -753,7 +769,6 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       <button id="injectTgBtn" class="primary" type="button">注入 Telegram</button>
       <button id="appBtn" class="primary" type="button">代理应用</button>
       <button id="ruleBtn" class="primary" type="button">规则设置</button>
-      <button id="refreshNodesBtn" class="primary" type="button">刷新节点</button>
     </div>
   </section>
 
@@ -910,6 +925,74 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
         <span class="slider"></span>
       </label>
     </div>
+    <div class="switch-row">
+      <div class="switch-copy">
+        <div class="switch-title">自动更新</div>
+        <div class="hint">开启后每次进入本页自动检查更新；有新版本会自动下载并安装（重启生效）。</div>
+      </div>
+      <label class="switch" aria-label="自动更新">
+        <input id="autoUpdateSwitch" type="checkbox">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="switch-row">
+      <div class="switch-copy">
+        <div class="switch-title">自动更新有效订阅</div>
+        <div class="hint">开启后每次进入本页自动检测订阅是否有效，失效自动切换到可用订阅。</div>
+      </div>
+      <label class="switch" aria-label="自动更新有效订阅">
+        <input id="autoValidSubSwitch" type="checkbox">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="switch-row">
+      <div class="switch-copy">
+        <div class="switch-title">IPv6</div>
+        <div class="hint">关闭后强制走 IPv4，可缓解部分 IPv6 不通导致的断网。</div>
+      </div>
+      <label class="switch" aria-label="IPv6">
+        <input id="ipv6Switch" type="checkbox">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="switch-row">
+      <div class="switch-copy">
+        <div class="switch-title">广告拦截</div>
+        <div class="hint">开启后广告域名直接拒绝连接。</div>
+      </div>
+      <label class="switch" aria-label="广告拦截">
+        <input id="adBlockSwitch" type="checkbox">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="switch-row">
+      <div class="switch-copy">
+        <div class="switch-title">充电/省电时降低测速频率</div>
+        <div class="hint">开启后充电或省电模式下自动选择测速间隔变长，省电省流量。</div>
+      </div>
+      <label class="switch" aria-label="充电省电降测速频率">
+        <input id="powerSaveSwitch" type="checkbox">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="switch-row">
+      <div class="switch-copy">
+        <div class="switch-title">自动选择容差</div>
+        <div class="hint">决定多久才换节点（防抖），当前 <span id="toleranceLabel">50</span> ms。</div>
+      </div>
+      <button id="toleranceBtn" class="ghost small" type="button">选择</button>
+    </div>
+    <div class="switch-row">
+      <div class="switch-copy">
+        <div class="switch-title">新装应用默认策略</div>
+        <div class="hint">新装应用默认使用哪种代理策略。</div>
+      </div>
+      <div class="newapp-policy">
+        <button id="newAppDirectBtn" class="ghost small" type="button">直连</button>
+        <button id="newAppProxyBtn" class="ghost small" type="button">代理</button>
+        <button id="newAppRuleBtn" class="ghost small" type="button">规则</button>
+      </div>
+    </div>
     <div class="modal-sep"></div>
     <div class="appearance-row">
       <button id="bgColorBtn" class="appearance-btn" type="button"><span id="bgSwatch" class="swatch"></span>背景图片</button>
@@ -928,8 +1011,29 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       <button id="updateBtn" class="green" type="button">版本更新</button>
       <button id="shortcutBtn" class="green" type="button">桌面快捷</button>
     </div>
+    <div class="row">
+      <button id="switchEditionBtn" class="green" type="button">切换到 eBPF 版</button>
+    </div>
     <div id="versionLabel" class="version-foot">SSQ：v5.8.5</div>
   </section>
+
+  <div id="toleranceModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="toleranceModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="toleranceModalTitle">自动选择容差</h2>
+        <div class="modal-head-actions">
+          <button id="toleranceModalClose" class="ghost small" type="button">关闭</button>
+        </div>
+      </div>
+      <div class="hint">容差越大越不容易因为延迟波动频繁切换节点（防抖）。</div>
+      <div class="tol-options">
+        <button class="ghost tol-opt" data-ms="50" type="button">50 ms</button>
+        <button class="ghost tol-opt" data-ms="100" type="button">100 ms</button>
+        <button class="ghost tol-opt" data-ms="200" type="button">200 ms</button>
+      </div>
+      <div id="toleranceMsg" class="hint"></div>
+    </div>
+  </div>
 
   <div id="ruleModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ruleModalTitle">
     <div class="modal-card">
@@ -1253,7 +1357,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 
   function setBusy(v) {
     busy = v;
-    ["saveBtn", "refreshBtn", "refreshNodesBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn", "connBtn", "toolBtn", "connRefreshBtn", "toolExportBtn", "toolImportBtn", "toolDiagBtn"].forEach(function (id) {
+    ["saveBtn", "refreshBtn", "refreshNodesBtn", "switchEditionBtn", "toleranceBtn", "subExportBtn", "subImportBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn", "connBtn", "toolBtn", "connRefreshBtn", "toolExportBtn", "toolImportBtn", "toolDiagBtn"].forEach(function (id) {
       var b = el(id);
       if (b) b.disabled = v;
     });
@@ -1840,21 +1944,150 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     try { window.scrollTo(0, 0); } catch (e) { }
   }
 
+  var flagsState = { auto_update: "0", ipv6: "1", ad_block: "0", power_save: "0", tolerance: "50", new_app_policy: "direct", auto_sub: "0" };
+  function syncNewAppPolicyButtons() {
+    var v = flagsState.new_app_policy;
+    [["newAppDirectBtn", "direct"], ["newAppProxyBtn", "proxy"], ["newAppRuleBtn", "rule"]].forEach(function (p) {
+      var b = el(p[0]);
+      if (b) b.classList.toggle("active", v === p[1]);
+    });
+  }
+  function syncEditionButton() {
+    var b = el("switchEditionBtn");
+    if (!b) return;
+    var meta = document.querySelector('meta[name="ssq-channel"]');
+    var cur = meta && meta.content === "ebpf" ? "ebpf" : "normal";
+    b.textContent = cur === "ebpf" ? "切换到普通版（mihomo）" : "切换到 eBPF 版（sing-box）";
+    b.setAttribute("data-target", cur === "ebpf" ? "normal" : "ebpf");
+  }
   async function loadFlags() {
     try {
       var r = await shell("get-flags");
       var map = {};
       (r.out || "").split(/\r?\n/).forEach(function (line) {
-        var m = /^([a-z_]+)=(\d+)/.exec(line);
-        if (m) map[m[1]] = m[2];
+        var m = /^([a-z_]+)=(.*)$/.exec(line.trim());
+        if (m) map[m[1]] = m[2].trim();
       });
+      flagsState.auto_update = map.auto_update === "1" ? "1" : "0";
+      flagsState.ipv6 = map.ipv6 === "0" ? "0" : "1";
+      flagsState.ad_block = map.ad_block === "1" ? "1" : "0";
+      flagsState.power_save = map.power_save === "1" ? "1" : "0";
+      flagsState.tolerance = (map.tolerance === "100" || map.tolerance === "200") ? map.tolerance : "50";
+      flagsState.new_app_policy = (map.new_app_policy === "proxy" || map.new_app_policy === "rule") ? map.new_app_policy : "direct";
+      flagsState.auto_sub = map.auto_sub === "1" ? "1" : "0";
       var n = el("netAutoRestart");
       if (n) n.checked = map.net_auto !== "0";
       var h = el("hotspotProxy");
       if (h) h.checked = map.hotspot === "1";
       var a = el("autoSubSwitch");
-      if (a) a.checked = map.auto_sub === "1";
+      if (a) a.checked = flagsState.auto_sub === "1";
+      var av = el("autoValidSubSwitch");
+      if (av) av.checked = flagsState.auto_sub === "1";
+      var au = el("autoUpdateSwitch");
+      if (au) au.checked = flagsState.auto_update === "1";
+      var v6 = el("ipv6Switch");
+      if (v6) v6.checked = flagsState.ipv6 === "1";
+      var ad = el("adBlockSwitch");
+      if (ad) ad.checked = flagsState.ad_block === "1";
+      var ps = el("powerSaveSwitch");
+      if (ps) ps.checked = flagsState.power_save === "1";
+      if (el("toleranceLabel")) el("toleranceLabel").textContent = flagsState.tolerance;
+      syncNewAppPolicyButtons();
+      syncEditionButton();
     } catch (e) { }
+  }
+
+  async function maybeAutoUpdate() {
+    if (flagsState.auto_update !== "1") return;
+    try {
+      if (sessionStorage.getItem("ssqAutoUpdateDone") === "1") return;
+      sessionStorage.setItem("ssqAutoUpdateDone", "1");
+    } catch (e) { }
+    try {
+      showRestartStatus("正在检查更新…", false, false);
+      var r = await shell("request-auto-update");
+      if ((r.out || "").trim() !== "ok") return;
+      var res = "";
+      for (var i = 0; i < 240; i++) {
+        await sleep(2000);
+        var s = await shell("get-auto-update");
+        var txt = (s.out || "").trim();
+        if (!txt || txt === "pending" || txt === "checking") continue;
+        if (txt.indexOf("downloading") === 0) { showRestartStatus("发现新版本，正在下载更新…", false, false); continue; }
+        res = txt;
+        break;
+      }
+      if (res.indexOf("ok") === 0) showRestartStatus("更新已安装：v" + res.replace(/^ok\s*/, "") + "，已重启代理", true, true);
+      else if (res.indexOf("latest") === 0) showRestartStatus("已是最新版本 v" + res.replace(/^latest\s*/, ""), true, true);
+      else if (res.indexOf("error") === 0) showRestartStatus("自动更新失败：" + res.replace(/^error\s*/, ""), false, true);
+    } catch (e) { }
+  }
+
+  async function switchEditionNow() {
+    if (busy) return;
+    var btn = el("switchEditionBtn");
+    var target = btn ? btn.getAttribute("data-target") : "ebpf";
+    var name = target === "ebpf" ? "eBPF 版（sing-box）" : "普通版（mihomo）";
+    if (!window.confirm("将下载并安装 " + name + "，保留 /data/adb/tgproxy 里的订阅和设置，确定切换？")) return;
+    setBusy(true);
+    showRestartStatus("正在切换版本…", false, false);
+    try {
+      var r = await shell("request-switch-edition");
+      if ((r.out || "").trim() !== "ok") throw new Error((r.out || "").trim() || "请求失败");
+      var done = "";
+      for (var i = 0; i < 240; i++) {
+        await sleep(2000);
+        var s = await shell("get-switch-result");
+        var txt = (s.out || "").trim();
+        if (!txt || txt === "pending" || txt === "checking") continue;
+        if (txt.indexOf("downloading") === 0) { showRestartStatus("正在下载 " + name + "…", false, false); continue; }
+        done = txt;
+        break;
+      }
+      if (done.indexOf("ok") === 0) showRestartStatus("已切换到 " + name + "，正在重启代理…", true, true);
+      else if (done) showRestartStatus("切换失败：" + done.replace(/^error\s*/, ""), false, true);
+      else showRestartStatus("切换超时，请稍后重试", false, true);
+    } catch (e) {
+      showRestartStatus("切换失败：" + (e && e.message ? e.message : e), false, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openToleranceModal() {
+    if (busy) return;
+    el("toleranceModal").classList.remove("hidden");
+    var opts = el("toleranceModal").querySelectorAll(".tol-opt");
+    for (var i = 0; i < opts.length; i++) opts[i].classList.toggle("active", opts[i].getAttribute("data-ms") === flagsState.tolerance);
+    el("toleranceMsg").textContent = "";
+  }
+  function closeToleranceModal() { el("toleranceModal").classList.add("hidden"); }
+  async function setTolerance(ms) {
+    if (busy) return;
+    try {
+      var r = await shell("set-tolerance " + ms);
+      if ((r.out || "").trim() !== "ok") throw new Error((r.out || "").trim() || "保存失败");
+      flagsState.tolerance = String(ms);
+      if (el("toleranceLabel")) el("toleranceLabel").textContent = flagsState.tolerance;
+      el("toleranceMsg").textContent = "已切换到 " + ms + " ms，正在应用…";
+      var opts = el("toleranceModal").querySelectorAll(".tol-opt");
+      for (var i = 0; i < opts.length; i++) opts[i].classList.toggle("active", opts[i].getAttribute("data-ms") === String(ms));
+      window.setTimeout(function () { if (!busy) loadState(true); }, 3500);
+    } catch (e) {
+      el("toleranceMsg").textContent = "保存失败：" + (e && e.message ? e.message : e);
+    }
+  }
+  async function setNewAppPolicy(pol) {
+    if (busy) return;
+    try {
+      var r = await shell("set-new-app-policy " + pol);
+      if ((r.out || "").trim() !== "ok") throw new Error((r.out || "").trim() || "保存失败");
+      flagsState.new_app_policy = pol;
+      syncNewAppPolicyButtons();
+      showRestartStatus("新装应用默认策略已设为「" + (pol === "direct" ? "直连" : pol === "proxy" ? "代理" : "规则") + "」", true, true);
+    } catch (e) {
+      showRestartStatus("保存失败：" + (e && e.message ? e.message : e), false, true);
+    }
   }
 
   function maybeAutoSwitchSub() {
@@ -2339,6 +2572,20 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
         if (appModes[pkg] === "proxy" || appModes[pkg] === "rule") selected[pkg] = true;
       });
       selectedApps = selected;
+      if (flagsState.new_app_policy && flagsState.new_app_policy !== "direct") {
+        var policyAdded = false;
+        allApps.forEach(function (a) {
+          if (!a || !a.packageName || a.isSystem) return;
+          if (!appModes[a.packageName]) {
+            appModes[a.packageName] = flagsState.new_app_policy;
+            selectedApps[a.packageName] = true;
+            policyAdded = true;
+          }
+        });
+        if (policyAdded) {
+          try { requestAppPush(); } catch (e) { }
+        }
+      }
       var known = {};
       allApps.forEach(function (x) { known[x.packageName] = 1; });
       Object.keys(selectedApps).forEach(function (pkg) {
@@ -3387,7 +3634,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   function init() {
     try {
       var vm = document.querySelector('meta[name="ssq-version"]');
-      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.8.10");
+      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.9.0");
     } catch (e) { }
     loadThemeColors();
     if (el("bgColorBtn")) el("bgColorBtn").addEventListener("click", function () { el("bgImageInput").click(); });
@@ -3563,6 +3810,44 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     }
     if (el("nodeModalClose")) el("nodeModalClose").addEventListener("click", closeNodeModal);
     if (el("nodeModal")) el("nodeModal").addEventListener("click", function (e) { if (e.target === el("nodeModal")) closeNodeModal(); });
+    function bindFlagToggle(id, cmd, after) {
+      var node = el(id);
+      if (!node) return;
+      node.addEventListener("change", async function () {
+        if (busy) { this.checked = !this.checked; return; }
+        var val = this.checked ? "1" : "0";
+        try {
+          var rr = await shell(cmd + " " + val);
+          if ((rr.out || "").trim() !== "ok") throw new Error((rr.out || "").trim() || "保存失败");
+          if (after) after(val === "1");
+        } catch (e) {
+          this.checked = !this.checked;
+          showRestartStatus("保存失败：" + (e && e.message ? e.message : e), false, true);
+        }
+      });
+    }
+    bindFlagToggle("autoUpdateSwitch", "set-auto-update", function (on) { flagsState.auto_update = on ? "1" : "0"; showRestartStatus(on ? "已开启自动更新" : "已关闭自动更新", true, true); });
+    bindFlagToggle("autoValidSubSwitch", "set-auto-sub", function (on) {
+      flagsState.auto_sub = on ? "1" : "0";
+      if (el("autoSubSwitch")) el("autoSubSwitch").checked = on;
+      showRestartStatus(on ? "已开启自动更新有效订阅" : "已关闭自动更新有效订阅", true, true);
+    });
+    bindFlagToggle("ipv6Switch", "set-ipv6", function (on) { flagsState.ipv6 = on ? "1" : "0"; showRestartStatus(on ? "IPv6 已开启，正在应用…" : "IPv6 已关闭，正在应用…", true, true); window.setTimeout(function () { if (!busy) loadState(true); }, 4000); });
+    bindFlagToggle("adBlockSwitch", "set-ad-block", function (on) { flagsState.ad_block = on ? "1" : "0"; showRestartStatus(on ? "广告拦截已开启，正在应用…" : "广告拦截已关闭，正在应用…", true, true); window.setTimeout(function () { if (!busy) loadState(true); }, 4000); });
+    bindFlagToggle("powerSaveSwitch", "set-power-save", function (on) { flagsState.power_save = on ? "1" : "0"; showRestartStatus(on ? "已开启：充电/省电时降低测速频率" : "已关闭充电/省电降测速", true, true); });
+    if (el("toleranceBtn")) el("toleranceBtn").addEventListener("click", openToleranceModal);
+    if (el("toleranceModalClose")) el("toleranceModalClose").addEventListener("click", closeToleranceModal);
+    if (el("toleranceModal")) el("toleranceModal").addEventListener("click", function (e) { if (e.target === el("toleranceModal")) closeToleranceModal(); });
+    var tolOpts = document.querySelectorAll(".tol-opt");
+    for (var ti = 0; ti < tolOpts.length; ti++) {
+      tolOpts[ti].addEventListener("click", function () { setTolerance(this.getAttribute("data-ms")); });
+    }
+    if (el("newAppDirectBtn")) el("newAppDirectBtn").addEventListener("click", function () { setNewAppPolicy("direct"); });
+    if (el("newAppProxyBtn")) el("newAppProxyBtn").addEventListener("click", function () { setNewAppPolicy("proxy"); });
+    if (el("newAppRuleBtn")) el("newAppRuleBtn").addEventListener("click", function () { setNewAppPolicy("rule"); });
+    if (el("switchEditionBtn")) el("switchEditionBtn").addEventListener("click", switchEditionNow);
+    if (el("subExportBtn")) el("subExportBtn").addEventListener("click", function () { openToolModal(); exportBackup(); });
+    if (el("subImportBtn")) el("subImportBtn").addEventListener("click", function () { openToolModal(); el("toolMsg").textContent = "把导出的配置文本粘贴到上面，再点「导入备份」。"; el("toolBox").focus(); });
     el("updateBtn").addEventListener("click", openUpdatePage);
     if (el("shortcutBtn")) el("shortcutBtn").addEventListener("click", createDesktopShortcut);
     checkForUpdate();
@@ -3622,7 +3907,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 
     applyNodeVisibility();
     showPage("main");
-    loadFlags().then(function () { maybeAutoSwitchSub(); });
+    loadFlags().then(function () { maybeAutoSwitchSub(); maybeAutoUpdate(); });
     loadLanInfo();
     loadState(true);
     window.setTimeout(function () { if (!busy) runDiagnose(false); }, 1800);
