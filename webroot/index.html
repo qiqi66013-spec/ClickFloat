@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="5.8.5">
+<meta name="ssq-version" content="5.8.6">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -2034,6 +2034,52 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     el("subModal").classList.add("hidden");
   }
 
+  async function subSnapshot() {
+    var snap = { updatedAt: "", sig: "" };
+    try {
+      var p = await apiGet("/providers/proxies/sub");
+      snap.updatedAt = p && p.updatedAt ? String(p.updatedAt) : "";
+    } catch (e) { }
+    try {
+      if (latestGroup && latestGroup.all) snap.sig = latestGroup.all.join("\n");
+    } catch (e) { }
+    return snap;
+  }
+
+  async function waitSubRefreshed(snap, timeoutMs) {
+    snap = snap || { updatedAt: "", sig: "" };
+    var start = Date.now();
+    var end = start + (timeoutMs || 22000);
+    var stage = 0;
+    await sleep(2500);
+    while (Date.now() < end) {
+      try {
+        if (snap.updatedAt) {
+          var p = await apiGet("/providers/proxies/sub");
+          if (p && p.updatedAt && String(p.updatedAt) !== snap.updatedAt) {
+            await loadState(true);
+            return true;
+          }
+        }
+        var ok = await loadState(true);
+        if (ok && latestGroup && latestGroup.all && latestGroup.all.length) {
+          var sig = latestGroup.all.join("\n");
+          if (sig && sig !== snap.sig) return true;
+        }
+        if (stage === 0 && Date.now() - start > 5000) {
+          stage = 1;
+          try { await forceProviderUpdate(); } catch (e2) { }
+        } else if (stage === 1 && Date.now() - start > 13000) {
+          stage = 2;
+          try { await restartProvider(); } catch (e3) { }
+        }
+      } catch (e) { }
+      await sleep(800);
+    }
+    try { await loadState(true); } catch (e) { }
+    return false;
+  }
+
   async function addSubFromModal() {
     if (busy) return;
     var url = el("newSubUrl").value.trim();
@@ -2041,15 +2087,32 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       el("subModalMsg").textContent = "订阅链接格式不对（需 http(s) 开头，不能有空格/引号/反斜杠）";
       return;
     }
+    setBusy(true);
     try {
+      var snap = await subSnapshot();
       var r = await shell("add-sub '" + b64url(url) + "'");
       var out = (r.out || "").trim();
       if (out !== "ok" && out !== "exists") throw new Error(out || "添加失败");
       el("newSubUrl").value = "";
-      el("subModalMsg").textContent = out === "exists" ? "这个订阅已经在列表里了" : "已添加，点「使用」切换过去";
+      el("subModalMsg").textContent = out === "exists" ? "订阅已在列表里，已设为当前订阅，正在刷新订阅和节点…" : "已添加，已设为当前订阅，正在刷新订阅和节点…";
+      latestDelays = {};
+      tested = false;
+      var s = await shell("set-sub '" + b64url(url) + "'");
+      if ((s.out || "").trim() !== "ok") throw new Error((s.out || "").trim() || "切换订阅失败");
+      await refreshSubList();
+      await loadSubUrl();
+      if (el("subUrl")) el("subUrl").value = url;
+      var refreshed = await waitSubRefreshed(snap, 22000);
+      if (refreshed && latestGroup && latestGroup.all) {
+        el("subModalMsg").textContent = "已添加并刷新，节点已更新（共 " + latestGroup.all.length + " 个）";
+      } else {
+        el("subModalMsg").textContent = "已添加并设为当前订阅，节点正在后台刷新，稍后会自动显示";
+      }
       await refreshSubList();
     } catch (e) {
       el("subModalMsg").textContent = "添加失败：" + (e && e.message ? e.message : e);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -2614,11 +2677,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     }
     setBusy(true);
     try {
-      var before = "";
-      try {
-        var p = await apiGet("/providers/proxies/sub");
-        before = p && p.updatedAt ? String(p.updatedAt) : "";
-      } catch (e) { }
+      var snap = await subSnapshot();
       var b64 = b64url(url);
       var r = await shell("set-sub '" + b64 + "'");
       var out = (r.out || "").trim();
@@ -2631,9 +2690,11 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       tested = false;
       scheduleApply();
       if (el("subError")) el("subError").textContent = "";
-      showBanner("订阅已保存，正在后台下载订阅…", "info");
+      el("subModalMsg").textContent = "订阅已保存，正在刷新订阅和节点…";
+      var refreshed = await waitSubRefreshed(snap, 18000);
+      if (refreshed) el("subModalMsg").textContent = "订阅已保存，节点已更新";
       await loadSubUrl();
-      refreshSubList();
+      await refreshSubList();
       closeSubModal();
     } catch (e) {
       var msg = "保存失败：" + (e && e.message ? e.message : e);
