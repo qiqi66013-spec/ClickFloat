@@ -1,3 +1,10 @@
+## v5.9.3
+
+- 修复 v5.9.2 引入的下载回归：mksh 用 fd 10 保存脚本自身，proxy_fetch 里 `exec 10<raw` 会卡住；改用 fd 6。
+- 修复 ssl_client 拿不到 fd 8/9（Bad file descriptor）：把 `8>in 9<out` 直接挂在 ssl_client 命令行上。
+- 修复版本互转方向判断：current_channel 只认 `bin/sing-box` 或 module.prop 的 `name=` 行（此前被 description 里的 “eBPF” 字样误判成总是切换成普通版）。
+- 普通版与 eBPF 版同步更新。
+
 ## v5.9.2
 
 - 修复「自动更新 / 切换到 eBPF 版」下载卡住：busybox wget 不支持 HTTPS 走 http 代理（会把请求发成绝对 URI，mihomo 回 502），改为用 nc + ssl_client 通过本地 mihomo 的 HTTP CONNECT 隧道下载（实测 22MB 约 6 秒），失败再回退旧 wget 方式。

@@ -167,7 +167,9 @@ rebuild() {
 }
 
 current_channel() {
-    if [ -x "$MODDIR/bin/sing-box" ] || grep -qi 'ebpf' "$MODDIR/module.prop" 2>/dev/null; then
+    if [ -x "$MODDIR/bin/sing-box" ]; then
+        echo ebpf
+    elif grep -q '^name=.*eBPF' "$MODDIR/module.prop" 2>/dev/null; then
         echo ebpf
     else
         echo normal
@@ -217,17 +219,17 @@ proxy_fetch() {
             *" 200"*) ;;
             *) kill "$pf_nc" 2>/dev/null; exec 8>&-; exec 9<&-; rm -rf "$pf_tmp"; return 1 ;;
         esac
-        printf 'GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: SSQ-Downloader\r\nAccept: */*\r\nConnection: close\r\n\r\n' "$pf_path" "$pf_host" | timeout 120 "$BB" ssl_client -s 8 -r 9 -n "$pf_host" >"$pf_tmp/raw" 2>/dev/null
+        printf 'GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: SSQ-Downloader\r\nAccept: */*\r\nConnection: close\r\n\r\n' "$pf_path" "$pf_host" | timeout 120 "$BB" ssl_client -s 8 -r 9 -n "$pf_host" 8>"$pf_tmp/in" 9<"$pf_tmp/out" >"$pf_tmp/raw" 2>/dev/null
         pf_sr=$?
         kill "$pf_nc" 2>/dev/null
         exec 8>&-
         exec 9<&-
         [ "$pf_sr" = 0 ] || { rm -rf "$pf_tmp"; return 1; }
-        exec 10<"$pf_tmp/raw"
-        IFS= read -r pf_status <&10 || { exec 10<&-; rm -rf "$pf_tmp"; return 1; }
+        exec 6<"$pf_tmp/raw"
+        IFS= read -r pf_status <&6 || { exec 6<&-; rm -rf "$pf_tmp"; return 1; }
         pf_status=$(printf '%s' "$pf_status" | tr -d '\r')
         pf_loc=""; pf_chunked=0
-        while IFS= read -r pf_line <&10; do
+        while IFS= read -r pf_line <&6; do
             pf_line=$(printf '%s' "$pf_line" | tr -d '\r')
             [ -z "$pf_line" ] && break
             case "$pf_line" in
@@ -235,8 +237,8 @@ proxy_fetch() {
                 [Tt]ransfer-[Ee]ncoding:*chunked*) pf_chunked=1 ;;
             esac
         done
-        cat <&10 >"$pf_tmp/body"
-        exec 10<&-
+        cat <&6 >"$pf_tmp/body"
+        exec 6<&-
         case "$pf_status" in
             *" 200"*)
                 [ "$pf_chunked" = 0 ] || { rm -rf "$pf_tmp"; return 1; }
