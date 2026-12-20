@@ -114,3 +114,110 @@ code { background: rgba(148, 197, 235, .14); padding: 2px 6px; border-radius: 6p
 .section ul { padding-left: 1.25em; color: var(--muted); margin: 10px 0 0; }
 .section ul li { margin: 6px 0; }
 .section ul strong { color: var(--text); }
+
+
+/* ===== SSQ 普通版同款 毛玻璃主题 ===== */
+:root {
+  --bg: #e9f3ec;
+  --bg-2: #d4e4f2;
+  --panel: rgba(255,255,255,.55);
+  --panel-2: rgba(255,255,255,.40);
+  --line: rgba(255,255,255,.70);
+  --text: #0e261b;
+  --muted: #3b5a4b;
+  --accent: #1e8a52;
+  --accent-2: #2f6fd0;
+  --warn: #b06a00;
+  --radius: 24px;
+}
+html { background: #e9f3ec; scroll-behavior: smooth; }
+body {
+  background:
+    radial-gradient(circle at 12% 10%, #a9e7c4 0, transparent 45%),
+    radial-gradient(circle at 88% 18%, #9fc7ff 0, transparent 42%),
+    radial-gradient(circle at 50% 95%, #ffd9a8 0, transparent 50%),
+    linear-gradient(160deg,#e9f3ec 0%,#d4e4f2 55%,#eef0e3 100%);
+  background-attachment: fixed;
+  color: var(--text);
+}
+a { color: inherit; }
+.nav {
+  background: rgba(255,255,255,.55);
+  border-bottom: 1px solid rgba(255,255,255,.65);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+.brand span { color: var(--muted); }
+.nav-links { color: var(--muted); }
+.nav-links a:hover { color: var(--text); }
+.nav-links .gh {
+  background: linear-gradient(160deg, rgba(255,255,255,.55), rgba(255,255,255,.18));
+  border: 1px solid rgba(255,255,255,.7);
+  color: var(--text);
+}
+.pill {
+  background: linear-gradient(160deg, rgba(255,255,255,.55), rgba(111,207,151,.22));
+  border: 1px solid rgba(255,255,255,.7);
+  color: #14532d;
+}
+.hero h1 span { color: var(--accent); }
+.lead { color: var(--muted); }
+.btn {
+  background: linear-gradient(160deg, rgba(255,255,255,.55), rgba(111,207,151,.22));
+  border: 1px solid rgba(255,255,255,.7);
+  border-radius: 12px;
+  color: var(--text);
+  box-shadow: 0 6px 16px rgba(20,40,30,.12), inset 0 1px 0 rgba(255,255,255,.85);
+  transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .25s ease;
+}
+.btn:hover {
+  transform: scale(1.035);
+  border-color: rgba(255,255,255,.85);
+}
+.btn:active { transform: scale(.95); }
+.btn.primary {
+  background: linear-gradient(160deg, rgba(170,242,204,.85), rgba(86,198,136,.55));
+  border: 1px solid rgba(255,255,255,.7);
+  color: #08321d;
+}
+.card {
+  background: linear-gradient(155deg, rgba(255,255,255,.58), rgba(255,255,255,.22));
+  border: 1px solid rgba(255,255,255,.62);
+  border-radius: var(--radius);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: 0 14px 34px rgba(31,45,61,.14), inset 0 1px 0 rgba(255,255,255,.9);
+}
+.card p { color: var(--muted); }
+.section .sub { color: var(--muted); }
+.meta { color: var(--muted); }
+ol.steps li::before {
+  background: rgba(111,207,151,.25);
+  border: 1px solid rgba(255,255,255,.8);
+  color: #14532d;
+}
+ol.steps li span { color: var(--muted); }
+.note {
+  border-left: 3px solid var(--warn);
+  background: rgba(255,225,170,.35);
+  color: #4a3200;
+}
+.tut {
+  border: 1px solid rgba(255,255,255,.7);
+  background: linear-gradient(155deg, rgba(255,255,255,.58), rgba(255,255,255,.22));
+  border-radius: var(--radius);
+}
+.tut p { color: var(--muted); }
+details {
+  border: 1px solid rgba(255,255,255,.7);
+  background: rgba(255,255,255,.32);
+  border-radius: 16px;
+}
+details p, details ul { color: var(--muted); }
+footer { border-top: 1px solid rgba(255,255,255,.7); color: var(--muted); }
+code { background: rgba(255,255,255,.45); color: #143a27; }
+.copytext {
+  border: 1px solid rgba(255,255,255,.7);
+  background: rgba(255,255,255,.45);
+  color: #0e261b;
+}
