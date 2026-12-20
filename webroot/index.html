@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="5.9.3">
+<meta name="ssq-version" content="5.9.4">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -679,7 +679,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 
 
 
-/* v5.9.3 设置项 / 订阅配置导入导出 / 容差弹窗 */
+/* v5.9.4 设置项 / 订阅配置导入导出 / 容差弹窗 */
 .row.row4 button { flex:1 1 0; padding:10px 4px; font-size:12px; }
 #opacityModal, #toleranceModal { z-index:9999 !important; }
 .sub-card-body { flex-wrap: wrap; }
@@ -692,7 +692,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 .tol-options .tol-opt { flex:1 1 0; }
 .tol-options .tol-opt.active { background:#6fcf97 !important; color:#fff !important; border-color:#6fcf97 !important; }
 
-/* v5.9.3 流畅优化：去掉逐元素实时背景模糊（卡片/按钮/输入框/开关），仅保留弹窗轻量玻璃；停掉水面位移无限动画，减少每帧重绘 */
+/* v5.9.4 流畅优化：去掉逐元素实时背景模糊（卡片/按钮/输入框/开关），仅保留弹窗轻量玻璃；停掉水面位移无限动画，减少每帧重绘 */
 #app .card, #app button:not(.swatch-btn), #app .app-modes button, #app .ua-item,
 #app .appearance-btn, #app .switch .slider, #app input[type="text"], #app input[type="search"],
 #app textarea, #app select, #app .diag-panel, #app .bottom-nav {
@@ -3653,7 +3653,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   function init() {
     try {
       var vm = document.querySelector('meta[name="ssq-version"]');
-      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.9.3");
+      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.9.4");
     } catch (e) { }
     loadThemeColors();
     if (el("bgColorBtn")) el("bgColorBtn").addEventListener("click", function () { el("bgImageInput").click(); });

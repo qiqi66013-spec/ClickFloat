@@ -1,3 +1,8 @@
+## v5.9.4
+
+- 修复 eBPF 版 sing-box 1.14 启动报错 `start dns/udp[dns]: detour to an empty direct outbound makes no sense`：build-config.sh 里本地 DNS 服务器去掉 `"detour": "direct"`。
+- 普通版与 eBPF 版同步更新。
+
 ## v5.9.3
 
 - 修复 v5.9.2 引入的下载回归：mksh 用 fd 10 保存脚本自身，proxy_fetch 里 `exec 10<raw` 会卡住；改用 fd 6。
