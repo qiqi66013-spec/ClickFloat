@@ -58,9 +58,9 @@ if [ "$HOTSPOT" = "1" ]; then
     BIND_ADDRESS="'*'"
 fi
 DNS_SAFE=$(cat "$DATA/dns_safe" 2>/dev/null)
-case "$DNS_SAFE" in 1) DNS_NAMESERVERS="['https://1.1.1.1/dns-query#DNS', 'https://8.8.8.8/dns-query#DNS', 223.5.5.5]" ;; *) DNS_NAMESERVERS="[223.5.5.5, 119.29.29.29, 223.6.6.6]" ;; esac
+case "$DNS_SAFE" in 0) DNS_NAMESERVERS="[223.5.5.5, 119.29.29.29, 223.6.6.6]" ;; *) DNS_NAMESERVERS="['https://1.1.1.1/dns-query#DNS', 'https://8.8.8.8/dns-query#DNS', 223.5.5.5]" ;; esac
 IPV6_ON=$(cat "$DATA/ipv6_enable" 2>/dev/null)
-case "$IPV6_ON" in 0) IPV6_VAL="false" ;; *) IPV6_VAL="true" ;; esac
+case "$IPV6_ON" in 1) IPV6_VAL="true" ;; *) IPV6_VAL="false" ;; esac
 TOL=$(cat "$DATA/tolerance" 2>/dev/null)
 case "$TOL" in 50|100|200) ;; *) TOL=50 ;; esac
 TEST_INTERVAL=300
@@ -79,7 +79,7 @@ fi
 
 # 自定义规则 / 国内域名直连
 CN_DIRECT=$(cat "$DATA/rule_cn_direct" 2>/dev/null)
-case "$CN_DIRECT" in 1) ;; *) CN_DIRECT=0 ;; esac
+case "$CN_DIRECT" in 0) CN_DIRECT=0 ;; *) CN_DIRECT=1 ;; esac
 RULE_FRAG="$DATA/.rules.$$"
 : > "$RULE_FRAG"
 rule_emit() {

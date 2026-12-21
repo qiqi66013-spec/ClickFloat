@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="5.9.6">
+<meta name="ssq-version" content="5.9.7">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -833,6 +833,23 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* ===== v5.9.7 性能优化：去掉高开销实时模糊 / 水波无限动画 / 重阴影，接近系统应用 ===== */
+*, *::before, *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-filter: none !important;
+  filter: none !important;
+  animation: none !important;
+  transition-duration: .1s !important;
+}
+.modal-card, .diag-panel { background-image: none !important; }
+#app .card, #app .modal-card, #app .diag-panel, #app button, #app .node, #app .sub-item, #app .ua-item, #app .pill, #app .switch .slider, #app input, #app select, #app textarea {
+  box-shadow: none !important;
+}
+#app .card { contain: layout style; }
+html { -webkit-tap-highlight-color: transparent; }
+button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; }
 </style>
 </head>
 <body>
@@ -1150,7 +1167,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     <div class="row">
       <button id="switchEditionBtn" class="green" type="button">切换到 eBPF 版</button>
     </div>
-    <div id="versionLabel" class="version-foot">SSQ：v5.9.6</div>
+    <div id="versionLabel" class="version-foot">SSQ：v5.9.7</div>
     </div>
   </div>
 
@@ -2099,7 +2116,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     try { window.scrollTo(0, 0); } catch (e) { }
   }
 
-  var flagsState = { auto_update: "0", ipv6: "1", ad_block: "0", power_save: "0", tolerance: "50", new_app_policy: "direct", auto_sub: "0" };
+  var flagsState = { auto_update: "0", ipv6: "0", ad_block: "0", power_save: "0", tolerance: "50", new_app_policy: "direct", auto_sub: "0" };
   function syncNewAppPolicyButtons() {
     var v = flagsState.new_app_policy;
     [["newAppDirectBtn", "direct"], ["newAppProxyBtn", "proxy"], ["newAppRuleBtn", "rule"]].forEach(function (p) {
@@ -2124,7 +2141,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
         if (m) map[m[1]] = m[2].trim();
       });
       flagsState.auto_update = map.auto_update === "1" ? "1" : "0";
-      flagsState.ipv6 = map.ipv6 === "0" ? "0" : "1";
+      flagsState.ipv6 = map.ipv6 === "1" ? "1" : "0";
       flagsState.ad_block = map.ad_block === "1" ? "1" : "0";
       flagsState.power_save = map.power_save === "1" ? "1" : "0";
       flagsState.tolerance = (map.tolerance === "100" || map.tolerance === "200") ? map.tolerance : "50";
@@ -2163,8 +2180,8 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       var r = await shell("request-auto-update");
       if ((r.out || "").trim() !== "ok") return;
       var res = "";
-      for (var i = 0; i < 240; i++) {
-        await sleep(2000);
+      for (var i = 0; i < 160; i++) {
+        await sleep(3000);
         var s = await shell("get-auto-update");
         var txt = (s.out || "").trim();
         if (!txt || txt === "pending" || txt === "checking") continue;
@@ -2190,8 +2207,8 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       var r = await shell("request-switch-edition");
       if ((r.out || "").trim() !== "ok") throw new Error((r.out || "").trim() || "请求失败");
       var done = "";
-      for (var i = 0; i < 240; i++) {
-        await sleep(2000);
+      for (var i = 0; i < 160; i++) {
+        await sleep(3000);
         var s = await shell("get-switch-result");
         var txt = (s.out || "").trim();
         if (!txt || txt === "pending" || txt === "checking") continue;
@@ -3822,7 +3839,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   function init() {
     try {
       var vm = document.querySelector('meta[name="ssq-version"]');
-      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.9.6");
+      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.9.7");
     } catch (e) { }
     loadThemeColors();
     if (el("bgColorBtn")) el("bgColorBtn").addEventListener("click", function () { el("bgImageInput").click(); });
@@ -4114,13 +4131,13 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     loadFlags().then(function () { maybeAutoSwitchSub(); maybeAutoUpdate(); });
     loadLanInfo();
     loadState(true);
-    window.setTimeout(function () { if (!busy) runDiagnose(false); }, 1800);
-    window.setInterval(pollNetRestart, 20000);
+    window.setTimeout(function () { if (!busy && !document.hidden) runDiagnose(false); }, 6000);
+    window.setInterval(pollNetRestart, 30000);
     // 不再后台定时轮询：所有 root 命令串行执行，回到页面时才更新一次
     document.addEventListener("visibilitychange", function () {
       if (document.hidden || busy || anyModalOpen()) return;
       loadState(false);
-      refreshConnectionStatus(true);
+      refreshConnectionStatus(false);
     });
   }
 
@@ -4268,7 +4285,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   function durMs() {
     var v = Number(getComputedStyle(document.documentElement).getPropertyValue('--anim-window'));
     if (!v || isNaN(v) || v < 0) v = 1;
-    return Math.max(20, 180 * v);
+    return Math.max(10, 70 * v);
   }
   var obs = new MutationObserver(function (muts) {
     muts.forEach(function (m) {
