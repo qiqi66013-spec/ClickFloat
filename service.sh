@@ -61,7 +61,7 @@ if [ -d "$LOCK" ]; then
     oldpid=$(cat "$LOCK/pid" 2>/dev/null)
     oldalive=0
     if [ -n "$oldpid" ] && [ "$oldpid" != "$$" ] && [ -d "/proc/$oldpid" ]; then
-        oldcmd=$(tr '\0' ' ' < "/proc/$oldpid/cmdline" 2>/dev/null)
+        oldcmd=$(timeout 1 dd if="/proc/$oldpid/cmdline" bs=512 count=1 2>/dev/null | tr '\0' ' ')
         oldcwd=$(readlink "/proc/$oldpid/cwd" 2>/dev/null)
         case "$oldcmd" in
             *"$MODDIR/service.sh"*) oldalive=1 ;;

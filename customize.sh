@@ -2,7 +2,7 @@
 if ! command -v ui_print >/dev/null 2>&1; then
     ui_print() { echo "$1"; }
 fi
-ui_print "SSQ v5.9.7 已安装，重启手机后生效。"
+ui_print "SSQ v5.9.8 已安装，重启手机后生效。"
 ui_print "重启后在 KernelSU 管理器 → 模块 → SSQ → WebUI 里设置订阅链接和节点。"
 # 安装时自动清理旧版数据（仅保留订阅相关文件），无需手动操作
 if [ -f "$MODPATH/cleanup-data.sh" ]; then

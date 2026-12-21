@@ -28,7 +28,7 @@ PIDFILE="$DATA/apply-watch.pid"
 if [ -f "$PIDFILE" ]; then
     old=$(cat "$PIDFILE" 2>/dev/null)
     if [ -n "$old" ] && [ "$old" != "$$" ] && [ -d "/proc/$old" ]; then
-        oldcmd=$(tr '\0' ' ' < "/proc/$old/cmdline" 2>/dev/null)
+        oldcmd=$(timeout 1 dd if="/proc/$old/cmdline" bs=512 count=1 2>/dev/null | tr '\0' ' ')
         case "$oldcmd" in
             *apply-watch.sh*) exit 0 ;;
         esac

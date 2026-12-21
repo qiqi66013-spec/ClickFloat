@@ -16,7 +16,7 @@ for bin in mihomo sing-box; do
     case "$pid" in
         ''|*[!0-9]*) continue ;;
     esac
-    cmdline=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
+    cmdline=$(timeout 1 dd if="/proc/$pid/cmdline" bs=512 count=1 2>/dev/null | tr '\0' ' ')
     case "$cmdline" in
         *tgproxy/bin/mihomo*|*tgproxy/bin/sing-box*) kill "$pid" 2>/dev/null ;;
     esac

@@ -1,3 +1,9 @@
+## v5.9.8
+
+- 修复重启代理 / 切换版本 / 更新模块时偶发卡死耗电：清理旧进程时用 `tr` 读取 `/proc/<pid>/cmdline`，目标进程刚好退出后 `tr` 会死循环占满一个 CPU 核心（负载飙到 20、电量快速下降）。改为 `timeout 1 dd ... bs=512 count=1 | tr` 的有界读取，进程已消失时立即跳过。
+- 同款读取在 apply-watch.sh、service.sh、webui.sh、uninstall.sh 一并改为有界读取；service-ctl.sh 读 `/proc/<pid>/status` 取父进程也加 1 秒超时。判断条件与清理逻辑不变。
+- 普通版与 eBPF 版同步更新。
+
 ## v5.9.7
 
 - 修复 eBPF 版代理应用连不上网：5.9.6 清理逻辑误删了 5.9.5 的规则设置（dns_safe=1、rule_cn_direct=1、ipv6_enable=0），导致 DNS 走本地被污染、IPv6 重新开启。

@@ -48,7 +48,7 @@ ancestors=""
 p=$$
 i=0
 while [ "$i" -lt 12 ] && [ "$p" != "1" ]; do
-    ppid=$(grep '^PPid:' "/proc/$p/status" 2>/dev/null | tr -dc '0-9')
+    ppid=$(timeout 1 grep '^PPid:' "/proc/$p/status" 2>/dev/null | tr -dc '0-9')
     [ -n "$ppid" ] || break
     ancestors="$ancestors $ppid"
     p=$ppid
@@ -84,7 +84,7 @@ kill_by_pidfile() {
     [ -d "/proc/$pid" ] || return 0
     [ "$pid" = "$$" ] && return 0
     if [ "$keep" = "1" ] && is_ancestor "$pid"; then return 0; fi
-    cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
+    cmd=$(timeout 1 dd if="/proc/$pid/cmdline" bs=512 count=1 2>/dev/null | tr '\0' ' ')
     case "$cmd" in
         *"$needle"*) kill -9 "$pid" 2>/dev/null ;;
     esac

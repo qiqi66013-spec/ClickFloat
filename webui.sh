@@ -117,7 +117,7 @@ kill_core() {
         [ -f "$pf" ] || continue
         pid=$(tr -dc '0-9' < "$pf" 2>/dev/null)
         [ -n "$pid" ] && [ -d "/proc/$pid" ] || continue
-        cmdline=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
+        cmdline=$(timeout 1 dd if="/proc/$pid/cmdline" bs=512 count=1 2>/dev/null | tr '\0' ' ')
         case "$cmdline" in
             *tgproxy/bin/mihomo*|*tgproxy/bin/sing-box*) kill "$pid" 2>/dev/null ;;
         esac
@@ -1072,7 +1072,7 @@ case "$cmd" in
         lock="$DATA/.repair.lock"
         if [ -f "$lock" ]; then
             rp=$(cat "$lock" 2>/dev/null | tr -dc '0-9')
-            if [ -n "$rp" ] && [ -d "/proc/$rp" ] && tr '\0' ' ' < "/proc/$rp/cmdline" 2>/dev/null | grep -q 'repair-run'; then
+            if [ -n "$rp" ] && [ -d "/proc/$rp" ] && timeout 1 dd if="/proc/$rp/cmdline" bs=512 count=1 2>/dev/null | tr '\0' ' ' | grep -q 'repair-run'; then
                 echo busy
                 exit 0
             fi
