@@ -1126,11 +1126,11 @@ case "$cmd" in
         echo ok
         ;;
     get-rules)
-        echo "cn_direct=$(cat "$RULE_CN_FILE" 2>/dev/null || echo 0)"
+        echo "cn_direct=$(cat "$RULE_CN_FILE" 2>/dev/null || echo 1)"
         echo "direct_b64=$(rule_encode_file "$RULE_DIRECT_FILE" | tr -d '\n')"
         echo "proxy_b64=$(rule_encode_file "$RULE_PROXY_FILE" | tr -d '\n')"
         echo "reject_b64=$(rule_encode_file "$RULE_REJECT_FILE" | tr -d '\n')"
-        echo "dns_safe=$(cat "$DATA/dns_safe" 2>/dev/null || echo 0)"
+        echo "dns_safe=$(cat "$DATA/dns_safe" 2>/dev/null || echo 1)"
         echo "app_proxy_b64=$(rule_encode_file "$APP_PROXY_FILE" | tr -d '\n')"
         echo "app_direct_b64=$(rule_encode_file "$APP_DIRECT_FILE" | tr -d '\n')"
         ;;
@@ -1370,7 +1370,7 @@ case "$cmd" in
         v=$(cat "$AUTO_UPDATE_FILE" 2>/dev/null)
         [ "$v" = "1" ] && echo "auto_update=1" || echo "auto_update=0"
         v=$(cat "$IPV6_FILE" 2>/dev/null)
-        [ "$v" = "0" ] && echo "ipv6=0" || echo "ipv6=1"
+        [ "$v" = "1" ] && echo "ipv6=1" || echo "ipv6=0"
         v=$(cat "$AD_BLOCK_FILE" 2>/dev/null)
         [ "$v" = "1" ] && echo "ad_block=1" || echo "ad_block=0"
         v=$(cat "$POWER_SAVE_FILE" 2>/dev/null)

@@ -2,7 +2,7 @@
 
 一个 KernelSU 模块：开机后以 root 运行带 `with_ebpf` 的 [sing-box](https://github.com/SagerNet/sing-box)（Android arm64，1.14.1-xiaobaf14g.1），通过 eBPF 入站（cgroup 数据面）按应用分流，并提供本地 SOCKS5 / HTTP 代理 7890。功能与普通版 v5.8.7 一致。
 
-- 当前版本：v5.9.6（eBPF）
+- 当前版本：v5.9.7（eBPF）
 - 适用环境：KernelSU + arm64-v8a 设备
 - 模块 ID：`tgproxy`
 - 许可证：[GPL-3.0-only](LICENSE)
@@ -11,7 +11,7 @@
 
 > 本模块不提供订阅、节点或网络服务，需要你自行准备订阅链接。请遵守所在地区的法律法规。
 
-> **eBPF 版说明**：与普通版共用模块 ID `tgproxy` 和数据目录 `/data/adb/tgproxy`；每次重装、升级或切换版本会自动清理旧版残留数据（仅保留订阅相关文件），并同时停止另一版本内核，避免双内核冲突。同一时间只能启用一个版本。eBPF 入站依赖手机内核的 BPF / cgroup v2 / SELinux 支持，按应用分流完全由 eBPF 入站接管。
+> **eBPF 版说明**：与普通版共用模块 ID `tgproxy` 和数据目录 `/data/adb/tgproxy`；每次重装、升级或切换版本会自动清理旧版残留（保留订阅与全部规则/设置），并同时停止另一版本内核，避免双内核冲突；缺失规则默认沿用 5.9.5 有效规则（DNS 防泄漏开、国内直连开、IPv6 关）。同一时间只能启用一个版本。eBPF 入站依赖手机内核的 BPF / cgroup v2 / SELinux 支持，按应用分流完全由 eBPF 入站接管。
 
 ## 配套模块：SSQ热安装
 

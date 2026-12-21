@@ -54,7 +54,7 @@ fi
 
 # 自定义规则 / 国内域名直连
 CN_DIRECT=$(cat "$DATA/rule_cn_direct" 2>/dev/null)
-case "$CN_DIRECT" in 1) ;; *) CN_DIRECT=0 ;; esac
+case "$CN_DIRECT" in 0) CN_DIRECT=0 ;; *) CN_DIRECT=1 ;; esac
 CN_FILE="$DATA/cn-domains.txt"
 [ -s "$CN_FILE" ] || CN_FILE="$MODDIR/cn-domains.txt"
 CN_JSON="$DATA/cn-domains.json"
@@ -116,10 +116,9 @@ ROUTE_RULES=$(awk 'BEGIN { first=1 } { if (!first) printf ","; printf "%s", $0; 
 rm -f "$RULE_FRAG"
 
 DNS_SAFE=$(cat "$DATA/dns_safe" 2>/dev/null)
-DNS_FINAL="dns"
-[ "$DNS_SAFE" = "1" ] && DNS_FINAL="dns-remote"
+case "$DNS_SAFE" in 0) DNS_FINAL="dns" ;; *) DNS_FINAL="dns-remote" ;; esac
 IPV6_ON=$(cat "$DATA/ipv6_enable" 2>/dev/null)
-case "$IPV6_ON" in 0) DNS_STRATEGY="ipv4_only" ;; *) DNS_STRATEGY="prefer_ipv4" ;; esac
+case "$IPV6_ON" in 1) DNS_STRATEGY="prefer_ipv4" ;; *) DNS_STRATEGY="ipv4_only" ;; esac
 TOL=$(cat "$DATA/tolerance" 2>/dev/null)
 case "$TOL" in 50|100|200) ;; *) TOL=50 ;; esac
 TEST_INTERVAL="5m"

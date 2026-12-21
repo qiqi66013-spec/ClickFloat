@@ -1,6 +1,6 @@
 id=tgproxy
 name=SSQ eBPF
-version=5.9.6
-versionCode=71
+version=5.9.7
+versionCode=72
 author=声声柒
-description=SSQ eBPF 版：sing-box eBPF 入站，与普通版功能同步；修复后台巡检未启动、普通版/eBPF 互转后旧内核残留导致双内核冲突、升级/重装自动清理旧版残留（仅保留订阅）；订阅添加/保存/更新成功后自动刷新并显示节点；移除刷新节点按钮；修复诊断误报自身内核。
+description=SSQ eBPF 版：sing-box eBPF 入站；修复后台巡检、双内核冲突与重装/切换残留；自动清理只删缓存日志并保留订阅与全部规则设置；缺失默认沿用 5.9.5 规则（DNS防泄漏开、国内直连开、IPv6 关）；订阅成功后自动刷新并显示节点；移除刷新节点按钮。

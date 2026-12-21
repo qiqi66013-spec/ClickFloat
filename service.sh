@@ -83,6 +83,8 @@ echo "$CURRENT_BOOT" > "$LOCK/boot_id"
 # 启动时清理同一模块遗留的 service 循环和旧 sing-box 实例，避免抢 7890/9095/TUN
 [ -f "$MODDIR/service-ctl.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/service-ctl.sh" cleanup >/dev/null 2>&1
 chmod 755 "$BIN" 2>/dev/null
+# 清理另一版本/旧包残留的模块文件（热安装绕过 customize 时也能生效）
+rm -f "$MODDIR/bin/mihomo" "$MODDIR/config.template.yaml" "$MODDIR/index.html" 2>/dev/null
 mkdir -p /sdcard/Download/DSH-Go 2>/dev/null
 
 # v2.9: 清理旧版本内置的那条订阅链接（只删内置的那条，自己添加的保留）
@@ -103,12 +105,11 @@ net_ready() {
 # 通过当前代理分组实际连一次网，判断代理是否真的可用
 health_ok() {
     [ -n "$BB" ] || return 1
-    group_path='%F0%9F%9A%80%20%E8%8A%82%E7%82%B9%E9%80%89%E6%8B%A9'
-    for target_url in 'https%3A%2F%2Fwww.gstatic.com%2Fgenerate_204' 'https%3A%2F%2Fapi.telegram.org%2F'; do
-        body=$("$BB" wget -q -T 6 -O - "http://127.0.0.1:9095/proxies/$group_path/delay?timeout=4000&url=$target_url" 2>/dev/null)
-        case "$body" in
-            *'"delay":'*) return 0 ;;
-        esac
+    # 只走本地代理做一次轻量 HTTP 请求；不再对整组节点测速，避免周期性卡顿
+    for target_url in 'http://www.gstatic.com/generate_204' 'http://www.google.com/generate_204'; do
+        if http_proxy=http://127.0.0.1:7890 "$BB" wget -q -T 6 -O /dev/null "$target_url" >/dev/null 2>&1; then
+            return 0
+        fi
     done
     return 1
 }
@@ -124,7 +125,7 @@ provider_has_nodes() {
 
 # 读取当前默认网络（Wi-Fi/移动数据）；用于切换网络后自动重启代理
 net_sig() {
-    sig=$(dumpsys connectivity 2>/dev/null | sed -n 's/^[[:space:]]*Active default network:[[:space:]]*//p' | head -n 1)
+    sig=$(ip route get 8.8.8.8 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1)
     [ -n "$sig" ] || sig="none"
     printf '%s' "$sig"
 }
