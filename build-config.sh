@@ -57,6 +57,8 @@ CN_DIRECT=$(cat "$DATA/rule_cn_direct" 2>/dev/null)
 case "$CN_DIRECT" in 1) ;; *) CN_DIRECT=0 ;; esac
 CN_FILE="$DATA/cn-domains.txt"
 [ -s "$CN_FILE" ] || CN_FILE="$MODDIR/cn-domains.txt"
+CN_JSON="$DATA/cn-domains.json"
+[ -s "$CN_JSON" ] || cp "$MODDIR/cn-domains.json" "$CN_JSON" 2>/dev/null
 RULE_FRAG="$DATA/.route.rules.$$"
 : > "$RULE_FRAG"
 printf '%s\n' '{"action": "route", "ip_is_private": true, "outbound": "direct"}' >> "$RULE_FRAG"
@@ -95,12 +97,13 @@ rule_emit_app_json() {
 }
 rule_emit_app_json "$DATA/app_direct.txt" 'direct'
 rule_emit_app_json "$DATA/app_proxy.txt" '🚀 节点选择'
-if [ -s "$ALL_APPS_FILE" ]; then
-    grep -Fxvf "$APPS_FILE" "$ALL_APPS_FILE" | while IFS= read -r pkg; do
-        [ -n "$pkg" ] || continue
-        case "$pkg" in *[!A-Za-z0-9._]*) continue ;; esac
-        printf '{"package_name":["%s"],"outbound":"direct"}\n' "$pkg" >> "$RULE_FRAG"
-    done
+
+if [ "$(cat "$DATA/ad_block" 2>/dev/null)" = "1" ] && [ -s "$MODDIR/ad-domains.txt" ]; then
+    while IFS= read -r d; do
+        d=$(printf '%s' "$d" | tr -d '\r')
+        [ -n "$d" ] || continue
+        printf '{"domain_suffix":["%s"],"action":"reject"}\n' "$d" >> "$RULE_FRAG"
+    done < "$MODDIR/ad-domains.txt"
 fi
 
 rule_emit_json "$DATA/rule_reject.txt" '' 1
@@ -115,6 +118,17 @@ rm -f "$RULE_FRAG"
 DNS_SAFE=$(cat "$DATA/dns_safe" 2>/dev/null)
 DNS_FINAL="dns"
 [ "$DNS_SAFE" = "1" ] && DNS_FINAL="dns-remote"
+IPV6_ON=$(cat "$DATA/ipv6_enable" 2>/dev/null)
+case "$IPV6_ON" in 0) DNS_STRATEGY="ipv4_only" ;; *) DNS_STRATEGY="prefer_ipv4" ;; esac
+TOL=$(cat "$DATA/tolerance" 2>/dev/null)
+case "$TOL" in 50|100|200) ;; *) TOL=50 ;; esac
+TEST_INTERVAL="5m"
+if [ "$(cat "$DATA/power_save_speed" 2>/dev/null)" = "1" ]; then
+    ps=0
+    dumpsys battery 2>/dev/null | grep -Eq '^[[:space:]]*(AC|USB|Wireless) powered: true' && ps=1
+    [ "$(settings get global low_power 2>/dev/null)" = "1" ] && ps=1
+    [ "$ps" = "1" ] && TEST_INTERVAL="30m"
+fi
 
 TMP="$CFG.tmp"
 {
@@ -122,11 +136,11 @@ TMP="$CFG.tmp"
   printf '  "log": {"level": "info", "timestamp": true},\n'
   printf '  "dns": {\n'
   printf '    "servers": [\n'
-  printf '      {"type": "udp", "tag": "dns", "server": "223.5.5.5", "detour": "direct"},\n'
+  printf '      {"type": "udp", "tag": "dns", "server": "223.5.5.5"},\n'
   printf '      {"type": "udp", "tag": "dns-remote", "server": "1.1.1.1", "detour": "🚀 节点选择"}\n'
   printf '    ],\n'
   printf '    "final": "%s",\n' "$DNS_FINAL"
-  printf '    "strategy": "prefer_ipv4"\n'
+  printf '    "strategy": "%s"\n' "$DNS_STRATEGY"
   printf '  },\n'
   printf '  "inbounds": [\n'
   MIXED_LISTEN="127.0.0.1"
@@ -150,12 +164,12 @@ TMP="$CFG.tmp"
   printf '  ],\n'
   printf '  "outbounds": [\n'
   printf '    {"type": "selector", "tag": "🚀 节点选择", "outbounds": ["♻️ 自动选择"], "providers": ["sub"], "use_all_providers": true},\n'
-  printf '    {"type": "urltest", "tag": "♻️ 自动选择", "providers": ["sub"], "use_all_providers": true, "url": "https://www.gstatic.com/generate_204", "interval": "5m", "tolerance": 50},\n'
+  printf '    {"type": "urltest", "tag": "♻️ 自动选择", "providers": ["sub"], "use_all_providers": true, "url": "https://www.gstatic.com/generate_204", "interval": "%s", "tolerance": %s},\n' "$TEST_INTERVAL" "$TOL"
   printf '    {"type": "direct", "tag": "direct"}\n'
   printf '  ],\n'
   printf '  "route": {\n'
   printf '    "rules": [%s],\n' "$ROUTE_RULES"
-  printf '    "rule_set": [{"type": "local", "tag": "cn-domains", "format": "source", "path": "%s/cn-domains.json"}],\n' "$DATA"
+  printf '    "rule_set": [{"type": "local", "tag": "cn-domains", "format": "source", "path": "%s"}],\n' "$CN_JSON"
   
   printf '    "final": "🚀 节点选择",\n'
   printf '    "auto_detect_interface": true,\n'

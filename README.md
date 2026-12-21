@@ -1,23 +1,8 @@
-# SSQ eBPF 版
+# 声声柒代理（SSQ）eBPF 版
 
-这是 SSQ 的 eBPF 实验分支：代理内核从 mihomo 换成带 `with_ebpf` 的 sing-box（Android arm64，版本 1.14.1-xiaobaf14g.1）。它使用现有 SSQ 的订阅文件和 WebUI，不发布到官网、GitHub 或 KernelSU 模块仓库。
+一个 KernelSU 模块：开机后以 root 运行带 `with_ebpf` 的 [sing-box](https://github.com/SagerNet/sing-box)（Android arm64，1.14.1-xiaobaf14g.1），通过 eBPF 入站（cgroup 数据面）按应用分流，并提供本地 SOCKS5 / HTTP 代理 7890。功能与普通版 v5.8.7 一致。
 
-## 先看这里
-
-- 这是 SSQ 的 eBPF 版本；原有模块建议先备份。
-- eBPF 入站依赖 Android 内核的 BPF / cgroup v2 / SELinux 支持；本机虽然已识别到 Android 16 / Linux 6.12，但仍需实际启动验证。
-- eBPF 只接管「代理应用」里勾选的应用；至少勾一个应用后才会生成 eBPF 入站。
-- 本轮优先验证：sing-box 能否启动、eBPF 能否挂载、订阅 provider 能否拉到节点、WebUI/Clash API 是否正常。
-- **热点共享、按应用外的其它高级功能尚未在 eBPF 分支完整验证**。
-- 原有 `/data/adb/tgproxy` 数据（订阅、应用名单、规则配置）继续沿用。使用前建议备份该目录。
-
----
-
-# 声声柒代理（SSQ）
-
-一个 KernelSU 模块：开机后以 root 运行 [mihomo](https://github.com/MetaCubeX/mihomo)，提供本地 SOCKS5 代理，以及按应用分流的 TUN 代理。
-
-- 当前版本：v3.4
+- 当前版本：v5.9.6（eBPF）
 - 适用环境：KernelSU + arm64-v8a 设备
 - 模块 ID：`tgproxy`
 - 许可证：[GPL-3.0-only](LICENSE)
@@ -26,20 +11,30 @@
 
 > 本模块不提供订阅、节点或网络服务，需要你自行准备订阅链接。请遵守所在地区的法律法规。
 
+> **eBPF 版说明**：与普通版共用模块 ID `tgproxy` 和数据目录 `/data/adb/tgproxy`；每次重装、升级或切换版本会自动清理旧版残留数据（仅保留订阅相关文件），并同时停止另一版本内核，避免双内核冲突。同一时间只能启用一个版本。eBPF 入站依赖手机内核的 BPF / cgroup v2 / SELinux 支持，按应用分流完全由 eBPF 入站接管。
+
+## 配套模块：SSQ热安装
+
+单独发布在 [SSQ-HotInstall 仓库](https://github.com/qiqi66013-spec/SSQ-HotInstall)（Releases：[hotinstall-v2.2](https://github.com/qiqi66013-spec/SSQ-HotInstall/releases/tag/hotinstall-v2.2)），本仓库 `hotinstall/` 保留镜像源码。
+
+安装后会在后台自动监视 `/data/adb/modules_update`，新装或更新的 KernelSU 模块约 2 秒后自动应用，无需重启；自带 WebUI，可查看状态和日志、立即应用、管理跳过列表、开关自动模式和自动重启 Zygote。v1.4 新增更新前自动快照、一键回滚、快照保留策略与加锁、服务启动超时自动回滚、开机失败兜底、关键模块保护、快照对比、导出导入、错误日志与存储管理；v1.5 收纳 WebUI 分区与模块卡片，底部新增「加入频道」「版本更新」入口；v1.6 WebUI 纯黑背景并精简底部提示文字；v1.7 新增免重启热卸载模块；v1.8 新增全部重新生效；v1.9/1.9.1 新增神仙救砖。详细说明见 [hotinstall/README.md](hotinstall/README.md)。
+
 ## 功能
 
 - **本地 SOCKS5 代理**：监听 `127.0.0.1:7890`，Telegram 等应用可手动启用；WebUI 支持一键「注入 Telegram」。
-- **按应用分流**：在「代理应用」里勾选应用，只有勾选的应用通过 root TUN 走代理，其余应用直连。
+- **按应用分流**：在「代理应用」里勾选应用，只有勾选的应用通过 eBPF 入站（cgroup） 走代理，其余应用直连。
 - **订阅管理**：可保存多个订阅链接，支持添加 / 使用 / 删除（当前使用中的订阅也可以删除，删除后代理停止）；保存后立即生效，每 6 小时自动更新。订阅请求可切换 User-Agent，保留已下载缓存，拉取失败时会显示 403 等错误提示。
 - **节点管理**：节点列表默认收起，点「展开」查看；点「测速」测当前分组的全部节点并显示延迟；点节点即可切换，默认自动选择。
 - **状态显示**：只有当前节点实际连接成功时才显示「代理在线」。
 - **开机自启**：重启后等待网络可用再启动代理；订阅还没拉到节点时自动重试。
 - **后台巡检**：开机后连续两次实际连接检测，两次都失败就自动重启代理；之后每 2 分钟巡检一次，连续两次失败也会自动重启。
 - **WebUI 本地提供**：由 KernelSU 管理器本地托管，代理异常时也能打开操作。
+- **TikTok 切换运营商**：主页日志上方按钮，可选 40 个国家/运营商（美国 AT&T、英国 Vodafone、日本 NTT Docomo 等）；写入对应地区/语言/SIM 运营商属性并重启 TikTok，不再修改系统时区；如果当前时间不对，可在切换界面点「恢复北京时间」。需要保持 SSQ 代理在线并选择对应地区节点。
 - **机场地址**：主页日志上方按钮，右侧标注「2元一月速度杠杠的」，点击用浏览器打开。
-- **切换网络自动重启代理**：设置页开关；Wi-Fi / 移动数据切换后自动重启 mihomo。
-- **热点共享代理**：设置页开关；开启后 mihomo 在局域网监听 7890，连接本机热点的设备把 HTTP/SOCKS5 代理设为「热点网关地址:7890」即可。
-- **设置页**：底部「代理 / 设置」两个标签；「代理应用」「代理规则」「加入频道」「版本更新」和上面的网络开关都在同一张「设置」卡片里。
+- **切换网络自动重启代理**：设置页开关；Wi-Fi / 移动数据切换后自动重启 sing-box。
+- **热点共享代理**：设置页开关；开启后 sing-box 在局域网监听 7890，连接本机热点的设备把 HTTP/SOCKS5 代理设为「热点网关地址:7890」即可。
+- **一键修复问题**：检测到模块/接口/配置/订阅缓存异常时按钮变红，点击自动从底层清理残留、重建配置、重启内核并重拉节点；无问题或修复完成后恢复绿色。
+- **设置页**：底部「代理 / 设置」两个标签；「代理应用」「加入频道」「版本更新」和上面的网络开关都在同一张「设置」卡片里。
 
 ## 安装
 
@@ -75,7 +70,8 @@
 
 ### 代理应用
 
-- 在底部「设置」页里点「代理应用」，勾选需要走代理的应用后点「应用」。
+- 在底部「设置」页里点「代理应用」，每个应用后面有「直连 / 代理 / 规则」三个按钮，点一下立即保存并热重载生效（约 0.3 秒），不需要再点「保存并应用」，也不用重启应用或重连代理。
+- 「已选应用」里给应用切换「直连 / 代理 / 规则」、以及「全部取消」同样立即生效。
 - 应用分为「用户应用 / 系统应用」两组；「已选应用」可查看当前勾选列表，每个已选应用后可单独点「取消」，立即保存并重启 TUN，不需要再点「应用」。
 - 未勾选的应用直连；全部取消并应用即可关闭 TUN 分流。
 - KernelSU 管理器和 DSH 已自动从列表中隐藏。
@@ -100,6 +96,8 @@
 | `/data/adb/tgproxy/hotspot` | 热点共享开关（1 开启） |
 | `/data/adb/tgproxy/net_auto_restart` | 切换网络自动重启开关（0 关闭，默认开启） |
 | `/data/adb/tgproxy/tun_apps.txt` | 勾选走代理的应用包名 |
+| `/data/adb/tgproxy/tiktok.props` | 当前 TikTok 运营商属性 |
+| `/data/adb/tgproxy/tiktok.country` | 当前 TikTok 国家代码 |
 | `/data/adb/tgproxy/config.yaml` | 当前生成的配置 |
 | `/data/adb/tgproxy/core.log` | 内核日志 |
 | `/sdcard/Download/DSH-Go/tgproxy-status.txt` | 每次启动时的状态快照 |
@@ -111,7 +109,7 @@
 
 ## 更新
 
-新版本发布在 GitHub Releases。v3.4 的 WebUI「版本更新」按钮目前仍打开夸克网盘；GitHub Releases 会同步提供新版本。
+新版本发布在 GitHub Releases。WebUI 的「版本更新」按钮现在直接打开官网：https://qiqi66013-spec.github.io/ClickFloat/
 
 ## 从源码打包
 
@@ -120,7 +118,7 @@
 ## 许可证与第三方组件
 
 - 本仓库代码以 **GPL-3.0-only** 许可发布，见 [LICENSE](LICENSE)。
-- 模块内置的 `bin/mihomo` 是 [mihomo](https://github.com/MetaCubeX/mihomo) 的 arm64 构建产物，按 GPL-3.0 分发。本模块以独立进程方式调用 mihomo，不修改其源码。详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+- 模块内置的 `bin/sing-box` 是 [sing-box](https://github.com/MetaCubeX/sing-box) 的 arm64 构建产物，按 GPL-3.0 分发。本模块以独立进程方式调用 sing-box，不修改其源码。详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 ## 作者
 

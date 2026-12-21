@@ -2,6 +2,27 @@
 # 供 KernelSU WebUI 调用的小工具
 export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 
+# ColorOS 等系统会冻结后台应用的整个 cgroup。通过 KernelSU WebUI 点“重启代理”时，
+# 新进程会继承 KernelSU 应用的 cgroup（/apps/uid_xxxx），离开 WebUI 几秒后连同
+# sing-box 一起被冻结（API/TUN 卡死、代理断网）。这里先把自己移到根 cgroup，
+# 后面拉起的 service.sh / watcher / sing-box 都会继承根 cgroup，不再被冻结。
+escape_app_cgroup() {
+    cg=$(cat "/proc/$$/cgroup" 2>/dev/null | tail -n 1)
+    [ -n "$cg" ] || return 0
+    case "$cg" in
+        "0::/") return 0 ;;
+    esac
+    for target in /sys/fs/cgroup/cgroup.procs /sys/fs/cgroup/system/uid_0/cgroup.procs; do
+        if [ -w "$target" ]; then
+            if echo "$$" > "$target" 2>/dev/null; then
+                return 0
+            fi
+        fi
+    done
+    return 0
+}
+escape_app_cgroup
+
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
 DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
@@ -19,6 +40,15 @@ RULE_DIRECT_FILE="$DATA/rule_direct.txt"
 RULE_PROXY_FILE="$DATA/rule_proxy.txt"
 RULE_REJECT_FILE="$DATA/rule_reject.txt"
 AUTO_SUB_FILE="$DATA/auto_sub_switch"
+AUTO_UPDATE_FILE="$DATA/auto_update"
+IPV6_FILE="$DATA/ipv6_enable"
+AD_BLOCK_FILE="$DATA/ad_block"
+TOLERANCE_FILE="$DATA/tolerance"
+POWER_SAVE_FILE="$DATA/power_save_speed"
+NEW_APP_POLICY_FILE="$DATA/new_app_policy"
+UPDATE_STATUS_FILE="$DATA/auto_update_status"
+UPDATE_RESULT_FILE="$DATA/auto_update_result.txt"
+SWITCH_RESULT_FILE="$DATA/switch_result.txt"
 SUB_ERROR_MARK="$DATA/sub_error_mark"
 CFG="$DATA/config.json"
 CN_DOMAINS_FILE="$DATA/cn-domains.txt"
@@ -59,26 +89,44 @@ mkdir -p "$DATA" 2>/dev/null
 ensure_cn_domains() { [ -s "$CN_DOMAINS_FILE" ] || cp "$MODDIR/cn-domains.txt" "$CN_DOMAINS_FILE" 2>/dev/null; [ -s "$DATA/cn-domains.json" ] || cp "$MODDIR/cn-domains.json" "$DATA/cn-domains.json" 2>/dev/null; }
 ensure_cn_domains
 # 升级后首次使用时也清理旧内置订阅
-[ -x "$MODDIR/legacy-clean.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/legacy-clean.sh" >/dev/null 2>&1
+[ -f "$MODDIR/legacy-clean.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/legacy-clean.sh" >/dev/null 2>&1
+
+pgrep_f() {
+    for b in /data/adb/ksu/bin/busybox /data/adb/magisk/busybox /system/bin/busybox; do
+        if [ -x "$b" ]; then
+            "$b" pgrep -f "$1" 2>/dev/null
+            return $?
+        fi
+    done
+    if command -v pgrep >/dev/null 2>&1; then
+        pgrep -f "$1" 2>/dev/null
+        return $?
+    fi
+    return 1
+}
 
 kill_core() {
-    # 杀掉本模块启动的所有 sing-box 实例（不只 PID 文件里的那一个），
-    # 避免升级/切换后旧实例继续占着 7890/9095。
-    for p in /proc/[0-9]*; do
-        pid=${p#/proc/}
-        [ -d "$p" ] || continue
-        cmdline=$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)
+    # 杀掉本模块启动的所有 mihomo / sing-box 实例（切换版本或更新后不能留下旧内核）
+    pids=$(pgrep_f "$MODDIR/bin/mihomo"; pgrep_f "/tgproxy/bin/mihomo"; pgrep_f "$MODDIR/bin/sing-box"; pgrep_f "/tgproxy/bin/sing-box")
+    if [ -n "$pids" ]; then
+        for p in $pids; do
+            [ -n "$p" ] && kill "$p" 2>/dev/null
+        done
+    fi
+    for pf in "$DATA/mihomo.pid" "$DATA/sing-box.pid"; do
+        [ -f "$pf" ] || continue
+        pid=$(tr -dc '0-9' < "$pf" 2>/dev/null)
+        [ -n "$pid" ] && [ -d "/proc/$pid" ] || continue
+        cmdline=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
         case "$cmdline" in
-            *"$MODDIR/bin/sing-box"*|*"/tgproxy/bin/sing-box"*)
-                kill "$pid" 2>/dev/null
-                ;;
+            *tgproxy/bin/mihomo*|*tgproxy/bin/sing-box*) kill "$pid" 2>/dev/null ;;
         esac
     done
     return 0
 }
 
 restart_service() {
-    if [ -x "$MODDIR/service-ctl.sh" ]; then
+    if [ -f "$MODDIR/service-ctl.sh" ]; then
         TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1
         return $?
     fi
@@ -116,6 +164,184 @@ validate_url() {
 rebuild() {
     TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/build-config.sh" >/dev/null 2>&1
 }
+
+current_channel() {
+    if grep -q '^name=.*eBPF' "$MODDIR/module.prop" 2>/dev/null; then
+        echo ebpf
+    elif [ -x "$MODDIR/bin/sing-box" ] && [ ! -x "$MODDIR/bin/mihomo" ]; then
+        echo ebpf
+    else
+        echo normal
+    fi
+}
+
+current_version() {
+    v=$(grep '^version=' "$MODDIR/module.prop" 2>/dev/null | head -1 | cut -d= -f2 | tr -d '\r')
+    echo "${v:-0.0.0}"
+}
+ver_gt() {
+    awk -v a="$1" -v b="$2" 'BEGIN{
+        na=split(a,A,"."); nb=split(b,B,"."); n=(na>nb?na:nb);
+        for(i=1;i<=n;i++){x=(i<=na?A[i]:0)+0; y=(i<=nb?B[i]:0)+0; if(x>y) exit 0; if(x<y) exit 1}
+        exit 1
+    }'
+}
+# 通过本地 mihomo 的 HTTP 代理 CONNECT 隧道 + ssl_client 取 HTTPS 资源。
+# （busybox wget 的 HTTPS 走 http_proxy 会把请求发成绝对 URI，被 mihomo 回 502）
+proxy_fetch() {
+    pf_url="$1"; pf_out="$2"
+    pf_tmp="$DATA/.pfetch.$$"
+    mkdir -p "$pf_tmp" || return 1
+    pf_cr=$(printf '\r')
+    pf_n=0
+    while [ "$pf_n" -lt 5 ]; do
+        pf_n=$((pf_n + 1))
+        case "$pf_url" in
+            https://*) pf_rest=${pf_url#https://} ;;
+            *) rm -rf "$pf_tmp"; return 1 ;;
+        esac
+        pf_host=${pf_rest%%/*}
+        if [ "$pf_rest" = "$pf_host" ]; then pf_path=/; else pf_path="/${pf_rest#*/}"; fi
+        pf_host=${pf_host%%:*}
+        rm -f "$pf_tmp/in" "$pf_tmp/out" "$pf_tmp/raw" "$pf_tmp/body"
+        "$BB" mkfifo "$pf_tmp/in" "$pf_tmp/out" || { rm -rf "$pf_tmp"; return 1; }
+        exec 8<>"$pf_tmp/in"
+        exec 9<>"$pf_tmp/out"
+        "$BB" nc -w 120 127.0.0.1 7890 <"$pf_tmp/in" >"$pf_tmp/out" 2>/dev/null &
+        pf_nc=$!
+        printf 'CONNECT %s:443 HTTP/1.1\r\nHost: %s:443\r\nProxy-Connection: keep-alive\r\n\r\n' "$pf_host" "$pf_host" >&8
+        IFS= read -r -t 10 pf_status <&9 || { kill "$pf_nc" 2>/dev/null; exec 8>&-; exec 9<&-; rm -rf "$pf_tmp"; return 1; }
+        pf_status=$(printf '%s' "$pf_status" | tr -d '\r')
+        while IFS= read -r -t 10 pf_line <&9; do
+            [ "$pf_line" = "$pf_cr" ] && break
+        done
+        case "$pf_status" in
+            *" 200"*) ;;
+            *) kill "$pf_nc" 2>/dev/null; exec 8>&-; exec 9<&-; rm -rf "$pf_tmp"; return 1 ;;
+        esac
+        printf 'GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: SSQ-Downloader\r\nAccept: */*\r\nConnection: close\r\n\r\n' "$pf_path" "$pf_host" | timeout 120 "$BB" ssl_client -s 8 -r 9 -n "$pf_host" 8>"$pf_tmp/in" 9<"$pf_tmp/out" >"$pf_tmp/raw" 2>/dev/null
+        pf_sr=$?
+        kill "$pf_nc" 2>/dev/null
+        exec 8>&-
+        exec 9<&-
+        [ "$pf_sr" = 0 ] || { rm -rf "$pf_tmp"; return 1; }
+        exec 6<"$pf_tmp/raw"
+        IFS= read -r pf_status <&6 || { exec 6<&-; rm -rf "$pf_tmp"; return 1; }
+        pf_status=$(printf '%s' "$pf_status" | tr -d '\r')
+        pf_loc=""; pf_chunked=0
+        while IFS= read -r pf_line <&6; do
+            pf_line=$(printf '%s' "$pf_line" | tr -d '\r')
+            [ -z "$pf_line" ] && break
+            case "$pf_line" in
+                [Ll]ocation:*) pf_loc=$(printf '%s' "${pf_line#*:}" | sed 's/^[[:space:]]*//') ;;
+                [Tt]ransfer-[Ee]ncoding:*chunked*) pf_chunked=1 ;;
+            esac
+        done
+        cat <&6 >"$pf_tmp/body"
+        exec 6<&-
+        case "$pf_status" in
+            *" 200"*)
+                [ "$pf_chunked" = 0 ] || { rm -rf "$pf_tmp"; return 1; }
+                mv -f "$pf_tmp/body" "$pf_out" || { rm -rf "$pf_tmp"; return 1; }
+                rm -rf "$pf_tmp"
+                return 0
+                ;;
+            *" 301"*|*" 302"*|*" 303"*|*" 307"*|*" 308"*)
+                [ -n "$pf_loc" ] || { rm -rf "$pf_tmp"; return 1; }
+                case "$pf_loc" in
+                    https://*) pf_url="$pf_loc" ;;
+                    /*) pf_url="https://$pf_host$pf_loc" ;;
+                    *) rm -rf "$pf_tmp"; return 1 ;;
+                esac
+                ;;
+            *) rm -rf "$pf_tmp"; return 1 ;;
+        esac
+    done
+    rm -rf "$pf_tmp"
+    return 1
+}
+take_update_lock() {
+    lk="$DATA/.update.lock"
+    if mkdir "$lk" 2>/dev/null; then return 0; fi
+    age=$(($(date +%s) - $(stat -c %Y "$lk" 2>/dev/null || echo 0)))
+    if [ "$age" -ge 600 ]; then
+        rm -rf "$lk"
+        mkdir "$lk" 2>/dev/null && return 0
+    fi
+    return 1
+}
+release_update_lock() {
+    rm -rf "$DATA/.update.lock"
+}
+fetch_latest_ver() {
+    tmp="$DATA/.latest.$$"
+    got=0
+    if [ -n "$BB" ]; then
+        if proxy_fetch "https://qiqi66013-spec.github.io/ClickFloat/latest.json" "$tmp" && [ -s "$tmp" ]; then
+            got=1
+        fi
+        if [ "$got" = "0" ]; then
+            https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" "$BB" wget -q -T 10 -O "$tmp" "https://qiqi66013-spec.github.io/ClickFloat/latest.json" >/dev/null 2>&1 && [ -s "$tmp" ] && got=1
+        fi
+        if [ "$got" = "0" ]; then
+            "$BB" wget -q -T 10 -O "$tmp" "https://qiqi66013-spec.github.io/ClickFloat/latest.json" >/dev/null 2>&1 && [ -s "$tmp" ] && got=1
+        fi
+    fi
+    if [ "$got" = "1" ]; then
+        sed -n 's/.*"'"$1"'"[[:space:]]*:[[:space:]]*"\([0-9][0-9.]*\)".*/\1/p' "$tmp" | head -1
+    fi
+    rm -f "$tmp"
+}
+download_and_install() {
+    ch="$1"; ver="$2"
+    [ -n "$ver" ] || { echo "error 无法获取最新版本号"; return 1; }
+    if [ "$ch" = "ebpf" ]; then suf="-ebpf"; else suf=""; fi
+    url="https://github.com/qiqi66013-spec/ClickFloat/releases/download/v${ver}${suf}/SSQ-v${ver}${suf}.zip"
+    z="$DATA/.update.zip"; d="$DATA/.update.dir.$$"
+    rm -rf "$d" "$z"; mkdir -p "$d"
+    ok=0
+    if [ -n "$BB" ]; then
+        if proxy_fetch "$url" "$z" && [ -s "$z" ]; then
+            ok=1
+        fi
+        if [ "$ok" = "0" ]; then
+            https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" "$BB" wget -q -T 20 -O "$z" "$url" >/dev/null 2>&1 && [ -s "$z" ] && ok=1
+        fi
+        if [ "$ok" = "0" ]; then
+            "$BB" wget -q -T 20 -O "$z" "$url" >/dev/null 2>&1 && [ -s "$z" ] && ok=1
+        fi
+        [ "$ok" = "1" ] && "$BB" unzip -o -q "$z" -d "$d" >/dev/null 2>&1
+    fi
+    rm -f "$z"
+    if [ ! -s "$d/module.prop" ]; then rm -rf "$d"; echo "error 下载或解压失败"; return 1; fi
+    # 记录新包的文件清单，稍后清掉旧版本/另一版本留在模块目录里的文件
+    MAN="$DATA/.update.manifest.$$"
+    ( cd "$d" && find . -type f | sed 's|^\./||' ) > "$MAN" 2>/dev/null
+    # 逐文件 mv 覆盖（当前脚本正在运行，mv 替换 inode 比 cp 覆盖安全）
+    ( cd "$d" && for f in $(find . -type f | sed 's|^\./||'); do
+          mkdir -p "$MODDIR/$(dirname "$f")" 2>/dev/null
+          mv -f "$f" "$MODDIR/$f" 2>/dev/null || exit 1
+      done ) || { rm -rf "$d"; echo "error 写入模块目录失败"; return 1; }
+    # 清理新包中已不存在的旧模块文件（普通版/eBPF 互转后不残留旧内核、旧页面和旧规则）
+    find "$MODDIR" -type f 2>/dev/null | while IFS= read -r oldf; do
+        rel=${oldf#$MODDIR/}
+        case "$rel" in
+            disable|remove|update|skip_mount|sepolicy.rule) continue ;;
+        esac
+        grep -Fxq "$rel" "$MAN" 2>/dev/null || rm -f "$oldf" 2>/dev/null
+    done
+    rm -f "$MAN"
+    chmod 755 "$MODDIR/bin/mihomo" "$MODDIR/bin/sing-box" 2>/dev/null
+    chmod 755 "$MODDIR"/*.sh 2>/dev/null
+    rm -rf "$d"
+    # 升级/切换版本后自动清理旧数据，仅保留订阅相关文件
+    if [ -f "$MODDIR/cleanup-data.sh" ]; then
+        TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/cleanup-data.sh" >/dev/null 2>&1
+    fi
+    echo "ok $ver"
+    return 0
+}
+
 
 decode_b64() {
     if printf '%s' "$1" | base64 -d 2>/dev/null; then
@@ -201,11 +427,30 @@ rule_write_list() {
 
 
 try_singbox_reload() {
+    pids=$(pgrep_f "$MODDIR/bin/sing-box"; pgrep_f "/tgproxy/bin/sing-box")
+    [ -n "$pids" ] || return 1
     found=0
-    for pd in /proc/[0-9]*; do
-        [ -d "$pd" ] || continue
-        cmd=$(tr '\0' ' ' < "$pd/cmdline" 2>/dev/null)
-        
+    for p in $pids; do
+        [ -n "$p" ] || continue
+        kill -HUP "$p" 2>/dev/null && found=1
+    done
+    [ "$found" = "1" ] || return 1
+    sleep 1
+    return 0
+}
+
+# 立即热应用：重建配置并让 sing-box 原地重载（TUN 按新名单重建，约 0.3 秒）。
+# 成功则清掉待处理标记；失败（比如内核没在运行）才交给后台 watcher 重启兜底。
+apply_config_now() {
+    if [ -s "$SUBURL_FILE" ] && rebuild && try_singbox_reload; then
+        rm -f "$DATA/.restart_pending" "$DATA/.apply_pending"
+        return 0
+    fi
+    : > "$DATA/.restart_pending"
+    return 1
+}
+
+
 app_list_write() {
     outfile="$1"; b64="$2"; tmp="$outfile.$$"; valid="$outfile.valid.$$"
     : > "$valid"
@@ -223,16 +468,236 @@ app_list_write() {
     mv -f "$valid" "$outfile"
 }
 
-case "$cmd" in
-            *"$MODDIR/bin/sing-box"*|*"/tgproxy/bin/sing-box"*)
-                pid=${pd#/proc/}
-                kill -HUP "$pid" 2>/dev/null && found=1
-                ;;
-        esac
+
+diag_api_up() {
+    tmp="$DATA/.diag.api.$$"
+    ok=0
+    if [ -n "$BB" ] && "$BB" wget -q -T 3 -O "$tmp" "http://$API_HOST:$API_PORT/version" >/dev/null 2>&1 && grep -q '"version"' "$tmp" 2>/dev/null; then
+        ok=1
+    fi
+    rm -f "$tmp" 2>/dev/null
+    [ "$ok" = "1" ]
+}
+
+diag_nodes_count() {
+    tmp="$DATA/.diag.prov.$$"
+    n=0
+    if [ -n "$BB" ] && "$BB" wget -q -T 4 -O "$tmp" "http://$API_HOST:$API_PORT/providers/proxies/sub" >/dev/null 2>&1; then
+        n=$(grep -o '"name"[[:space:]]*:[[:space:]]*"[^"]*"' "$tmp" 2>/dev/null | wc -l | tr -d ' ')
+    fi
+    rm -f "$tmp" 2>/dev/null
+    [ -n "$n" ] || n=0
+    printf '%s' "$n"
+}
+
+diag_collect() {
+    d_core=0; d_api=0; d_nodes=0; d_apps=0; d_cfgerr=0; d_bad=0; d_err=""
+    if [ -s "$PIDFILE" ]; then
+        dpid=$(cat "$PIDFILE" 2>/dev/null | tr -dc '0-9')
+        [ -n "$dpid" ] && [ -d "/proc/$dpid" ] && d_core=1
+    fi
+    d_api=0; diag_api_up && d_api=1
+    if [ "$d_api" = "1" ]; then
+        d_nodes=$(diag_nodes_count)
+    fi
+    d_apps=$(grep -c . "$APPS_FILE" 2>/dev/null | tr -d ' ')
+    [ -n "$d_apps" ] || d_apps=0
+    d_suburl=$(cat "$SUBURL_FILE" 2>/dev/null | tr -d '\r\n')
+    d_cfgerr=0; [ -s "$CFG" ] || d_cfgerr=1
+    if [ -f "$DATA/core.log" ]; then
+        d_total=$(wc -l < "$DATA/core.log" 2>/dev/null | tr -d ' ')
+    else
+        d_total=0
+    fi
+    [ -n "$d_total" ] || d_total=0
+    d_mark=$(cat "$SUB_ERROR_MARK" 2>/dev/null | tr -dc '0-9')
+    [ -n "$d_mark" ] || d_mark=0
+    [ "$d_mark" -le "$d_total" ] 2>/dev/null || d_mark=0
+    d_err=$(tail -n "+$((d_mark + 1))" "$DATA/core.log" 2>/dev/null | grep -E 'sub pull error|initial proxy provider sub error|proxy provider.*error|403 Forbidden|404 Not Found' | tail -n 3)
+    if [ "$d_api" = "0" ]; then d_bad=1; fi
+    if [ "$d_cfgerr" = "1" ]; then d_bad=1; fi
+    if [ -z "$d_suburl" ]; then
+        d_bad=1
+    elif [ "$d_api" = "1" ] && [ "$d_nodes" = "0" ]; then
+        d_bad=1
+    fi
+}
+
+diag_print() {
+    d_bad=0
+    if [ "$d_api" = "0" ]; then d_bad=1; fi
+    if [ "$d_cfgerr" = "1" ]; then d_bad=1; fi
+    if [ -z "$d_suburl" ]; then
+        d_bad=1
+    elif [ "$d_api" = "1" ] && [ "$d_nodes" = "0" ]; then
+        d_bad=1
+    fi
+    printf '检查时间：%s\n\n' "$(date)"
+    if [ "$d_api" = "0" ]; then
+        if [ "$d_core" = "1" ]; then
+            printf '【模块问题】内核进程在，但 9095 管理接口没有响应。\n'
+        else
+            printf '【模块问题】代理内核没有运行。\n'
+        fi
+        printf '解决办法：点「一键修复问题」会自动清理残留状态并重启内核；还不行就重新安装模块，或换普通版/eBPF 版测试。\n\n'
+    else
+        printf '【模块】内核运行，9095 管理接口正常。\n'
+        if [ "$d_cfgerr" = "1" ]; then
+            printf '【模块问题】没有找到运行配置。\n解决办法：点「一键修复问题」自动重建配置并重启。\n\n'
+        fi
+    fi
+    if [ -z "$d_suburl" ]; then
+        printf '【订阅问题】还没有保存订阅链接。\n解决办法：打开订阅管理，填入订阅链接并点「保存并应用」。\n\n'
+    elif [ "$d_api" = "1" ] && [ "$d_nodes" = "0" ]; then
+        printf '【订阅问题】订阅链接已保存，但当前没有加载出任何节点。\n'
+        if [ -n "$d_err" ]; then printf '最近错误：\n%s\n' "$d_err"; fi
+        printf '解决办法：点「一键修复问题」会自动清理订阅缓存并重启；如果订阅本身失效，请更新订阅链接。\n\n'
+    elif [ "$d_api" = "1" ]; then
+        printf '【订阅】已加载 %s 个节点。\n' "$d_nodes"
+    fi
+    if [ "$d_api" = "1" ] && [ "$d_nodes" -gt 0 ] && [ "$d_apps" = "0" ]; then
+        printf '【提示】没有勾选代理应用，除 Telegram 外其他应用不会走 TUN。\n解决办法：到「代理应用」勾选需要走代理的应用。\n\n'
+    fi
+    if [ "$d_bad" = "0" ]; then
+        printf '【结论】模块和订阅目前没有发现明显问题。\n'
+        echo "RESULT=ok"
+    else
+        printf '【结论】上面标出的就是当前问题。\n'
+        echo "RESULT=bad"
+    fi
+}
+
+repair_wait_api() {
+    wait_limit=${1:-15}
+    wait_i=0
+    while [ "$wait_i" -lt "$wait_limit" ]; do
+        diag_api_up && return 0
+        sleep 1
+        wait_i=$((wait_i + 1))
     done
-    [ "$found" = "1" ] || return 1
-    sleep 1
-    return 0
+    return 1
+}
+
+repair_wait_nodes() {
+    wait_limit=${1:-12}
+    wait_i=0
+    while [ "$wait_i" -lt "$wait_limit" ]; do
+        diag_api_up || { sleep 1; wait_i=$((wait_i + 1)); continue; }
+        wait_n=$(diag_nodes_count)
+        [ "$wait_n" -gt 0 ] 2>/dev/null && return 0
+        sleep 1
+        wait_i=$((wait_i + 1))
+    done
+    return 1
+}
+
+repair_pick_sub() {
+    rep_skip=${1:-0}
+    ensure_list
+    [ -s "$LIST_FILE" ] || return 1
+    rep_cur=$(cat "$SUBURL_FILE" 2>/dev/null | tr -d '\r\n')
+    rep_ua=$(sub_ua_read)
+    rep_probe="$DATA/.repair.probe.$$"
+    rep_count=0
+    while IFS= read -r rep_u; do
+        [ -n "$rep_u" ] || continue
+        validate_url "$rep_u" || continue
+        if [ "$rep_skip" = "1" ] && [ "$rep_u" = "$rep_cur" ]; then continue; fi
+        rep_count=$((rep_count + 1))
+        [ "$rep_count" -le 3 ] || break
+        if [ -n "$BB" ]; then
+            if "$BB" wget -q -T 4 -U "$rep_ua" -O "$rep_probe" "$rep_u" >/dev/null 2>&1 && [ -s "$rep_probe" ]; then
+                if ! grep -qiE 'token is error|invalid token|403 Forbidden|404 Not Found' "$rep_probe" 2>/dev/null; then
+                    rm -f "$rep_probe" 2>/dev/null
+                    printf '%s' "$rep_u"
+                    return 0
+                fi
+            fi
+        fi
+    done < "$LIST_FILE"
+    rm -f "$rep_probe" 2>/dev/null
+    while IFS= read -r rep_u; do
+        [ -n "$rep_u" ] || continue
+        validate_url "$rep_u" || continue
+        if [ "$rep_skip" = "1" ] && [ "$rep_u" = "$rep_cur" ]; then continue; fi
+        printf '%s' "$rep_u"
+        return 0
+    done < "$LIST_FILE"
+    return 1
+}
+
+cmd_repair_run() {
+    mkdir -p "$DATA" 2>/dev/null
+    ensure_cn_domains
+    diag_collect
+    if [ "$d_bad" = "0" ]; then
+        printf '【一键修复】检查没有发现问题，无需修复。\n\n'
+        diag_print
+        return 0
+    fi
+    printf '【一键修复】开始从底层修复问题…\n\n'
+    printf '1/6 修复运行目录与文件权限…\n'
+    mkdir -p "$DATA" 2>/dev/null
+    chmod 755 "$MODDIR/bin/"* "$MODDIR/"*.sh 2>/dev/null
+    ensure_cn_domains
+
+    printf '2/6 清理残留锁、中断标记与旧缓存…\n'
+    rm -f "$DATA/service.lock" "$DATA/.restart_pending" "$DATA/.apply_pending" "$DATA/.auto_sub_pending" "$DATA/sub.yaml.tmp" "$DATA/sub.yaml.bak" 2>/dev/null
+
+    printf '3/6 检查订阅地址…\n'
+    rep_cur=$(cat "$SUBURL_FILE" 2>/dev/null | tr -d '\r\n')
+    if ! validate_url "$rep_cur"; then
+        rep_new=$(repair_pick_sub 0)
+        if [ -n "$rep_new" ]; then
+            printf '%s\n' "$rep_new" > "$SUBURL_FILE"
+            ensure_list
+            rep_cur="$rep_new"
+            printf '已从订阅列表恢复当前订阅地址。\n'
+        fi
+    fi
+
+    printf '4/6 重建运行配置…\n'
+    rm -f "$DATA/sub.yaml" 2>/dev/null
+    rep_config_ok=0
+    if [ -n "$rep_cur" ]; then
+        if rebuild; then rep_config_ok=1; else printf '配置重建失败，继续尝试清理并重启内核…\n'; fi
+    fi
+
+    printf '5/6 重启内核并等待接口与节点…\n'
+    if validate_url "$rep_cur"; then
+        restart_service
+        if ! repair_wait_api 12; then
+            printf '首次启动接口未就绪，清理残留内核后重试…\n'
+            kill_core 2>/dev/null || true
+            restart_service
+            repair_wait_api 8
+        fi
+        if diag_api_up; then
+            if ! repair_wait_nodes 10; then
+                rep_alt=$(repair_pick_sub 1)
+                if [ -n "$rep_alt" ] && [ "$rep_alt" != "$rep_cur" ]; then
+                    printf '当前订阅未加载出节点，尝试切换备用订阅…\n'
+                    printf '%s\n' "$rep_alt" > "$SUBURL_FILE"
+                    ensure_list
+                    rep_cur="$rep_alt"
+                    rm -f "$DATA/sub.yaml" 2>/dev/null
+                    if rebuild; then
+                        restart_service
+                        repair_wait_api 8
+                        repair_wait_nodes 10
+                    fi
+                else
+                    repair_wait_nodes 6
+                fi
+            fi
+        fi
+    else
+        printf '订阅地址为空，无法启动内核；请在订阅管理里添加订阅链接后重试。\n'
+    fi
+
+    printf '\n6/6 复查修复结果…\n\n'
+    diag_collect
+    diag_print
 }
 
 case "$cmd" in
@@ -391,7 +856,7 @@ case "$cmd" in
         ;;
 
     backup)
-        bfiles="sub_url.txt sub_list.txt sub_ua.txt tun_apps.txt hotspot net_auto_restart rule_cn_direct dns_safe rule_direct.txt rule_proxy.txt rule_reject.txt app_proxy.txt app_direct.txt"
+        bfiles="sub_url.txt sub_list.txt sub_ua.txt tun_apps.txt hotspot net_auto_restart rule_cn_direct dns_safe rule_direct.txt rule_proxy.txt rule_reject.txt app_proxy.txt app_direct.txt auto_sub_switch auto_update ipv6_enable ad_block tolerance power_save_speed new_app_policy"
         set --; for f in $bfiles; do [ -f "$DATA/$f" ] && set -- "$@" "$f"; done
         if [ "$#" -eq 0 ]; then echo ""; exit 0; fi
         tmp="$DATA/.backup.$$.tar.gz"
@@ -409,7 +874,7 @@ case "$cmd" in
         while IFS= read -r f; do
             case "$f" in
                 */*|""|.*) bad=1; break ;;
-                sub_url.txt|sub_list.txt|sub_ua.txt|tun_apps.txt|hotspot|net_auto_restart|rule_cn_direct|dns_safe|rule_direct.txt|rule_proxy.txt|rule_reject.txt|app_proxy.txt|app_direct.txt) ;;
+                sub_url.txt|sub_list.txt|sub_ua.txt|tun_apps.txt|hotspot|net_auto_restart|rule_cn_direct|dns_safe|rule_direct.txt|rule_proxy.txt|rule_reject.txt|app_proxy.txt|app_direct.txt|auto_sub_switch|auto_update|ipv6_enable|ad_block|tolerance|power_save_speed|new_app_policy) ;;
                 *) bad=1; break ;;
             esac
         done < "$listf"
@@ -425,18 +890,18 @@ case "$cmd" in
         ver=$(grep '^version=' "$MODDIR/module.prop" 2>/dev/null | head -1 | cut -d= -f2)
         echo "version=${ver:-unknown}"
         run=0
-        for p in /proc/[0-9]*; do
-            [ -d "$p" ] || continue
-            cl=$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)
-            case "$cl" in *"$MODDIR/bin/"*) run=1; break ;; esac
-        done
+        [ -n "$(pgrep_f "$MODDIR/bin/sing-box")" ] && run=1
+        if [ "$run" != "1" ] && [ -f "$PIDFILE" ]; then
+            pid=$(tr -dc '0-9' < "$PIDFILE" 2>/dev/null)
+            [ -n "$pid" ] && [ -d "/proc/$pid" ] && run=1
+        fi
         echo "core_running=$run"
         [ -s "$SUBURL_FILE" ] && echo "subscription_configured=1" || echo "subscription_configured=0"
         [ -s "$CFG" ] && echo "config_exists=1" || echo "config_exists=0"
         [ -s "$CN_DOMAINS_FILE" ] && echo "cn_domains_exists=1" || echo "cn_domains_exists=0"
         echo "kernel=$(uname -r 2>/dev/null)"
         echo "selinux=$(getenforce 2>/dev/null)"
-        echo "other_vpn=$(ps -A 2>/dev/null | grep -Ei 'clash|sing-box|v2ray|xray|netproxy' | grep -v grep | head -3 | tr '\n' ';')"
+        echo "other_vpn=$(ps -A 2>/dev/null | grep -Ei 'clash|mihomo|sing-box|v2ray|xray|netproxy' | grep -v "$MODDIR/bin/" | grep -v '/tgproxy/bin/' | grep -v grep | head -3 | tr '\n' ';')"
         echo "sub_error=$(grep -E 'sub pull error|provider.*error|403 Forbidden|404 Not Found' "$DATA/core.log" 2>/dev/null | tail -1)"
         ;;
     set-auto-sub)
@@ -514,6 +979,80 @@ case "$cmd" in
         fi
         rm -f "$tmp"
         ;;
+    request-auto-update)
+        rm -f "$UPDATE_STATUS_FILE" "$UPDATE_RESULT_FILE" "$DATA/.autoupd_pending"
+        : > "$DATA/.autoupd_pending"
+        echo "ok"
+        ;;
+    get-auto-update)
+        if [ -s "$UPDATE_RESULT_FILE" ]; then
+            cat "$UPDATE_RESULT_FILE"
+        elif [ -s "$UPDATE_STATUS_FILE" ]; then
+            cat "$UPDATE_STATUS_FILE"
+        else
+            echo "pending"
+        fi
+        ;;
+    request-switch-edition)
+        rm -f "$SWITCH_RESULT_FILE" "$DATA/.switch_edition_pending"
+        : > "$DATA/.switch_edition_pending"
+        echo "ok"
+        ;;
+    get-switch-result)
+        if [ -s "$SWITCH_RESULT_FILE" ]; then
+            cat "$SWITCH_RESULT_FILE"
+        else
+            echo "pending"
+        fi
+        ;;
+    do-auto-update)
+        if ! take_update_lock; then
+            printf 'error 已有更新任务在运行，请稍后再试' > "$UPDATE_RESULT_FILE"
+            exit 0
+        fi
+        trap release_update_lock 0
+        ch=$(current_channel)
+        cur=$(current_version)
+        printf 'checking' > "$UPDATE_STATUS_FILE"
+        latest=$(fetch_latest_ver "$ch")
+        if [ -z "$latest" ]; then
+            printf 'error 检查更新失败（网络不可用）' > "$UPDATE_RESULT_FILE"
+            exit 0
+        fi
+        if ! ver_gt "$latest" "$cur"; then
+            printf 'latest %s' "$cur" > "$UPDATE_RESULT_FILE"
+            exit 0
+        fi
+        printf 'downloading %s' "$latest" > "$UPDATE_STATUS_FILE"
+        res=$(download_and_install "$ch" "$latest")
+        case "$res" in
+            ok*) printf 'ok %s' "$latest" > "$UPDATE_RESULT_FILE"; restart_service ;;
+            *) printf '%s' "$res" > "$UPDATE_RESULT_FILE" ;;
+        esac
+        exit 0
+        ;;
+    do-switch-edition)
+        if ! take_update_lock; then
+            printf 'error 已有更新任务在运行，请稍后再试' > "$SWITCH_RESULT_FILE"
+            exit 0
+        fi
+        trap release_update_lock 0
+        ch=$(current_channel)
+        if [ "$ch" = "ebpf" ]; then target=normal; else target=ebpf; fi
+        printf 'checking' > "$SWITCH_RESULT_FILE"
+        latest=$(fetch_latest_ver "$target")
+        if [ -z "$latest" ]; then
+            printf 'error 获取版本失败（网络不可用）' > "$SWITCH_RESULT_FILE"
+            exit 0
+        fi
+        printf 'downloading %s' "$latest" > "$SWITCH_RESULT_FILE"
+        res=$(download_and_install "$target" "$latest")
+        case "$res" in
+            ok*) printf 'ok %s %s' "$target" "$latest" > "$SWITCH_RESULT_FILE"; restart_service ;;
+            *) printf '%s' "$res" > "$SWITCH_RESULT_FILE" ;;
+        esac
+        exit 0
+        ;;
     request-diagnose)
         rm -f "$DATA/diagnose_result.txt" "$DATA/.diagnose_pending"
         : > "$DATA/.diagnose_pending"
@@ -527,62 +1066,36 @@ case "$cmd" in
         fi
         ;;
     diagnose)
-        core=0; api=0; nodes=0; apps=0
-        [ -s "$PIDFILE" ] && pid=$(cat "$PIDFILE" 2>/dev/null) && [ -n "$pid" ] && [ -d "/proc/$pid" ] && core=1
-        api_tmp="$DATA/.diag.api.$$"; prov_tmp="$DATA/.diag.prov.$$"
-        if [ -n "$BB" ] && "$BB" wget -q -T 4 -O "$api_tmp" "http://$API_HOST:$API_PORT/version" >/dev/null 2>&1 && grep -q '"version"' "$api_tmp" 2>/dev/null; then
-            api=1
-        fi
-        if [ "$api" = 1 ] && [ -n "$BB" ] && "$BB" wget -q -T 5 -O "$prov_tmp" "http://$API_HOST:$API_PORT/providers/proxies/sub" >/dev/null 2>&1; then
-            nodes=$(grep -o '"name"[[:space:]]*:[[:space:]]*"[^"]*"' "$prov_tmp" 2>/dev/null | wc -l)
-        fi
-        [ -s "$APPS_FILE" ] && apps=$(grep -c . "$APPS_FILE" 2>/dev/null)
-        suburl=$(cat "$SUBURL_FILE" 2>/dev/null)
-        cfgerr=0; [ -s "$CFG" ] || cfgerr=1
-        err=""
-        total=$(wc -l < "$DATA/core.log" 2>/dev/null || echo 0)
-        mark=$(cat "$SUB_ERROR_MARK" 2>/dev/null | tr -dc '0-9'); [ -n "$mark" ] || mark=0
-        [ "$mark" -le "$total" ] 2>/dev/null || mark=0
-        err=$(tail -n "+$((mark + 1))" "$DATA/core.log" 2>/dev/null | grep -E 'sub pull error|initial proxy provider sub error|proxy provider.*error|403 Forbidden|404 Not Found' | tail -n 3)
-        rm -f "$api_tmp" "$prov_tmp"
-        bad=0
-        printf '检查时间：%s\n\n' "$(date)"
-        if [ "$api" = 0 ]; then
-            bad=1
-            if [ "$core" = 1 ]; then
-                printf '【模块问题】内核进程在，但 9095 管理接口没有响应。\n'
-            else
-                printf '【模块问题】代理内核没有运行。\n'
-            fi
-            printf '解决办法：\n1. 点「重启代理」\n2. 查看模块日志是否有 config error\n3. 还不行就重新安装模块，或换普通版/eBPF 版测试\n\n'
-        else
-            printf '【模块】内核运行，9095 管理接口正常。\n'
-            if [ "$cfgerr" = 1 ]; then
-                bad=1
-                printf '【模块问题】没有找到运行配置。\n解决办法：重新点一次保存/重启代理；还不行就重装模块。\n\n'
+        diag_collect
+        diag_print
+        ;;
+    repair-start)
+        lock="$DATA/.repair.lock"
+        if [ -f "$lock" ]; then
+            rp=$(cat "$lock" 2>/dev/null | tr -dc '0-9')
+            if [ -n "$rp" ] && [ -d "/proc/$rp" ] && tr '\0' ' ' < "/proc/$rp/cmdline" 2>/dev/null | grep -q 'repair-run'; then
+                echo busy
+                exit 0
             fi
         fi
-        if [ -z "$suburl" ]; then
-            bad=1
-            printf '【订阅问题】还没有保存订阅链接。\n解决办法：打开订阅管理，填入订阅链接并点「保存并应用」。\n\n'
-        elif [ "$api" = 1 ] && [ "$nodes" = 0 ]; then
-            bad=1
-            printf '【订阅问题】订阅链接已保存，但当前没有加载出任何节点。\n'
-            if [ -n "$err" ]; then printf '最近错误：\n%s\n' "$err"; fi
-            printf '解决办法：\n1. 点「更新订阅」\n2. 如果提示 403/404，换 UA 后再保存\n3. 到机场后台重新复制订阅链接\n4. 浏览器打开订阅链接确认是否失效\n\n'
-        elif [ "$api" = 1 ]; then
-            printf '【订阅】已加载 %s 个节点。\n' "$nodes"
-        fi
-        if [ "$api" = 1 ] && [ "$nodes" -gt 0 ] && [ "$apps" = 0 ]; then
-            printf '【提示】没有勾选代理应用，除 Telegram 外其他应用不会走 TUN。\n解决办法：到「代理应用」勾选需要走代理的应用。\n\n'
-        fi
-        if [ "$bad" = 0 ]; then
-            printf '【结论】模块和订阅目前没有发现明显问题。\n'
-            echo "RESULT=ok"
+        rm -f "$DATA/repair_result.txt" "$lock" "$DATA/.repair_result.$$" 2>/dev/null
+        tmp="$DATA/.repair_result.$$"
+        if command -v setsid >/dev/null 2>&1; then
+            setsid sh -c 'echo $$ > "$1"; TGPROXY_MODDIR="$2" TGPROXY_DATA="$3" sh "$4" repair-run > "$5" 2>&1; mv -f "$5" "$6"; rm -f "$1"' _ "$lock" "$MODDIR" "$DATA" "$MODDIR/webui.sh" "$tmp" "$DATA/repair_result.txt" < /dev/null > /dev/null 2>&1 &
         else
-            printf '【结论】上面标出的就是当前问题。\n'
-            echo "RESULT=bad"
+            ( echo $$ > "$lock"; TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" repair-run > "$tmp" 2>&1; mv -f "$tmp" "$DATA/repair_result.txt"; rm -f "$lock" ) < /dev/null > /dev/null 2>&1 &
         fi
+        echo started
+        ;;
+    repair-status)
+        if [ -s "$DATA/repair_result.txt" ]; then
+            cat "$DATA/repair_result.txt"
+        else
+            echo pending
+        fi
+        ;;
+    repair-run)
+        cmd_repair_run
         ;;
     request-apply)
         : > "$DATA/.apply_pending"
@@ -594,6 +1107,22 @@ case "$cmd" in
         ;;
     request-restart)
         : > "$DATA/.restart_pending"
+        echo ok
+        ;;
+    net-restart-status)
+        if [ -f "$DATA/net_restart_status" ]; then
+            st=$(cat "$DATA/net_restart_status" 2>/dev/null)
+            printf '%s\n' "$st"
+            [ "$st" = "success" ] && rm -f "$DATA/net_restart_status"
+        fi
+        ;;
+    restart-now)
+        rm -f "$DATA/.restart_pending" "$DATA/.apply_pending" "$DATA/net_restart_status" "$DATA/net_restart_wait"
+        if command -v setsid >/dev/null 2>&1; then
+            setsid sh "$MODDIR/service-ctl.sh" restart </dev/null >/dev/null 2>&1 &
+        else
+            sh "$MODDIR/service-ctl.sh" restart </dev/null >/dev/null 2>&1 &
+        fi
         echo ok
         ;;
     get-rules)
@@ -613,7 +1142,7 @@ case "$cmd" in
             dns) printf '%s' "$v" > "$DATA/dns_safe" ;;
             *) echo "bad switch"; exit 1 ;;
         esac
-        : > "$DATA/.restart_pending"
+        apply_config_now
         echo ok
         ;;
     set-rules)
@@ -627,7 +1156,7 @@ case "$cmd" in
         printf '%s' "$cn" > "$RULE_CN_FILE"
         [ "$dns" = "1" ] || dns=0
         printf '%s' "$dns" > "$DATA/dns_safe"
-        : > "$DATA/.restart_pending"
+        apply_config_now
         echo ok
         ;;
     rule-test)
@@ -656,10 +1185,6 @@ case "$cmd" in
         app_list_write "$APP_PROXY_FILE" "$proxyb64" || { echo "invalid proxy app"; exit 1; }
         app_list_write "$APP_DIRECT_FILE" "$directb64" || { echo "invalid direct app"; exit 1; }
         app_list_write "$RULE_APPS_FILE" "$ruleb64" || { echo "invalid rule app"; exit 1; }
-        if [ -s "$RULE_APPS_FILE" ]; then
-            sed -n '1p' "$RULE_APPS_FILE" > "$RULE_APPS_FILE.$$"
-            mv -f "$RULE_APPS_FILE.$$" "$RULE_APPS_FILE"
-        fi
         if [ -n "$allb64" ]; then
             app_list_write "$ALL_APPS_FILE" "$allb64" || { echo "invalid all app"; exit 1; }
         fi
@@ -667,7 +1192,7 @@ case "$cmd" in
             cat "$APP_PROXY_FILE" 2>/dev/null
             cat "$RULE_APPS_FILE" 2>/dev/null
         } | awk 'NF && !seen[$0]++' > "$APPS_FILE"
-        : > "$DATA/.restart_pending"
+        apply_config_now
         echo ok
         ;;
     get-apps)
@@ -689,13 +1214,7 @@ case "$cmd" in
             done < "$f"
             mv -f "$tmp" "$f"
         done
-        if command -v setsid >/dev/null 2>&1; then
-            setsid sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1 &
-        elif [ -x /data/adb/ksu/bin/busybox ]; then
-            /data/adb/ksu/bin/busybox setsid sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1 &
-        else
-            sh "$MODDIR/service-ctl.sh" restart >/dev/null 2>&1 &
-        fi
+        apply_config_now
         echo ok
         ;;
     set-apps)
@@ -758,7 +1277,7 @@ case "$cmd" in
             exit 0
         fi
         rm -f "$backup"
-        : > "$DATA/.restart_pending"
+        apply_config_now
         echo "ok"
         ;;
     api)
@@ -848,6 +1367,71 @@ case "$cmd" in
         [ "$v" = "1" ] && echo "hotspot=1" || echo "hotspot=0"
         v=$(cat "$AUTO_SUB_FILE" 2>/dev/null)
         [ "$v" = "1" ] && echo "auto_sub=1" || echo "auto_sub=0"
+        v=$(cat "$AUTO_UPDATE_FILE" 2>/dev/null)
+        [ "$v" = "1" ] && echo "auto_update=1" || echo "auto_update=0"
+        v=$(cat "$IPV6_FILE" 2>/dev/null)
+        [ "$v" = "0" ] && echo "ipv6=0" || echo "ipv6=1"
+        v=$(cat "$AD_BLOCK_FILE" 2>/dev/null)
+        [ "$v" = "1" ] && echo "ad_block=1" || echo "ad_block=0"
+        v=$(cat "$POWER_SAVE_FILE" 2>/dev/null)
+        [ "$v" = "1" ] && echo "power_save=1" || echo "power_save=0"
+        v=$(cat "$TOLERANCE_FILE" 2>/dev/null)
+        case "$v" in 100|200) echo "tolerance=$v" ;; *) echo "tolerance=50" ;; esac
+        v=$(cat "$NEW_APP_POLICY_FILE" 2>/dev/null)
+        case "$v" in proxy|rule) echo "new_app_policy=$v" ;; *) echo "new_app_policy=direct" ;; esac
+        ;;
+    set-auto-update)
+        v=${2:-}
+        case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
+        printf '%s' "$v" > "$AUTO_UPDATE_FILE"
+        echo "ok"
+        ;;
+    set-ipv6)
+        v=${2:-}
+        case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
+        printf '%s' "$v" > "$IPV6_FILE"
+        : > "$DATA/.apply_pending"
+        echo "ok"
+        ;;
+    set-ad-block)
+        v=${2:-}
+        case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
+        printf '%s' "$v" > "$AD_BLOCK_FILE"
+        : > "$DATA/.apply_pending"
+        echo "ok"
+        ;;
+    set-tolerance)
+        v=${2:-}
+        case "$v" in 50|100|200) ;; *) echo "bad value"; exit 1 ;; esac
+        printf '%s' "$v" > "$TOLERANCE_FILE"
+        : > "$DATA/.apply_pending"
+        echo "ok"
+        ;;
+    set-power-save)
+        v=${2:-}
+        case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
+        printf '%s' "$v" > "$POWER_SAVE_FILE"
+        : > "$DATA/.apply_pending"
+        echo "ok"
+        ;;
+    set-new-app-policy)
+        v=${2:-}
+        case "$v" in direct|proxy|rule) ;; *) echo "bad value"; exit 1 ;; esac
+        printf '%s' "$v" > "$NEW_APP_POLICY_FILE"
+        echo "ok"
+        ;;
+    power-watch)
+        flag=$(cat "$POWER_SAVE_FILE" 2>/dev/null)
+        [ "$flag" = "1" ] || exit 0
+        st=0
+        dumpsys battery 2>/dev/null | grep -Eq '^[[:space:]]*(AC|USB|Wireless) powered: true' && st=1
+        lp=$(settings get global low_power 2>/dev/null)
+        [ "$lp" = "1" ] && st=1
+        prev=$(cat "$DATA/power_save_state" 2>/dev/null)
+        if [ "$st" != "$prev" ]; then
+            printf '%s' "$st" > "$DATA/power_save_state"
+            : > "$DATA/.apply_pending"
+        fi
         ;;
     set-net-auto)
         v=${2:-}
