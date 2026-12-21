@@ -181,7 +181,7 @@ watch_core() {
         sleep 8
         i=$((i + 1))
     done
-    if [ "$provider_ok" != "1" ]; then
+    if [ "$provider_ok" != "1" ] && net_ready; then
         echo "[$(date)] provider empty, wait 90s before restart" >> "$LOG"
         sleep 90
         [ -d "/proc/$target" ] || return 0
@@ -199,10 +199,14 @@ watch_core() {
     j=0
     while [ "$j" -lt 2 ]; do
         [ -d "/proc/$target" ] || return 0
-        if health_ok; then
-            fails=0
+        if net_ready; then
+            if health_ok; then
+                fails=0
+            else
+                fails=$((fails + 1))
+            fi
         else
-            fails=$((fails + 1))
+            fails=0
         fi
         j=$((j + 1))
         [ "$j" -lt 2 ] && sleep 8
@@ -219,10 +223,14 @@ watch_core() {
     while [ -d "/proc/$target" ]; do
         sleep 120
         [ -d "/proc/$target" ] || return 0
-        if health_ok; then
-            fails=0
+        if net_ready; then
+            if health_ok; then
+                fails=0
+            else
+                fails=$((fails + 1))
+            fi
         else
-            fails=$((fails + 1))
+            fails=0
         fi
         if [ "$fails" -ge 2 ]; then
             echo "[$(date)] health check failed twice, restart core" >> "$LOG"
@@ -294,7 +302,8 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
         rm -f "$DATA/net_restart_wait"
     fi
     wpid=""
-    wpid=""
+    watch_core "$mpid" &
+    wpid=$!
     net_watch "$mpid" &
     npid=$!
     sleep 2

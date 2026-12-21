@@ -110,12 +110,17 @@ kill_watcher() {
     rm -f "$DATA/apply-watch.pid"
 }
 
-kill_mihomo() {
+kill_cores() {
+    # 普通版与 eBPF 版共用模块 ID，升级/互转时必须同时清理两种内核，避免旧内核残留抢占端口/TUN
     if [ -n "$PGREP" ]; then
-        kill_pattern "$BIN" ""
+        kill_pattern "$MODDIR/bin/mihomo" ""
         kill_pattern "/tgproxy/bin/mihomo" ""
+        kill_pattern "$MODDIR/bin/sing-box" ""
+        kill_pattern "/tgproxy/bin/sing-box" ""
     fi
     kill_by_pidfile "$DATA/mihomo.pid" "bin/mihomo" ""
+    kill_by_pidfile "$DATA/sing-box.pid" "bin/sing-box" ""
+    rm -f "$DATA/mihomo.pid" "$DATA/sing-box.pid"
 }
 
 start_service() {
@@ -141,16 +146,16 @@ case "${1:-}" in
         kill_service_loops 1
         kill_watcher 1
         sleep 1
-        kill_mihomo
+        kill_cores
         ;;
     restart)
         # 重启时连旧的 service 循环（即使它是本次调用的祖先进程，比如由 apply-watch 触发）
         # 和旧 watcher 一起清掉，随后 service.sh 会重新拉起一个 watcher。
         kill_service_loops 0
         kill_watcher 0
-        kill_mihomo
+        kill_cores
         sleep 1
-        kill_mihomo
+        kill_cores
         sleep 1
         rm -rf "$DATA/service.lock"
         start_service

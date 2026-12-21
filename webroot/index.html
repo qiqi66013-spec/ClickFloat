@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="5.9.5">
+<meta name="ssq-version" content="5.9.6">
 <meta name="ssq-channel" content="normal">
 <style>
 :root {
@@ -814,7 +814,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 }
 
 /* 截图里这 6 个按钮 → 「管理订阅」同款玻璃样式（大小不变，不改字号/内边距） */
-#app #subRestartBtn, #app #refreshNodesBtn, #app #injectTgBtn, #app #appBtn, #app #ruleBtn, #app #openSettingsBtn {
+#app #subRestartBtn, #app #injectTgBtn, #app #appBtn, #app #ruleBtn, #app #openSettingsBtn {
   background: linear-gradient(160deg, rgba(255,255,255,calc(.42 + var(--btn-alpha,.55) * .5)), rgba(var(--btn-rgb),calc(.28 + var(--btn-alpha,.55) * .55))) !important;
   border-radius: 12px !important;
   font-weight: 700 !important;
@@ -860,7 +860,6 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   <section class="card" id="nodeCard">
     <div class="section-head">
       <h2>节点选择<span id="nodeCount" class="count"></span></h2>
-      <button id="refreshNodesBtn" class="green small" type="button">刷新节点</button>
     </div>
     <div id="current" class="current">当前节点：读取中…</div>
   </section>
@@ -1151,7 +1150,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     <div class="row">
       <button id="switchEditionBtn" class="green" type="button">切换到 eBPF 版</button>
     </div>
-    <div id="versionLabel" class="version-foot">SSQ：v5.8.5</div>
+    <div id="versionLabel" class="version-foot">SSQ：v5.9.6</div>
     </div>
   </div>
 
@@ -1509,7 +1508,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 
   function setBusy(v) {
     busy = v;
-    ["saveBtn", "refreshBtn", "refreshNodesBtn", "openSettingsBtn", "switchEditionBtn", "toleranceBtn", "subExportBtn", "subImportBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn", "connBtn", "toolBtn", "connRefreshBtn", "toolExportBtn", "toolImportBtn", "toolDiagBtn"].forEach(function (id) {
+    ["saveBtn", "refreshBtn", "openSettingsBtn", "switchEditionBtn", "toleranceBtn", "subExportBtn", "subImportBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn", "connBtn", "toolBtn", "connRefreshBtn", "toolExportBtn", "toolImportBtn", "toolDiagBtn"].forEach(function (id) {
       var b = el(id);
       if (b) b.disabled = v;
     });
@@ -1792,10 +1791,14 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     while (Date.now() - start < timeoutMs) {
       try {
         var ok = await loadState(true);
-        if (ok && latestGroup && latestGroup.all && latestGroup.all.length) return true;
+        if (ok && latestGroup && latestGroup.all && latestGroup.all.length) {
+          renderNodes();
+          return true;
+        }
       } catch (e) { }
       await sleep(700);
     }
+    try { renderNodes(); } catch (e) { }
     return false;
   }
 
@@ -2407,16 +2410,34 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       el("subModalMsg").textContent = "User-Agent 不能为空、不能包含换行/引号，且不超过 300 字符";
       return;
     }
+    var snap = await subSnapshot();
     setBusy(true);
     el("subModalMsg").textContent = "正在保存 UA 并更新订阅…";
     try {
       var r = await shell("set-sub-ua '" + b64url(ua) + "'");
       var out = (r.out || "").trim();
       if (out !== "ok") throw new Error(out || r.err || "保存失败");
-      scheduleApply();
       if (el("subError")) el("subError").textContent = "";
-      showBanner("UA 已保存，正在后台更新订阅…", "info");
+      var hasSub = !!(el("subUrl") && el("subUrl").value.trim());
+      var refreshed = false;
+      if (hasSub) {
+        el("subModalMsg").textContent = "UA 已保存，正在刷新订阅和节点…";
+        refreshed = await waitSubRefreshed(snap, 22000);
+        await loadState(true);
+        renderNodes();
+      }
       await loadSubUa();
+      await refreshSubList();
+      var total = (latestGroup && latestGroup.all && latestGroup.all.length) || 0;
+      if (hasSub && refreshed) {
+        if (el("subModalMsg")) el("subModalMsg").textContent = "UA 已保存，节点已刷新（共 " + total + " 个）";
+        showBanner("UA 已保存，订阅与节点已刷新", "ok");
+      } else if (hasSub) {
+        if (el("subModalMsg")) el("subModalMsg").textContent = "UA 已保存，节点正在后台刷新，稍后会自动显示";
+        showBanner("UA 已保存，正在后台更新订阅…", "info");
+      } else {
+        showBanner("UA 已保存", "ok");
+      }
     } catch (e) {
       el("subModalMsg").textContent = "保存 UA 失败：" + (e && e.message ? e.message : e);
       showBanner("保存 UA 失败：" + (e && e.message ? e.message : e), "error");
@@ -2425,6 +2446,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       setBusy(false);
     }
   }
+
 
   async function openSubModal() {
     if (busy) return;
@@ -2465,13 +2487,17 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
           var p = await apiGet("/providers/proxies/sub");
           if (p && p.updatedAt && String(p.updatedAt) !== snap.updatedAt) {
             await loadState(true);
+            renderNodes();
             return true;
           }
         }
         var ok = await loadState(true);
         if (ok && latestGroup && latestGroup.all && latestGroup.all.length) {
           var sig = latestGroup.all.join("\n");
-          if (sig && sig !== snap.sig) return true;
+          if (sig && sig !== snap.sig) {
+            renderNodes();
+            return true;
+          }
         }
         if (stage === 0 && Date.now() - start > 5000) {
           stage = 1;
@@ -2484,8 +2510,10 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       await sleep(800);
     }
     try { await loadState(true); } catch (e) { }
+    renderNodes();
     return false;
   }
+
 
   async function addSubFromModal() {
     if (busy) return;
@@ -2510,18 +2538,20 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       await loadSubUrl();
       if (el("subUrl")) el("subUrl").value = url;
       var refreshed = await waitSubRefreshed(snap, 22000);
-      if (refreshed && latestGroup && latestGroup.all) {
-        el("subModalMsg").textContent = "已添加并刷新，节点已更新（共 " + latestGroup.all.length + " 个）";
-      } else {
-        el("subModalMsg").textContent = "已添加并设为当前订阅，节点正在后台刷新，稍后会自动显示";
-      }
+      await loadState(true);
+      renderNodes();
+      var total = (latestGroup && latestGroup.all && latestGroup.all.length) || 0;
       await refreshSubList();
+      if (refreshed && total > 0) showBanner("订阅添加成功，节点已刷新（共 " + total + " 个）", "ok");
+      else showBanner("订阅已保存，节点正在后台刷新，稍后会自动显示", "info");
+      closeSubModal();
     } catch (e) {
       el("subModalMsg").textContent = "添加失败：" + (e && e.message ? e.message : e);
     } finally {
       setBusy(false);
     }
   }
+
 
   async function useSavedSub(url) {
     if (busy) return;
@@ -3109,13 +3139,16 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
       } catch (e) { }
       latestDelays = {};
       tested = false;
-      scheduleApply();
       if (el("subError")) el("subError").textContent = "";
       el("subModalMsg").textContent = "订阅已保存，正在刷新订阅和节点…";
-      var refreshed = await waitSubRefreshed(snap, 18000);
-      if (refreshed) el("subModalMsg").textContent = "订阅已保存，节点已更新";
+      var refreshed = await waitSubRefreshed(snap, 22000);
+      await loadState(true);
+      renderNodes();
+      var total = (latestGroup && latestGroup.all && latestGroup.all.length) || 0;
+      if (refreshed) el("subModalMsg").textContent = "订阅已保存，节点已更新（共 " + total + " 个）";
       await loadSubUrl();
       await refreshSubList();
+      if (refreshed) showBanner("订阅已保存，节点已刷新（共 " + total + " 个）", "ok");
       closeSubModal();
     } catch (e) {
       var msg = "保存失败：" + (e && e.message ? e.message : e);
@@ -3126,6 +3159,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     }
   }
 
+
   async function refreshSub() {
     if (busy) return;
     if (!el("subUrl").value.trim()) {
@@ -3135,16 +3169,27 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     }
     setBusy(true);
     el("subModalMsg").textContent = "正在重新下载订阅…";
+    var snap = await subSnapshot();
     latestDelays = {};
     tested = false;
     renderNodes();
     try {
       var r = await shell("refresh-sub");
       if ((r.out || "").trim() !== "ok") throw new Error((r.out || "").trim() || "刷新订阅失败");
-      scheduleApply();
       if (el("subError")) el("subError").textContent = "";
-      el("subModalMsg").textContent = "已提交更新，正在后台刷新订阅…";
-      showBanner("正在后台更新订阅…", "info");
+      el("subModalMsg").textContent = "订阅更新中，正在刷新节点…";
+      var refreshed = await waitSubRefreshed(snap, 22000);
+      if (!refreshed) {
+        try { await forceProviderUpdate(); } catch (e2) { }
+        refreshed = await waitSubRefreshed(snap, 10000);
+      }
+      await loadState(true);
+      renderNodes();
+      await refreshSubList();
+      var total = (latestGroup && latestGroup.all && latestGroup.all.length) || 0;
+      if (refreshed) showBanner("订阅已更新，节点已刷新（共 " + total + " 个）", "ok");
+      else showBanner("订阅已提交更新，节点稍后会自动显示", "info");
+      closeSubModal();
     } catch (e) {
       el("subModalMsg").textContent = "更新订阅失败：" + (e && e.message ? e.message : e);
       showBanner("更新订阅失败：" + (e && e.message ? e.message : e), "error");
@@ -3153,44 +3198,8 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     }
   }
 
-  async function refreshNodesNow() {
-    if (busy) return;
-    if (!el("subUrl").value.trim()) {
-      showRestartStatus("当前没有订阅，先去「管理订阅」添加订阅", false, true);
-      return;
-    }
-    var btn = el("refreshNodesBtn");
-    var old = btn ? btn.textContent : "刷新节点";
-    setBusy(true);
-    if (btn) { btn.disabled = true; btn.textContent = "刷新中…"; }
-    showRestartStatus("正在刷新订阅和节点…", false, false);
-    try {
-      var snap = await subSnapshot();
-      latestDelays = {};
-      tested = false;
-      var r = await shell("refresh-sub");
-      var out = (r.out || "").trim();
-      if (out !== "ok") throw new Error(out || r.err || "刷新订阅失败");
-      scheduleApply();
-      if (el("subError")) el("subError").textContent = "";
-      var refreshed = await waitSubRefreshed(snap, 22000);
-      if (!refreshed) {
-        try { await forceProviderUpdate(); } catch (e) { }
-        refreshed = await waitSubRefreshed(snap, 12000);
-      }
-      await loadState(true);
-      await refreshSubList();
-      var total = (latestGroup && latestGroup.all && latestGroup.all.length) || 0;
-      if (refreshed) showRestartStatus("刷新完成，节点已更新（共 " + total + " 个）", true, true);
-      else showRestartStatus("已提交刷新，节点稍后会自动更新", true, true);
-    } catch (e) {
-      showRestartStatus("刷新节点失败：" + (e && e.message ? e.message : e), false, true);
-    } finally {
-      if (btn) { btn.textContent = old || "刷新节点"; btn.disabled = false; }
-      setBusy(false);
-    }
-  }
 
+  var restartStatusTimer = null, restartStatusHide = null;
   var restartStatusTimer = null, restartStatusHide = null;
   function showRestartStatus(text, ok, autoFade) {
     var n = el("restartStatus");
@@ -3262,6 +3271,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
         if (ok) {
           await refreshSubList();
           await loadState(true);
+          renderNodes();
           return true;
         }
       } catch (e) { }
@@ -3812,7 +3822,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   function init() {
     try {
       var vm = document.querySelector('meta[name="ssq-version"]');
-      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.9.5");
+      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.9.6");
     } catch (e) { }
     loadThemeColors();
     if (el("bgColorBtn")) el("bgColorBtn").addEventListener("click", function () { el("bgImageInput").click(); });
@@ -3974,7 +3984,6 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
     el("testBtn").addEventListener("click", speedTest);
     el("saveBtn").addEventListener("click", saveSub);
     el("refreshBtn").addEventListener("click", refreshSub);
-    if (el("refreshNodesBtn")) el("refreshNodesBtn").addEventListener("click", refreshNodesNow);
     el("restartBtn").addEventListener("click", restartCore);
     if (el("logBtn")) el("logBtn").addEventListener("click", toggleLog);
     if (el("connBtn")) el("connBtn").addEventListener("click", openConnModal);

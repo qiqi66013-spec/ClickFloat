@@ -106,23 +106,22 @@ pgrep_f() {
 }
 
 kill_core() {
-    # 杀掉本模块启动的所有 mihomo 实例（不只 PID 文件里的那一个），
-    # 避免升级/切换后旧实例继续占着 7890/9095。
-    pids=$(pgrep_f "$MODDIR/bin/mihomo"; pgrep_f "/tgproxy/bin/mihomo")
+    # 杀掉本模块启动的所有 mihomo / sing-box 实例（切换版本或更新后不能留下旧内核）
+    pids=$(pgrep_f "$MODDIR/bin/mihomo"; pgrep_f "/tgproxy/bin/mihomo"; pgrep_f "$MODDIR/bin/sing-box"; pgrep_f "/tgproxy/bin/sing-box")
     if [ -n "$pids" ]; then
         for p in $pids; do
             [ -n "$p" ] && kill "$p" 2>/dev/null
         done
-        return 0
     fi
-    if [ -f "$PIDFILE" ]; then
-        pid=$(tr -dc '0-9' < "$PIDFILE" 2>/dev/null)
-        [ -n "$pid" ] && [ -d "/proc/$pid" ] || return 0
+    for pf in "$DATA/mihomo.pid" "$DATA/sing-box.pid"; do
+        [ -f "$pf" ] || continue
+        pid=$(tr -dc '0-9' < "$pf" 2>/dev/null)
+        [ -n "$pid" ] && [ -d "/proc/$pid" ] || continue
         cmdline=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
         case "$cmdline" in
-            *tgproxy/bin/mihomo*) kill "$pid" 2>/dev/null ;;
+            *tgproxy/bin/mihomo*|*tgproxy/bin/sing-box*) kill "$pid" 2>/dev/null ;;
         esac
-    fi
+    done
     return 0
 }
 
@@ -167,14 +166,15 @@ rebuild() {
 }
 
 current_channel() {
-    if [ -x "$MODDIR/bin/sing-box" ]; then
+    if grep -q '^name=.*eBPF' "$MODDIR/module.prop" 2>/dev/null; then
         echo ebpf
-    elif grep -q '^name=.*eBPF' "$MODDIR/module.prop" 2>/dev/null; then
+    elif [ -x "$MODDIR/bin/sing-box" ] && [ ! -x "$MODDIR/bin/mihomo" ]; then
         echo ebpf
     else
         echo normal
     fi
 }
+
 current_version() {
     v=$(grep '^version=' "$MODDIR/module.prop" 2>/dev/null | head -1 | cut -d= -f2 | tr -d '\r')
     echo "${v:-0.0.0}"
@@ -314,14 +314,30 @@ download_and_install() {
     fi
     rm -f "$z"
     if [ ! -s "$d/module.prop" ]; then rm -rf "$d"; echo "error 下载或解压失败"; return 1; fi
+    # 记录新包的文件清单，稍后清掉旧版本/另一版本留在模块目录里的文件
+    MAN="$DATA/.update.manifest.$$"
+    ( cd "$d" && find . -type f | sed 's|^\./||' ) > "$MAN" 2>/dev/null
     # 逐文件 mv 覆盖（当前脚本正在运行，mv 替换 inode 比 cp 覆盖安全）
     ( cd "$d" && for f in $(find . -type f | sed 's|^\./||'); do
           mkdir -p "$MODDIR/$(dirname "$f")" 2>/dev/null
           mv -f "$f" "$MODDIR/$f" 2>/dev/null || exit 1
       done ) || { rm -rf "$d"; echo "error 写入模块目录失败"; return 1; }
+    # 清理新包中已不存在的旧模块文件（普通版/eBPF 互转后不残留旧内核、旧页面和旧规则）
+    find "$MODDIR" -type f 2>/dev/null | while IFS= read -r oldf; do
+        rel=${oldf#$MODDIR/}
+        case "$rel" in
+            disable|remove|update|skip_mount|sepolicy.rule) continue ;;
+        esac
+        grep -Fxq "$rel" "$MAN" 2>/dev/null || rm -f "$oldf" 2>/dev/null
+    done
+    rm -f "$MAN"
     chmod 755 "$MODDIR/bin/mihomo" "$MODDIR/bin/sing-box" 2>/dev/null
     chmod 755 "$MODDIR"/*.sh 2>/dev/null
     rm -rf "$d"
+    # 升级/切换版本后自动清理旧数据，仅保留订阅相关文件
+    if [ -f "$MODDIR/cleanup-data.sh" ]; then
+        TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/cleanup-data.sh" >/dev/null 2>&1
+    fi
     echo "ok $ver"
     return 0
 }
@@ -884,7 +900,7 @@ case "$cmd" in
         [ -s "$CN_DOMAINS_FILE" ] && echo "cn_domains_exists=1" || echo "cn_domains_exists=0"
         echo "kernel=$(uname -r 2>/dev/null)"
         echo "selinux=$(getenforce 2>/dev/null)"
-        echo "other_vpn=$(ps -A 2>/dev/null | grep -Ei 'clash|sing-box|v2ray|xray|netproxy' | grep -v grep | head -3 | tr '\n' ';')"
+        echo "other_vpn=$(ps -A 2>/dev/null | grep -Ei 'clash|mihomo|sing-box|v2ray|xray|netproxy' | grep -v "$MODDIR/bin/" | grep -v '/tgproxy/bin/' | grep -v grep | head -3 | tr '\n' ';')"
         echo "sub_error=$(grep -E 'sub pull error|provider.*error|403 Forbidden|404 Not Found' "$DATA/core.log" 2>/dev/null | tail -1)"
         ;;
     set-auto-sub)
