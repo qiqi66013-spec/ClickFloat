@@ -1,3 +1,10 @@
+## v5.9.10 热修 patch 3
+
+- 修复 patch 2 引入的问题：`exclude-package`/`exclude-uid` 里未安装的兜底包名会让 mihomo 在 TUN 初始化时报 `package to exclude not found` 并卡住、不监听 9095 API；现已移除普通版 `exclude-package`/`exclude-uid` 与 eBPF `exclude_package`。
+- 保留电话保护有效部分：`build-config.sh` 按模式过滤各品牌电话/短信/IMS 包（不进入 `include-package`/`include_package`）、WebUI 写名单过滤 `strip_phone_file`、`apply-watch.sh` 启动清理 `tun_apps.txt`/`app_proxy.txt`/`rule_apps.txt` 并触发重建。
+- patch 3 首次生效自动重启一次（`.p3_restart_done` 标记）。
+- 普通版与 eBPF 版同步更新。
+
 ## v5.9.10 热修 patch 2
 
 - 修复其他用户升级新版后拨号未接通就自动结束/无法通话：`build-config.sh` 现在按模式匹配（不区分大小写，覆盖各品牌 `*dialer*`、`*phone*`、`*telecom*`、`*telephony*`、`*incallui*`、`*callservice*`、`*calllog*`、`*mms*`、`*ims*`、`*contacts*`、`*simapp*`、`*simtoolkit*`、`*volte*`、`*vonr*`、`com.android.stk`、`*voicemanager*`、`*aicall*`、`*newcall*` 等），把电话/短信/IMS 应用从普通版 TUN `include-package` 与 eBPF `include_package` 中强制剔除。

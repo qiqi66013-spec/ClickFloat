@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":2,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p2.zip","sha256":"6e74a2a0c74ef7c8235616885df8e644fd86ef6b94178c591f5043b8a1d86b9d","reload":1,"note":"修复电话秒断：全品牌电话IMS排除+exclude名单+名单清理"},
-  "ebpf": {"base":"5.9.10","patch":2,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p2.zip","sha256":"92473ab644581a973cda8564932bb200f29506929a05f8d122a0eaddbab4cc4b","reload":1,"note":"修复电话秒断：全品牌电话IMS排除+exclude名单+名单清理"}
+  "normal": {"base":"5.9.10","patch":3,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p3.zip","sha256":"11be94de82e4425f1ec391b52d0bf8421da267dcaee25103132ef4b19a0c54cf","reload":1,"note":"修复电话秒断(全品牌电话IMS包名过滤+名单清理)+移除导致卡死的exclude字段"},
+  "ebpf": {"base":"5.9.10","patch":3,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p3.zip","sha256":"ddf98a2b6fb15a8897f532c2edd7a0298c82a6ff3443e055ca9627232c789315","reload":1,"note":"修复电话秒断(全品牌电话IMS包名过滤+名单清理)+移除导致卡死的exclude字段"}
 }
