@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":0,"url":"","sha256":"","reload":0,"note":""},
-  "ebpf": {"base":"5.9.10","patch":0,"url":"","sha256":"","reload":0,"note":""}
+  "normal": {"base":"5.9.10","patch":1,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p1.zip","sha256":"26ae14db99a35eb7bed0cf2e7c4982d722b5ded7145626fc927905fce43e77cf","reload":1,"note":"修复App cgroup冻结/API守护巡检/WebUI自动重试"},
+  "ebpf": {"base":"5.9.10","patch":1,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p1.zip","sha256":"5637f174df482fa6ca03c143d4f021615ec80b1d8f3ae41cb3be3fdb1847ec28","reload":1,"note":"修复App cgroup冻结/API守护巡检/WebUI自动重试"}
 }
