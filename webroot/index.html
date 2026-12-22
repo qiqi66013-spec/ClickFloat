@@ -2116,7 +2116,8 @@ button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; 
     try { window.scrollTo(0, 0); } catch (e) { }
   }
 
-  var flagsState = { auto_update: "0", ipv6: "0", ad_block: "0", power_save: "0", tolerance: "50", new_app_policy: "direct", auto_sub: "0" };
+  var flagsState = { auto_update: "0", ipv6: "1", ad_block: "0", power_save: "0", tolerance: "50", new_app_policy: "direct", auto_sub: "0" };
+  var flagsEpoch = 0;
   function syncNewAppPolicyButtons() {
     var v = flagsState.new_app_policy;
     [["newAppDirectBtn", "direct"], ["newAppProxyBtn", "proxy"], ["newAppRuleBtn", "rule"]].forEach(function (p) {
@@ -2133,6 +2134,7 @@ button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; 
     b.setAttribute("data-target", cur === "ebpf" ? "normal" : "ebpf");
   }
   async function loadFlags() {
+    var __epoch = flagsEpoch;
     try {
       var r = await shell("get-flags");
       var map = {};
@@ -2140,8 +2142,9 @@ button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; 
         var m = /^([a-z_]+)=(.*)$/.exec(line.trim());
         if (m) map[m[1]] = m[2].trim();
       });
+      if (__epoch !== flagsEpoch) return;
       flagsState.auto_update = map.auto_update === "1" ? "1" : "0";
-      flagsState.ipv6 = map.ipv6 === "1" ? "1" : "0";
+      flagsState.ipv6 = map.ipv6 === "0" ? "0" : "1";
       flagsState.ad_block = map.ad_block === "1" ? "1" : "0";
       flagsState.power_save = map.power_save === "1" ? "1" : "0";
       flagsState.tolerance = (map.tolerance === "100" || map.tolerance === "200") ? map.tolerance : "50";
@@ -2229,6 +2232,35 @@ button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; 
   function openSettingsModal() {
     if (busy) return;
     el("settingsModal").classList.remove("hidden");
+    loadFlags();
+  }
+  function requestHotfixAuto() {
+    try { shell("request-hotfix"); } catch (e) { }
+    var tries = 0;
+    function poll() {
+      tries++;
+      shell("get-hotfix").then(function (r) {
+        var out = (r.out || "").trim();
+        var tm = /\bts=(\d+)/.exec(out);
+        var fresh = !!(tm && Math.abs(Math.floor(Date.now() / 1000) - Number(tm[1])) < 180);
+        if (fresh && out.indexOf("ok ") === 0) {
+          if (out.indexOf("ui=1") >= 0) {
+            var key = "ssq_hotfix_reloaded";
+            if (!window.sessionStorage || sessionStorage.getItem(key) !== out) {
+              try { sessionStorage.setItem(key, out); } catch (e2) { }
+              showRestartStatus("已自动热修，正在刷新界面…", true, true);
+              window.setTimeout(function () { if (window.location) window.location.reload(); }, 1200);
+              return;
+            }
+          } else {
+            showRestartStatus("已自动后台热修：" + out.replace(/^ok\s+/, ""), true, true);
+            return;
+          }
+        }
+        if (tries < 4) window.setTimeout(poll, 8000);
+      }, function () { if (tries < 4) window.setTimeout(poll, 8000); });
+    }
+    window.setTimeout(poll, 6000);
   }
   function closeSettingsModal() { el("settingsModal").classList.add("hidden"); }
   function openToleranceModal() {
@@ -4030,14 +4062,17 @@ button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; 
       var node = el(id);
       if (!node) return;
       node.addEventListener("change", async function () {
-        if (busy) { this.checked = !this.checked; return; }
-        var val = this.checked ? "1" : "0";
+        var box = this;
+        var val = box.checked ? "1" : "0";
+        flagsEpoch++;
         try {
           var rr = await shell(cmd + " " + val);
           if ((rr.out || "").trim() !== "ok") throw new Error((rr.out || "").trim() || "保存失败");
+          flagsEpoch++;
           if (after) after(val === "1");
         } catch (e) {
-          this.checked = !this.checked;
+          flagsEpoch++;
+          box.checked = !box.checked;
           showRestartStatus("保存失败：" + (e && e.message ? e.message : e), false, true);
         }
       });
@@ -4129,13 +4164,16 @@ button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; 
     applyNodeVisibility();
     showPage("main");
     loadFlags().then(function () { maybeAutoSwitchSub(); maybeAutoUpdate(); });
+    requestHotfixAuto();
     loadLanInfo();
     loadState(true);
     window.setTimeout(function () { if (!busy && !document.hidden) runDiagnose(false); }, 6000);
     window.setInterval(pollNetRestart, 30000);
     // 不再后台定时轮询：所有 root 命令串行执行，回到页面时才更新一次
     document.addEventListener("visibilitychange", function () {
-      if (document.hidden || busy || anyModalOpen()) return;
+      if (document.hidden) return;
+      loadFlags();
+      if (busy || anyModalOpen()) return;
       loadState(false);
       refreshConnectionStatus(false);
     });

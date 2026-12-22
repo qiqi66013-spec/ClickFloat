@@ -450,6 +450,195 @@ apply_config_now() {
 }
 
 
+
+# ===== 自动热修：打开 WebUI 或后台定时检查官网 hotfix.json，校验 SHA-256 后热替换 =====
+# 只替换白名单内的自有脚本/页面，绝不修改 module.prop（版本号不变）与 bin/*，
+# 失败自动回滚；备份放在 $DATA/hotfix-backup/。
+HOTFIX_MANIFEST_DEFAULT="https://qiqi66013-spec.github.io/ClickFloat/hotfix.json"
+hotfix_manifest_url() { echo "${TGPROXY_HOTFIX_MANIFEST:-$HOTFIX_MANIFEST_DEFAULT}"; }
+
+hf_fetch() {
+    hf_url="$1"; hf_out="$2"
+    rm -f "$hf_out" 2>/dev/null
+    case "$hf_url" in
+        http://127.0.0.1:*/*|http://localhost:*/*)
+            [ -n "${TGPROXY_HOTFIX_TEST:-}" ] || return 1
+            if [ -n "$BB" ]; then
+                "$BB" wget -q -T 15 -O "$hf_out" "$hf_url" >/dev/null 2>&1 && [ -s "$hf_out" ] && return 0
+            fi
+            return 1
+            ;;
+    esac
+    case "$hf_url" in https://*) ;; *) return 1 ;; esac
+    if [ -n "$BB" ]; then
+        if proxy_fetch "$hf_url" "$hf_out" && [ -s "$hf_out" ]; then return 0; fi
+        https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" "$BB" wget -q -T 15 -O "$hf_out" "$hf_url" >/dev/null 2>&1 && [ -s "$hf_out" ] && return 0
+        "$BB" wget -q -T 15 -O "$hf_out" "$hf_url" >/dev/null 2>&1 && [ -s "$hf_out" ] && return 0
+    fi
+    return 1
+}
+
+hf_json_str() { # $1=json-text $2=key
+    printf '%s' "$1" | sed -n 's/.*"'"$2"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1
+}
+hf_json_num() { # $1=json-text $2=key
+    printf '%s' "$1" | sed -n 's/.*"'"$2"'"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -1
+}
+hf_sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" 2>/dev/null | awk '{print $1}'; return 0; fi
+    if [ -n "$BB" ]; then "$BB" sha256sum "$1" 2>/dev/null | awk '{print $1}'; return 0; fi
+    return 1
+}
+hf_path_ok() { # 允许热替换的模块文件白名单（module.prop 与 bin/* 永不在内）
+    case "$1" in
+        webui.sh|build-config.sh|apply-watch.sh|service.sh|service-ctl.sh|cleanup-data.sh|legacy-clean.sh|config.template.yaml|cn-domains.txt|cn-domains.json|ad-domains.txt) return 0 ;;
+        webroot/index.html|webroot/icon.png|webroot/config.mmrl.json) return 0 ;;
+    esac
+    return 1
+}
+hf_log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$1" >> "$DATA/hotfix.log" 2>/dev/null; }
+hf_result() { printf '%s' "$1" > "$DATA/hotfix_result" 2>/dev/null; }
+hf_applied_patch() {
+    hs=$(cat "$DATA/hotfix_state" 2>/dev/null | tr -d '\r\n')
+    ap=${hs##*:}
+    case "$ap" in ''|*[!0-9]*) ap=0 ;; esac
+    echo "$ap"
+}
+hf_done() {
+    hf_result "$1"
+    rmdir "$DATA/.hotfix.lock" 2>/dev/null
+    rm -rf "$DATA/.hotfix.dir.$$" "$DATA/.hotfix.zip" "$DATA/.hotfix.manifest.$$" 2>/dev/null
+}
+
+hotfix_run() { # $1=force 可选
+    hfl="$DATA/.hotfix.lock"
+    if ! mkdir "$hfl" 2>/dev/null; then
+        age=$(($(date +%s) - $(stat -c %Y "$hfl" 2>/dev/null || echo 0)))
+        if [ "$age" -ge 600 ]; then rm -rf "$hfl"; mkdir "$hfl" 2>/dev/null || return 0; else return 0; fi
+    fi
+    now=$(date +%s 2>/dev/null); case "$now" in ''|*[!0-9]*) now=0 ;; esac
+    last=$(cat "$DATA/hotfix_last" 2>/dev/null | tr -dc '0-9')
+    if [ "${1:-}" != "force" ] && [ -n "$last" ] && [ "$now" -gt 0 ] && [ $((now - last)) -lt 600 ]; then
+        hf_done "$(cat "$DATA/hotfix_result" 2>/dev/null || echo none)"
+        return 0
+    fi
+    [ "$now" -gt 0 ] && printf '%s' "$now" > "$DATA/hotfix_last" 2>/dev/null
+    ch=$(current_channel); cur=$(current_version)
+    man="$DATA/.hotfix.manifest.$$"
+    if ! hf_fetch "$(hotfix_manifest_url)" "$man"; then
+        hf_log "manifest fetch failed ($ch $cur)"; hf_done "error manifest"; return 0
+    fi
+    obj=$(tr -d '\r' < "$man" | grep -E "^[[:space:]]*\"$ch\"[[:space:]]*:" | head -1)
+    if [ -z "$obj" ]; then hf_log "no channel entry ($ch)"; hf_done "none $cur"; return 0; fi
+    base=$(hf_json_str "$obj" base)
+    patch=$(hf_json_num "$obj" patch)
+    url=$(hf_json_str "$obj" url)
+    sha=$(hf_json_str "$obj" sha256)
+    reload=$(hf_json_num "$obj" reload)
+    note=$(hf_json_str "$obj" note)
+    case "$patch" in ''|*[!0-9]*) patch=0 ;; esac
+    if [ "$base" != "$cur" ]; then hf_log "manifest base $base != $cur"; hf_done "none $cur"; return 0; fi
+    if [ "$patch" -lt 1 ]; then hf_done "latest $cur"; return 0; fi
+    ap=$(hf_applied_patch)
+    if [ "$patch" -le "$ap" ]; then hf_done "latest $cur p$ap"; return 0; fi
+    case "$url" in
+        https://qiqi66013-spec.github.io/ClickFloat/*) ;;
+        http://127.0.0.1:*/*|http://localhost:*/*) [ -n "${TGPROXY_HOTFIX_TEST:-}" ] || { hf_log "bad url"; hf_done "error url"; return 0; } ;;
+        *) hf_log "bad url $url"; hf_done "error url"; return 0 ;;
+    esac
+    case "$sha" in *[!0-9a-f]*|'') hf_log "bad sha"; hf_done "error sha"; return 0 ;; esac
+    if [ ${#sha} -ne 64 ]; then hf_log "bad sha length"; hf_done "error sha"; return 0; fi
+    z="$DATA/.hotfix.zip"
+    if ! hf_fetch "$url" "$z"; then hf_log "patch download failed p$patch"; hf_done "error download p$patch"; return 0; fi
+    zsize=$(wc -c < "$z" 2>/dev/null | tr -dc '0-9'); case "$zsize" in ''|*[!0-9]*) zsize=0 ;; esac
+    if [ "$zsize" -le 0 ] || [ "$zsize" -gt 8388608 ]; then hf_log "zip size bad $zsize"; hf_done "error size p$patch"; return 0; fi
+    got=$(hf_sha256 "$z")
+    if [ "$got" != "$sha" ]; then hf_log "sha mismatch p$patch got $got"; hf_done "error sha p$patch"; return 0; fi
+    d="$DATA/.hotfix.dir.$$"
+    rm -rf "$d"; mkdir -p "$d" || { hf_done "error tmpdir"; return 0; }
+    if [ -z "$BB" ] || ! "$BB" unzip -o -q "$z" -d "$d" >/dev/null 2>&1; then
+        hf_log "unzip failed p$patch"; hf_done "error unzip p$patch"; return 0
+    fi
+    bad=0
+    [ -n "$(find "$d" -type l 2>/dev/null)" ] && bad=1
+    filelist="$d/.filelist"
+    ( cd "$d" && find . -type f 2>/dev/null | sed 's|^\./||' | grep -v '^\.filelist$' ) > "$filelist" 2>/dev/null
+    count=$(wc -l < "$filelist" 2>/dev/null | tr -dc '0-9'); case "$count" in ''|*[!0-9]*) count=0 ;; esac
+    if [ "$count" -lt 1 ] || [ "$count" -gt 40 ]; then bad=1; fi
+    if [ "$bad" = "0" ]; then
+        while IFS= read -r rel; do
+            [ -n "$rel" ] || continue
+            case "$rel" in *..*|/*|*'\\'*|*' '*|*$'\t'*|*$'\r'*) bad=1; break ;; esac
+            hf_path_ok "$rel" || { bad=1; break; }
+            fsize=$(wc -c < "$d/$rel" 2>/dev/null | tr -dc '0-9'); case "$fsize" in ''|*[!0-9]*) fsize=0 ;; esac
+            if [ "$fsize" -le 0 ] || [ "$fsize" -gt 2097152 ]; then bad=1; break; fi
+        done < "$filelist"
+    fi
+    if [ "$bad" = "0" ] && [ -f "$d/webui.sh" ]; then sh -n "$d/webui.sh" >/dev/null 2>&1 || bad=1; fi
+    if [ "$bad" = "0" ] && [ -f "$d/build-config.sh" ]; then sh -n "$d/build-config.sh" >/dev/null 2>&1 || bad=1; fi
+    if [ "$bad" = "0" ] && [ -f "$d/webroot/index.html" ]; then grep -q '</html>' "$d/webroot/index.html" 2>/dev/null || bad=1; fi
+    if [ "$bad" = "1" ]; then hf_log "invalid patch p$patch"; hf_done "error invalid p$patch"; return 0; fi
+    # 备份将覆盖的文件；记录本次新增文件，失败时精确回滚
+    bk="$DATA/hotfix-backup/${cur}-p${patch}"
+    rm -rf "$bk"; mkdir -p "$bk/files" "$bk/new" 2>/dev/null
+    cp -f "$filelist" "$bk/filelist" 2>/dev/null
+    while IFS= read -r rel; do
+        [ -n "$rel" ] || continue
+        if [ -f "$MODDIR/$rel" ]; then
+            mkdir -p "$bk/files/$(dirname "$rel")" 2>/dev/null
+            cp -f "$MODDIR/$rel" "$bk/files/$rel" 2>/dev/null || { bad=1; break; }
+        else
+            printf '%s\n' "$rel" >> "$bk/new/list"
+        fi
+    done < "$filelist"
+    if [ "$bad" = "0" ]; then
+        while IFS= read -r rel; do
+            [ -n "$rel" ] || continue
+            mkdir -p "$MODDIR/$(dirname "$rel")" 2>/dev/null
+            if ! cp -f "$d/$rel" "$MODDIR/.hf_new.$$" 2>/dev/null || ! mv -f "$MODDIR/.hf_new.$$" "$MODDIR/$rel" 2>/dev/null; then
+                bad=1; break
+            fi
+            case "$rel" in *.sh) chmod 755 "$MODDIR/$rel" 2>/dev/null ;; esac
+        done < "$filelist"
+    fi
+    if [ "$bad" = "1" ]; then
+        rm -f "$MODDIR/.hf_new.$$" 2>/dev/null
+        if [ -f "$bk/filelist" ]; then
+            while IFS= read -r rel; do
+                [ -n "$rel" ] || continue
+                if [ -f "$bk/files/$rel" ]; then cp -f "$bk/files/$rel" "$MODDIR/$rel" 2>/dev/null; fi
+            done < "$bk/filelist"
+        fi
+        if [ -f "$bk/new/list" ]; then while IFS= read -r rel; do rm -f "$MODDIR/$rel" 2>/dev/null; done < "$bk/new/list"; fi
+        hf_log "apply failed, rolled back p$patch"; hf_done "error apply p$patch"; return 0
+    fi
+    printf '%s:%s' "$cur" "$patch" > "$DATA/hotfix_state" 2>/dev/null
+    ui=0
+    while IFS= read -r rel; do [ "$rel" = "webroot/index.html" ] && ui=1; done < "$filelist"
+    hf_log "applied $cur p$patch files=$count ui=$ui reload=${reload:-0} note=$note"
+    if [ "${reload:-0}" = "1" ] || [ -f "$d/build-config.sh" ] || [ -f "$d/config.template.yaml" ] || [ -f "$d/service.sh" ]; then
+        if [ -s "$SUBURL_FILE" ] && rebuild; then
+            if ! try_mihomo_reload; then restart_service; fi
+        fi
+    fi
+    hf_done "ok $cur p$patch ui=$ui ts=$(date +%s 2>/dev/null) note=$note"
+}
+
+hotfix_rollback() {
+    cur=$(current_version); ap=$(hf_applied_patch)
+    if [ "$ap" -lt 1 ]; then echo "no hotfix"; return 0; fi
+    bk="$DATA/hotfix-backup/${cur}-p${ap}"
+    if [ ! -f "$bk/filelist" ]; then echo "no backup"; return 0; fi
+    while IFS= read -r rel; do
+        [ -n "$rel" ] || continue
+        if [ -f "$bk/files/$rel" ]; then cp -f "$bk/files/$rel" "$MODDIR/$rel" 2>/dev/null; fi
+    done < "$bk/filelist"
+    if [ -f "$bk/new/list" ]; then while IFS= read -r rel; do rm -f "$MODDIR/$rel" 2>/dev/null; done < "$bk/new/list"; fi
+    if [ "$ap" -le 1 ]; then rm -f "$DATA/hotfix_state"; else printf '%s:%s' "$cur" "$((ap - 1))" > "$DATA/hotfix_state"; fi
+    echo "ok rolled back"
+    return 0
+}
+
 app_list_write() {
     outfile="$1"; b64="$2"; tmp="$outfile.$$"; valid="$outfile.valid.$$"
     : > "$valid"
@@ -1359,6 +1548,26 @@ case "$cmd" in
     log)
         tail -n 80 "$DATA/core.log" 2>/dev/null
         ;;
+    hotfix-run)
+        hotfix_run "${2:-}"
+        echo "ok"
+        ;;
+    request-hotfix)
+        mkdir -p "$DATA" 2>/dev/null
+        : > "$DATA/.hotfix_pending"
+        echo "ok"
+        ;;
+    get-hotfix)
+        if [ -s "$DATA/hotfix_result" ]; then cat "$DATA/hotfix_result"; else echo "none"; fi
+        ;;
+    hotfix-status)
+        printf 'channel=%s version=%s patch=%s\n' "$(current_channel)" "$(current_version)" "$(hf_applied_patch)"
+        [ -s "$DATA/hotfix_result" ] && printf 'last=%s\n' "$(cat "$DATA/hotfix_result" 2>/dev/null)"
+        [ -s "$DATA/hotfix.log" ] && tail -n 5 "$DATA/hotfix.log"
+        ;;
+    hotfix-rollback)
+        hotfix_rollback
+        ;;
     get-flags)
         v=$(cat "$NET_AUTO_FILE" 2>/dev/null)
         case "$v" in 0) echo "net_auto=0" ;; *) echo "net_auto=1" ;; esac
@@ -1368,8 +1577,8 @@ case "$cmd" in
         [ "$v" = "1" ] && echo "auto_sub=1" || echo "auto_sub=0"
         v=$(cat "$AUTO_UPDATE_FILE" 2>/dev/null)
         [ "$v" = "1" ] && echo "auto_update=1" || echo "auto_update=0"
-        v=$(cat "$IPV6_FILE" 2>/dev/null)
-        [ "$v" = "1" ] && echo "ipv6=1" || echo "ipv6=0"
+        v=$(cat "$IPV6_FILE" 2>/dev/null | tr -d '\r\n')
+        [ "$v" = "0" ] && echo "ipv6=0" || echo "ipv6=1"
         v=$(cat "$AD_BLOCK_FILE" 2>/dev/null)
         [ "$v" = "1" ] && echo "ad_block=1" || echo "ad_block=0"
         v=$(cat "$POWER_SAVE_FILE" 2>/dev/null)
@@ -1388,7 +1597,18 @@ case "$cmd" in
     set-ipv6)
         v=${2:-}
         case "$v" in 0|1) ;; *) echo "bad value"; exit 1 ;; esac
-        printf '%s' "$v" > "$IPV6_FILE"
+        mkdir -p "$DATA" 2>/dev/null
+        tmp="$IPV6_FILE.tmp.$$"
+        if printf '%s\n' "$v" > "$tmp" 2>/dev/null && mv -f "$tmp" "$IPV6_FILE" 2>/dev/null; then
+            if [ "$(cat "$IPV6_FILE" 2>/dev/null | tr -d '\r\n')" != "$v" ]; then
+                printf '%s\n' "$v" > "$IPV6_FILE" 2>/dev/null
+            fi
+        else
+            rm -f "$tmp" 2>/dev/null
+            echo "write failed"
+            exit 1
+        fi
+        if [ "$(cat "$IPV6_FILE" 2>/dev/null | tr -d '\r\n')" != "$v" ]; then echo "write failed"; exit 1; fi
         : > "$DATA/.apply_pending"
         echo "ok"
         ;;

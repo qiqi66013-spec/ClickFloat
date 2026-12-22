@@ -37,6 +37,7 @@ fi
 echo "$$" > "$PIDFILE" 2>/dev/null
 WATCH_STAMP=$(stat -c %Y "$MODDIR/apply-watch.sh" 2>/dev/null)
 pw_tick=0
+hf_tick=870
 while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
     cur_stamp=$(stat -c %Y "$MODDIR/apply-watch.sh" 2>/dev/null)
     if [ -n "$cur_stamp" ] && [ "$cur_stamp" != "$WATCH_STAMP" ]; then
@@ -72,6 +73,12 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
         sleep 1
         continue
     fi
+    if [ -f "$DATA/.hotfix_pending" ]; then
+        rm -f "$DATA/.hotfix_pending"
+        ( TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" hotfix-run >/dev/null 2>&1 ) &
+        sleep 1
+        continue
+    fi
     if [ -f "$DATA/.autoupd_pending" ]; then
         rm -f "$DATA/.autoupd_pending"
         TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" do-auto-update >/dev/null 2>&1
@@ -88,6 +95,11 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
     if [ "$pw_tick" -ge 15 ]; then
         pw_tick=0
         TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" power-watch >/dev/null 2>&1
+    fi
+    hf_tick=$((hf_tick + 1))
+    if [ "$hf_tick" -ge 900 ]; then
+        hf_tick=0
+        ( TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" hotfix-run >/dev/null 2>&1 ) &
     fi
     sleep 2
 done

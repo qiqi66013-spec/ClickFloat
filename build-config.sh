@@ -59,8 +59,9 @@ if [ "$HOTSPOT" = "1" ]; then
 fi
 DNS_SAFE=$(cat "$DATA/dns_safe" 2>/dev/null)
 case "$DNS_SAFE" in 0) DNS_NAMESERVERS="[223.5.5.5, 119.29.29.29, 223.6.6.6]" ;; *) DNS_NAMESERVERS="['https://1.1.1.1/dns-query#DNS', 'https://8.8.8.8/dns-query#DNS', 223.5.5.5]" ;; esac
-IPV6_ON=$(cat "$DATA/ipv6_enable" 2>/dev/null)
-case "$IPV6_ON" in 1) IPV6_VAL="true" ;; *) IPV6_VAL="false" ;; esac
+IPV6_ON=$(cat "$DATA/ipv6_enable" 2>/dev/null | tr -d '\r\n')
+# 缺失时默认开启（与 5.9.5 一致），避免开关文件丢失后 IPv6 被悄悄关掉
+case "$IPV6_ON" in 0) IPV6_VAL="false" ;; *) IPV6_VAL="true" ;; esac
 TOL=$(cat "$DATA/tolerance" 2>/dev/null)
 case "$TOL" in 50|100|200) ;; *) TOL=50 ;; esac
 TEST_INTERVAL=300
@@ -152,6 +153,8 @@ if [ "$HOTSPOT" = "1" ]; then
 fi
 
 # 勾选了应用就追加 root TUN 段，只路由这些应用的流量
+# 电话/短信/IMS 相关应用永远不进入 TUN 名单，避免影响通话
+    PHONE_DENY=" com.android.contacts com.android.phone com.android.server.telecom com.android.incallui com.android.mms com.android.mms.service com.android.providers.telephony com.android.calllogbackup com.android.simappdialog com.android.dialer com.google.android.dialer com.mediatek.ims com.mediatek.telephony com.mediatek.MtkTelephonyServiceResOverlay com.oplus.ovoicemanager com.oplus.ovoicemanager.wakeup com.oplus.aicall com.os.callservice com.newcall "
 if [ -s "$APPS_FILE" ]; then
     LIST_TMP="$DATA/.tun_packages.$$"
     : > "$LIST_TMP"
@@ -161,6 +164,7 @@ if [ -s "$APPS_FILE" ]; then
         case "$pkg" in
             *[!A-Za-z0-9._]*) continue ;;
         esac
+        case "$PHONE_DENY" in *" $pkg "*) continue ;; esac
         printf '    - %s\n' "$pkg" >> "$LIST_TMP"
     done < "$APPS_FILE"
     if [ -s "$LIST_TMP" ]; then
