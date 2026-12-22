@@ -1,4 +1,4 @@
-## v5.9.9
+## v5.9.10
 
 - 新增自动后台热修：WebUI 初始化与后台 watcher 定时（约 30 分钟一次）检查官网 `hotfix.json`；命中当前版本（base=版本号，patch 大于已应用值）时通过本地代理下载补丁包，校验 SHA-256，只允许替换白名单内的自有脚本/模板/页面（`module.prop`、`bin/*` 永不替换），先备份再原子替换，失败自动回滚；不改模块版本号，记录 `hotfix_state`，需要时自动重载内核；WebUI 热修页面后自动刷新一次。
 - 修复 IPv6 开关打开后退出软件又变回关闭：`ipv6_enable` 缺失时沿用 5.9.5 语义默认开启（普通版 `ipv6: true`、eBPF `dns.strategy: prefer_ipv4`，`get-flags` 同步）；`set-ipv6` 改为临时文件 + mv 原子写入并回读校验；WebUI 开关写入期间不再因 busy 被弹回，旧的 `loadFlags` 响应不会覆盖刚切换的状态，重新打开设置/回到页面会刷新开关状态。
