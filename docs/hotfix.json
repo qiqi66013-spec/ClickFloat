@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":1,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p1.zip","sha256":"26ae14db99a35eb7bed0cf2e7c4982d722b5ded7145626fc927905fce43e77cf","reload":1,"note":"修复App cgroup冻结/API守护巡检/WebUI自动重试"},
-  "ebpf": {"base":"5.9.10","patch":1,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p1.zip","sha256":"5637f174df482fa6ca03c143d4f021615ec80b1d8f3ae41cb3be3fdb1847ec28","reload":1,"note":"修复App cgroup冻结/API守护巡检/WebUI自动重试"}
+  "normal": {"base":"5.9.10","patch":2,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p2.zip","sha256":"6e74a2a0c74ef7c8235616885df8e644fd86ef6b94178c591f5043b8a1d86b9d","reload":1,"note":"修复电话秒断：全品牌电话IMS排除+exclude名单+名单清理"},
+  "ebpf": {"base":"5.9.10","patch":2,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p2.zip","sha256":"92473ab644581a973cda8564932bb200f29506929a05f8d122a0eaddbab4cc4b","reload":1,"note":"修复电话秒断：全品牌电话IMS排除+exclude名单+名单清理"}
 }

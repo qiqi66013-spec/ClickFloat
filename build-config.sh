@@ -14,6 +14,44 @@ CFG="$DATA/config.yaml"
 
 mkdir -p "$DATA" || exit 1
 
+# 电话/短信/IMS 相关包判断（不区分大小写，覆盖各品牌包名）
+phone_pkg_match() {
+    case "$(printf '%s' "$1" | tr 'A-Z' 'a-z')" in
+        *dialer*|*.phone|*phone.*|com.android.phone|*telecom*|*telephony*|*incallui*|*callservice*|*calllog*|*mms*|*simapp*|*simtoolkit*|*volte*|*vonr*|*contacts*|*ims*|com.android.stk|*ovoicemanager*|*aicall*|*newcall*|*phonenoareainquire*) return 0 ;;
+    esac
+    return 1
+}
+# 扫描已安装包 + 固定兜底名单，生成电话/短信/IMS 的 exclude 列表
+collect_phone_exclude() { # $1=txt: "    - pkg"；$1=json: "pkg","pkg"
+    _mode="$1"
+    {
+        if command -v pm >/dev/null 2>&1; then
+            pm list packages 2>/dev/null | sed 's/^package://'
+        fi
+        printf '%s\n' \
+            com.android.phone com.android.contacts com.android.server.telecom com.android.incallui \
+            com.android.mms com.android.mms.service com.android.providers.telephony com.android.calllogbackup \
+            com.android.simappdialog com.android.dialer com.google.android.dialer com.android.stk \
+            com.android.ims com.android.ims.rcsservice org.codeaurora.ims com.mediatek.ims com.mediatek.telephony \
+            com.oplus.ims com.oplus.ovoicemanager com.oplus.ovoicemanager.wakeup com.oplus.aicall com.oplus.phonenoareainquire \
+            com.os.callservice com.newcall com.samsung.android.dialer com.samsung.android.ims com.huawei.ims com.miui.ims
+    } | tr -d '\r' | awk 'NF' | sort -u | {
+        _first=1
+        while IFS= read -r _p; do
+            phone_pkg_match "$_p" || continue
+            case "$_p" in *[!A-Za-z0-9._]*) continue ;; esac
+            if [ "$_mode" = "json" ]; then
+                [ "$_first" = "1" ] || printf ','
+                printf '"%s"' "$_p"
+                _first=0
+            else
+                printf '    - %s\n' "$_p"
+            fi
+        done
+        [ "$_mode" = "json" ] && printf '\n'
+    }
+}
+
 if [ ! -s "$SUBURL_FILE" ]; then
     echo "no subscription url" >&2
     exit 1
@@ -155,6 +193,7 @@ fi
 # 勾选了应用就追加 root TUN 段，只路由这些应用的流量
 # 电话/短信/IMS 相关应用永远不进入 TUN 名单，避免影响通话
     PHONE_DENY=" com.android.contacts com.android.phone com.android.server.telecom com.android.incallui com.android.mms com.android.mms.service com.android.providers.telephony com.android.calllogbackup com.android.simappdialog com.android.dialer com.google.android.dialer com.mediatek.ims com.mediatek.telephony com.mediatek.MtkTelephonyServiceResOverlay com.oplus.ovoicemanager com.oplus.ovoicemanager.wakeup com.oplus.aicall com.os.callservice com.newcall "
+PHONE_EX_BLOCK=$(collect_phone_exclude txt 2>/dev/null)
 if [ -s "$APPS_FILE" ]; then
     LIST_TMP="$DATA/.tun_packages.$$"
     : > "$LIST_TMP"
@@ -165,6 +204,7 @@ if [ -s "$APPS_FILE" ]; then
             *[!A-Za-z0-9._]*) continue ;;
         esac
         case "$PHONE_DENY" in *" $pkg "*) continue ;; esac
+        phone_pkg_match "$pkg" && continue
         printf '    - %s\n' "$pkg" >> "$LIST_TMP"
     done < "$APPS_FILE"
     if [ -s "$LIST_TMP" ]; then
@@ -182,6 +222,12 @@ if [ -s "$APPS_FILE" ]; then
             printf '    - 0\n'
             printf '  include-package:\n'
             cat "$LIST_TMP"
+            if [ -n "$PHONE_EX_BLOCK" ]; then
+                printf '  exclude-package:\n'
+                printf '%s\n' "$PHONE_EX_BLOCK"
+            fi
+            printf '  exclude-uid:\n'
+            printf '    - 1001\n'
         } >> "$TMP"
     fi
     rm -f "$LIST_TMP"

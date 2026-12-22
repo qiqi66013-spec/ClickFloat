@@ -1,3 +1,11 @@
+## v5.9.10 热修 patch 2
+
+- 修复其他用户升级新版后拨号未接通就自动结束/无法通话：`build-config.sh` 现在按模式匹配（不区分大小写，覆盖各品牌 `*dialer*`、`*phone*`、`*telecom*`、`*telephony*`、`*incallui*`、`*callservice*`、`*calllog*`、`*mms*`、`*ims*`、`*contacts*`、`*simapp*`、`*simtoolkit*`、`*volte*`、`*vonr*`、`com.android.stk`、`*voicemanager*`、`*aicall*`、`*newcall*` 等），把电话/短信/IMS 应用从普通版 TUN `include-package` 与 eBPF `include_package` 中强制剔除。
+- 双重保险：普通版 TUN 动态输出本机已安装电话/IMS 包的 `exclude-package` 并加 `exclude-uid: [1001]`；eBPF `ebpf` 入站动态输出 `exclude_package`（两版内核二进制均支持这些字段）。
+- WebUI 保存应用名单/模式时自动剔除电话类包；`apply-watch.sh` 启动时清理 `tun_apps.txt`、`app_proxy.txt`、`rule_apps.txt` 中已存在的电话类包并触发重建。
+- patch 2 首次生效时自动重启一次服务，确保新名单立即加载。
+- 普通版与 eBPF 版同步更新。
+
 ## v5.9.10 热修 patch 1
 
 - 修复锁屏/后台数小时后代理失联：`escape_app_cgroup` 真正脱离 Android v1 App cgroup（`/dev/memcg`、`/dev/cpuset`、`/dev/cpuctl`、`/dev/blkio`、`/dev/freezer`）与 v2，并设置 `oom_score_adj=-1000`；service/watcher/内核不再被 ColorOS 当 App 后台冻结或回收。

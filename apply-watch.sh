@@ -43,6 +43,40 @@ if ! grep -q '/apps/' "/proc/$$/cgroup" 2>/dev/null; then
         echo "[$(date)] hotfix: core still in app cgroup, request service restart" >> "$DATA/core.log" 2>/dev/null
     fi
 fi
+# 电话保护：清理名单里已有的电话/短信/IMS 包（覆盖各品牌包名）
+strip_phone_list() {
+    sf="$1"
+    [ -f "$sf" ] || return 1
+    stmp="$sf.ph.$$"
+    : > "$stmp" 2>/dev/null || return 1
+    while IFS= read -r sp; do
+        sp=$(printf '%s' "$sp" | tr -d '\r')
+        [ -n "$sp" ] || continue
+        case "$(printf '%s' "$sp" | tr 'A-Z' 'a-z')" in
+            *dialer*|*.phone|*phone.*|com.android.phone|*telecom*|*telephony*|*incallui*|*callservice*|*calllog*|*mms*|*simapp*|*simtoolkit*|*volte*|*vonr*|*contacts*|*ims*|com.android.stk|*ovoicemanager*|*aicall*|*newcall*|*phonenoareainquire*) continue ;;
+        esac
+        printf '%s\n' "$sp" >> "$stmp"
+    done < "$sf"
+    if ! cmp -s "$sf" "$stmp" 2>/dev/null; then
+        mv -f "$stmp" "$sf" 2>/dev/null
+        return 0
+    fi
+    rm -f "$stmp" 2>/dev/null
+    return 1
+}
+__phone_changed=0
+strip_phone_list "$DATA/tun_apps.txt" && __phone_changed=1
+strip_phone_list "$DATA/app_proxy.txt"
+strip_phone_list "$DATA/rule_apps.txt"
+if [ "$__phone_changed" = "1" ]; then
+    : > "$DATA/.apply_pending"
+    echo "[$(date)] phone-protect: cleaned telephony packages from tun_apps" >> "$DATA/core.log" 2>/dev/null
+fi
+# patch 2 首次运行：强制重启一次，确保按新名单重建后的配置立即生效
+if [ "$(cat "$DATA/hotfix_state" 2>/dev/null | tr -d '\r\n')" = "5.9.10:2" ] && [ ! -f "$DATA/.p2_restart_done" ]; then
+    : > "$DATA/.p2_restart_done"
+    : > "$DATA/.restart_pending"
+fi
 WATCH_STAMP=$(stat -c %Y "$MODDIR/apply-watch.sh" 2>/dev/null)
 pw_tick=0
 hf_tick=870
