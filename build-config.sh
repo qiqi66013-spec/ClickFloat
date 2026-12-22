@@ -31,6 +31,10 @@ json_escape() {
 JURL=$(json_escape "$URL")
 JUA=$(json_escape "$SUB_UA")
 
+# 电话/短信/IMS 相关应用永远不进入 eBPF 名单，避免影响通话
+PHONE_DENY=" com.android.contacts com.android.phone com.android.server.telecom com.android.incallui com.android.mms com.android.mms.service com.android.providers.telephony com.android.calllogbackup com.android.simappdialog com.android.dialer com.google.android.dialer com.mediatek.ims com.mediatek.telephony com.mediatek.MtkTelephonyServiceResOverlay com.oplus.ovoicemanager com.oplus.ovoicemanager.wakeup com.oplus.aicall com.os.callservice com.newcall "
+PHONE_DENY="${PHONE_DENY# }"
+
 # Build include_package JSON and eBPF inbound only when apps are selected.
 APPS_JSON=""
 if [ -s "$APPS_FILE" ]; then
@@ -40,6 +44,7 @@ if [ -s "$APPS_FILE" ]; then
     pkg=$(printf '%s' "$pkg" | tr -d '\r')
     [ -n "$pkg" ] || continue
     case "$pkg" in *[!A-Za-z0-9._]*) continue ;; esac
+    case " $PHONE_DENY " in *" $pkg "*) continue ;; esac
     if [ "$first" = 1 ]; then APPS_JSON="$APPS_JSON\"$pkg\""; first=0; else APPS_JSON="$APPS_JSON,\"$pkg\""; fi
   done < "$APPS_FILE"
   APPS_JSON="$APPS_JSON]"
@@ -117,8 +122,9 @@ rm -f "$RULE_FRAG"
 
 DNS_SAFE=$(cat "$DATA/dns_safe" 2>/dev/null)
 case "$DNS_SAFE" in 0) DNS_FINAL="dns" ;; *) DNS_FINAL="dns-remote" ;; esac
-IPV6_ON=$(cat "$DATA/ipv6_enable" 2>/dev/null)
-case "$IPV6_ON" in 1) DNS_STRATEGY="prefer_ipv4" ;; *) DNS_STRATEGY="ipv4_only" ;; esac
+IPV6_ON=$(cat "$DATA/ipv6_enable" 2>/dev/null | tr -d '\r\n')
+# 缺失时默认开启（与 5.9.5 一致），避免开关文件丢失后 IPv6 被悄悄关掉
+case "$IPV6_ON" in 0) DNS_STRATEGY="ipv4_only" ;; *) DNS_STRATEGY="prefer_ipv4" ;; esac
 TOL=$(cat "$DATA/tolerance" 2>/dev/null)
 case "$TOL" in 50|100|200) ;; *) TOL=50 ;; esac
 TEST_INTERVAL="5m"

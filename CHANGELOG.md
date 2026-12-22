@@ -1,3 +1,17 @@
+## v5.9.9
+
+- 新增自动后台热修：WebUI 初始化与后台 watcher 定时（约 30 分钟一次）检查官网 `hotfix.json`；命中当前版本（base=版本号，patch 大于已应用值）时通过本地代理下载补丁包，校验 SHA-256，只允许替换白名单内的自有脚本/模板/页面（`module.prop`、`bin/*` 永不替换），先备份再原子替换，失败自动回滚；不改模块版本号，记录 `hotfix_state`，需要时自动重载内核；WebUI 热修页面后自动刷新一次。
+- 修复 IPv6 开关打开后退出软件又变回关闭：`ipv6_enable` 缺失时沿用 5.9.5 语义默认开启（普通版 `ipv6: true`、eBPF `dns.strategy: prefer_ipv4`，`get-flags` 同步）；`set-ipv6` 改为临时文件 + mv 原子写入并回读校验；WebUI 开关写入期间不再因 busy 被弹回，旧的 `loadFlags` 响应不会覆盖刚切换的状态，重新打开设置/回到页面会刷新开关状态。
+- 电话保护：生成 TUN（普通版 `include-package`）与 eBPF `include_package` 名单时强制跳过电话/短信/IMS 相关包（`com.android.contacts`、`com.android.phone`、`com.android.server.telecom`、`com.android.incallui`、`com.android.mms*`、`com.android.providers.telephony`、`com.mediatek.ims/telephony`、`com.oplus.ovoicemanager*`、`com.os.callservice`、`com.newcall` 等），即使被勾选也不会接管通话相关流量。
+- `cleanup-data.sh` 升级/切换清理时保留 `hotfix_state`，避免重装后重复应用旧补丁。
+- 普通版与 eBPF 版同步更新。
+
+## v5.9.8
+
+- 修复重启代理 / 切换版本 / 更新模块时偶发卡死耗电：清理旧进程时用 `tr` 读取 `/proc/<pid>/cmdline`，目标进程刚好退出后 `tr` 会死循环占满一个 CPU 核心（负载飙到 20、电量快速下降）。改为 `timeout 1 dd ... bs=512 count=1 | tr` 的有界读取，进程已消失时立即跳过。
+- 同款读取在 apply-watch.sh、service.sh、webui.sh、uninstall.sh 一并改为有界读取；service-ctl.sh 读 `/proc/<pid>/status` 取父进程也加 1 秒超时。判断条件与清理逻辑不变。
+- 普通版与 eBPF 版同步更新。
+
 ## v5.9.7
 
 - 修复 eBPF 版代理应用连不上网：5.9.6 清理逻辑误删了 5.9.5 的规则设置（dns_safe=1、rule_cn_direct=1、ipv6_enable=0），导致 DNS 走本地被污染、IPv6 重新开启。
