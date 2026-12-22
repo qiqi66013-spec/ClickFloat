@@ -12,18 +12,15 @@ BIN="$MODDIR/bin/sing-box"
 # sing-box 一起被冻结（API/TUN 卡死、代理断网）。这里先把自己移到根 cgroup，
 # 后面拉起的 service.sh / watcher / sing-box 都会继承根 cgroup，不再被冻结。
 escape_app_cgroup() {
-    cg=$(cat "/proc/$$/cgroup" 2>/dev/null | tail -n 1)
-    [ -n "$cg" ] || return 0
-    case "$cg" in
-        "0::/") return 0 ;;
-    esac
-    for target in /sys/fs/cgroup/cgroup.procs /sys/fs/cgroup/system/uid_0/cgroup.procs; do
+    # Android/ColorOS 把 App 的内存/调度控制放在 v1 控制器（/dev/memcg、/dev/cpuset、/dev/cpuctl 等），
+    # 旧逻辑只写 cgroup v2 的 /sys/fs/cgroup/cgroup.procs，进程仍留在 App 的 memory/cpuset 组里，
+    # 锁屏几小时后会被系统按 App 组冻结/回收。这里把 v2 与 v1 全部移到根组并设为不可杀。
+    for target in /sys/fs/cgroup/cgroup.procs /dev/memcg/cgroup.procs /dev/cpuset/cgroup.procs /dev/cpuctl/cgroup.procs /dev/blkio/cgroup.procs /dev/freezer/cgroup.procs; do
         if [ -w "$target" ]; then
-            if echo "$$" > "$target" 2>/dev/null; then
-                return 0
-            fi
+            echo "$$" > "$target" 2>/dev/null
         fi
     done
+    echo -1000 > "/proc/$$/oom_score_adj" 2>/dev/null
     return 0
 }
 escape_app_cgroup
@@ -48,7 +45,7 @@ ancestors=""
 p=$$
 i=0
 while [ "$i" -lt 12 ] && [ "$p" != "1" ]; do
-    ppid=$(grep '^PPid:' "/proc/$p/status" 2>/dev/null | tr -dc '0-9')
+    ppid=$(timeout 1 grep '^PPid:' "/proc/$p/status" 2>/dev/null | tr -dc '0-9')
     [ -n "$ppid" ] || break
     ancestors="$ancestors $ppid"
     p=$ppid
@@ -84,7 +81,7 @@ kill_by_pidfile() {
     [ -d "/proc/$pid" ] || return 0
     [ "$pid" = "$$" ] && return 0
     if [ "$keep" = "1" ] && is_ancestor "$pid"; then return 0; fi
-    cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
+    cmd=$(timeout 1 dd if="/proc/$pid/cmdline" bs=512 count=1 2>/dev/null | tr '\0' ' ')
     case "$cmd" in
         *"$needle"*) kill -9 "$pid" 2>/dev/null ;;
     esac

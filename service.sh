@@ -7,18 +7,15 @@ export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 # sing-box 一起被冻结（API/TUN 卡死、代理断网）。这里先把自己移到根 cgroup，
 # 后面拉起的 service.sh / watcher / sing-box 都会继承根 cgroup，不再被冻结。
 escape_app_cgroup() {
-    cg=$(cat "/proc/$$/cgroup" 2>/dev/null | tail -n 1)
-    [ -n "$cg" ] || return 0
-    case "$cg" in
-        "0::/") return 0 ;;
-    esac
-    for target in /sys/fs/cgroup/cgroup.procs /sys/fs/cgroup/system/uid_0/cgroup.procs; do
+    # Android/ColorOS 把 App 的内存/调度控制放在 v1 控制器（/dev/memcg、/dev/cpuset、/dev/cpuctl 等），
+    # 旧逻辑只写 cgroup v2 的 /sys/fs/cgroup/cgroup.procs，进程仍留在 App 的 memory/cpuset 组里，
+    # 锁屏几小时后会被系统按 App 组冻结/回收。这里把 v2 与 v1 全部移到根组并设为不可杀。
+    for target in /sys/fs/cgroup/cgroup.procs /dev/memcg/cgroup.procs /dev/cpuset/cgroup.procs /dev/cpuctl/cgroup.procs /dev/blkio/cgroup.procs /dev/freezer/cgroup.procs; do
         if [ -w "$target" ]; then
-            if echo "$$" > "$target" 2>/dev/null; then
-                return 0
-            fi
+            echo "$$" > "$target" 2>/dev/null
         fi
     done
+    echo -1000 > "/proc/$$/oom_score_adj" 2>/dev/null
     return 0
 }
 escape_app_cgroup
@@ -62,7 +59,7 @@ if [ -d "$LOCK" ]; then
     oldpid=$(cat "$LOCK/pid" 2>/dev/null)
     oldalive=0
     if [ -n "$oldpid" ] && [ "$oldpid" != "$$" ] && [ -d "/proc/$oldpid" ]; then
-        oldcmd=$(tr '\0' ' ' < "/proc/$oldpid/cmdline" 2>/dev/null)
+        oldcmd=$(timeout 1 dd if="/proc/$oldpid/cmdline" bs=512 count=1 2>/dev/null | tr '\0' ' ')
         oldcwd=$(readlink "/proc/$oldpid/cwd" 2>/dev/null)
         case "$oldcmd" in
             *"$MODDIR/service.sh"*) oldalive=1 ;;
@@ -112,6 +109,12 @@ health_ok() {
         fi
     done
     return 1
+}
+
+# 本地 Clash API 是否存活：内核卡死/API 未监听时直接失败，不依赖外网与 ping
+api_ok() {
+    [ -n "$BB" ] || return 1
+    "$BB" wget -q -T 4 -O /dev/null "http://127.0.0.1:9095/version" >/dev/null 2>&1
 }
 
 provider_has_nodes() {
@@ -201,7 +204,10 @@ watch_core() {
     j=0
     while [ "$j" -lt 2 ]; do
         [ -d "/proc/$target" ] || return 0
-        if net_ready; then
+        if ! api_ok; then
+            fails=$((fails + 1))
+            echo "[$(date)] boot api check failed ($fails/2)" >> "$LOG"
+        elif net_ready; then
             if health_ok; then
                 fails=0
             else
@@ -225,7 +231,10 @@ watch_core() {
     while [ -d "/proc/$target" ]; do
         sleep 120
         [ -d "/proc/$target" ] || return 0
-        if net_ready; then
+        if ! api_ok; then
+            fails=$((fails + 1))
+            echo "[$(date)] api check failed ($fails/2)" >> "$LOG"
+        elif net_ready; then
             if health_ok; then
                 fails=0
             else
@@ -235,7 +244,7 @@ watch_core() {
             fails=0
         fi
         if [ "$fails" -ge 2 ]; then
-            echo "[$(date)] health check failed twice, restart core" >> "$LOG"
+            echo "[$(date)] health/API check failed twice, restart core" >> "$LOG"
             kill "$target" 2>/dev/null
             return 0
         fi
@@ -299,6 +308,7 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
     "$BIN" run -c "$CFG" >> "$LOG" 2>&1 &
     mpid=$!
     echo "$mpid" > "$PIDFILE"
+    echo -1000 > "/proc/$mpid/oom_score_adj" 2>/dev/null
     if [ -f "$DATA/net_restart_wait" ]; then
         printf 'success\n' > "$DATA/net_restart_status"
         rm -f "$DATA/net_restart_wait"

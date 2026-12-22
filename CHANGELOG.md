@@ -1,3 +1,10 @@
+## v5.9.10 热修 patch 1
+
+- 修复锁屏/后台数小时后代理失联：`escape_app_cgroup` 真正脱离 Android v1 App cgroup（`/dev/memcg`、`/dev/cpuset`、`/dev/cpuctl`、`/dev/blkio`、`/dev/freezer`）与 v2，并设置 `oom_score_adj=-1000`；service/watcher/内核不再被 ColorOS 当 App 后台冻结或回收。
+- 守护巡检新增本地 Clash API `/version` 检查：API 连续两次无响应即重启内核（不再只看 ping/外网连通）。
+- WebUI 在内核无响应时显示明确提示并每 10 秒自动重试，恢复后自动刷新节点，不再永远停在「读取订阅状态… / 当前节点：读取中…」。
+- 热修生效：`apply-watch.sh` 启动自愈（检测旧内核仍在 App cgroup 时自动触发一次服务重启）；后续包含 `service.sh` / `apply-watch.sh` 的热修会自动写入重启标记。
+
 ## v5.9.10
 
 - 新增自动后台热修：WebUI 初始化与后台 watcher 定时（约 30 分钟一次）检查官网 `hotfix.json`；命中当前版本（base=版本号，patch 大于已应用值）时通过本地代理下载补丁包，校验 SHA-256，只允许替换白名单内的自有脚本/模板/页面（`module.prop`、`bin/*` 永不替换），先备份再原子替换，失败自动回滚；不改模块版本号，记录 `hotfix_state`，需要时自动重载内核；WebUI 热修页面后自动刷新一次。

@@ -7,18 +7,15 @@ export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 # sing-box 一起被冻结（API/TUN 卡死、代理断网）。这里先把自己移到根 cgroup，
 # 后面拉起的 service.sh / watcher / sing-box 都会继承根 cgroup，不再被冻结。
 escape_app_cgroup() {
-    cg=$(cat "/proc/$$/cgroup" 2>/dev/null | tail -n 1)
-    [ -n "$cg" ] || return 0
-    case "$cg" in
-        "0::/") return 0 ;;
-    esac
-    for target in /sys/fs/cgroup/cgroup.procs /sys/fs/cgroup/system/uid_0/cgroup.procs; do
+    # Android/ColorOS 把 App 的内存/调度控制放在 v1 控制器（/dev/memcg、/dev/cpuset、/dev/cpuctl 等），
+    # 旧逻辑只写 cgroup v2 的 /sys/fs/cgroup/cgroup.procs，进程仍留在 App 的 memory/cpuset 组里，
+    # 锁屏几小时后会被系统按 App 组冻结/回收。这里把 v2 与 v1 全部移到根组并设为不可杀。
+    for target in /sys/fs/cgroup/cgroup.procs /dev/memcg/cgroup.procs /dev/cpuset/cgroup.procs /dev/cpuctl/cgroup.procs /dev/blkio/cgroup.procs /dev/freezer/cgroup.procs; do
         if [ -w "$target" ]; then
-            if echo "$$" > "$target" 2>/dev/null; then
-                return 0
-            fi
+            echo "$$" > "$target" 2>/dev/null
         fi
     done
+    echo -1000 > "/proc/$$/oom_score_adj" 2>/dev/null
     return 0
 }
 escape_app_cgroup
@@ -621,6 +618,9 @@ hotfix_run() { # $1=force 可选
         if [ -s "$SUBURL_FILE" ] && rebuild; then
             if ! try_singbox_reload; then restart_service; fi
         fi
+    fi
+    if grep -qx "service.sh" "$filelist" 2>/dev/null || grep -qx "apply-watch.sh" "$filelist" 2>/dev/null; then
+        : > "$DATA/.restart_pending"
     fi
     hf_done "ok $cur p$patch ui=$ui ts=$(date +%s 2>/dev/null) note=$note"
 }
