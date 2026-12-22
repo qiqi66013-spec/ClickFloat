@@ -20,36 +20,6 @@ phone_pkg_match() {
     esac
     return 1
 }
-# 扫描已安装包 + 固定兜底名单，生成电话/短信/IMS 的 exclude 列表
-collect_phone_exclude() { # $1=txt: "    - pkg"；$1=json: "pkg","pkg"
-    _mode="$1"
-    {
-        if command -v pm >/dev/null 2>&1; then
-            pm list packages 2>/dev/null | sed 's/^package://'
-        fi
-        printf '%s\n' \
-            com.android.phone com.android.contacts com.android.server.telecom com.android.incallui \
-            com.android.mms com.android.mms.service com.android.providers.telephony com.android.calllogbackup \
-            com.android.simappdialog com.android.dialer com.google.android.dialer com.android.stk \
-            com.android.ims com.android.ims.rcsservice org.codeaurora.ims com.mediatek.ims com.mediatek.telephony \
-            com.oplus.ims com.oplus.ovoicemanager com.oplus.ovoicemanager.wakeup com.oplus.aicall com.oplus.phonenoareainquire \
-            com.os.callservice com.newcall com.samsung.android.dialer com.samsung.android.ims com.huawei.ims com.miui.ims
-    } | tr -d '\r' | awk 'NF' | sort -u | {
-        _first=1
-        while IFS= read -r _p; do
-            phone_pkg_match "$_p" || continue
-            case "$_p" in *[!A-Za-z0-9._]*) continue ;; esac
-            if [ "$_mode" = "json" ]; then
-                [ "$_first" = "1" ] || printf ','
-                printf '"%s"' "$_p"
-                _first=0
-            else
-                printf '    - %s\n' "$_p"
-            fi
-        done
-        [ "$_mode" = "json" ] && printf '\n'
-    }
-}
 [ -s "$SUBURL_FILE" ] || { echo "no subscription url" >&2; exit 1; }
 
 URL=$(cat "$SUBURL_FILE" 2>/dev/null | tr -d '\r')
@@ -89,13 +59,8 @@ if [ -s "$APPS_FILE" ]; then
   APPS_JSON="$APPS_JSON]"
 fi
 
-PHONE_EX_JSON=$(collect_phone_exclude json 2>/dev/null)
 if [ -n "$APPS_JSON" ] && [ "$APPS_JSON" != "[]" ]; then
-  if [ -n "$PHONE_EX_JSON" ]; then
-    EBPF_INBOUND=$(printf '    {\n      "type": "ebpf",\n      "tag": "ebpf-in",\n      "network": ["tcp", "udp"],\n      "local": {\n        "enabled": true,\n        "data_plane": "cgroup",\n        "dns_mode": "respect_policy",\n        "bypass_private_address": true,\n        "include_package": %s,\n        "exclude_package": [%s]\n      }\n    }' "$APPS_JSON" "$PHONE_EX_JSON")
-  else
-    EBPF_INBOUND=$(printf '    {\n      "type": "ebpf",\n      "tag": "ebpf-in",\n      "network": ["tcp", "udp"],\n      "local": {\n        "enabled": true,\n        "data_plane": "cgroup",\n        "dns_mode": "respect_policy",\n        "bypass_private_address": true,\n        "include_package": %s\n      }\n    }' "$APPS_JSON")
-  fi
+  EBPF_INBOUND=$(printf '    {\n      "type": "ebpf",\n      "tag": "ebpf-in",\n      "network": ["tcp", "udp"],\n      "local": {\n        "enabled": true,\n        "data_plane": "cgroup",\n        "dns_mode": "respect_policy",\n        "bypass_private_address": true,\n        "include_package": %s\n      }\n    }' "$APPS_JSON")
 else
   EBPF_INBOUND=""
 fi

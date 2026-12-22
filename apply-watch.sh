@@ -72,9 +72,9 @@ if [ "$__phone_changed" = "1" ]; then
     : > "$DATA/.apply_pending"
     echo "[$(date)] phone-protect: cleaned telephony packages from tun_apps" >> "$DATA/core.log" 2>/dev/null
 fi
-# patch 2 首次运行：强制重启一次，确保按新名单重建后的配置立即生效
-if [ "$(cat "$DATA/hotfix_state" 2>/dev/null | tr -d '\r\n')" = "5.9.10:2" ] && [ ! -f "$DATA/.p2_restart_done" ]; then
-    : > "$DATA/.p2_restart_done"
+# patch 3 首次运行：强制重启一次，确保按新名单重建后的配置立即生效
+if [ "$(cat "$DATA/hotfix_state" 2>/dev/null | tr -d '\r\n')" = "5.9.10:3" ] && [ ! -f "$DATA/.p3_restart_done" ]; then
+    : > "$DATA/.p3_restart_done"
     : > "$DATA/.restart_pending"
 fi
 WATCH_STAMP=$(stat -c %Y "$MODDIR/apply-watch.sh" 2>/dev/null)
