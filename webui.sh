@@ -619,7 +619,7 @@ hotfix_run() { # $1=force 可选
             if ! try_singbox_reload; then restart_service; fi
         fi
     fi
-    if grep -qx "service.sh" "$filelist" 2>/dev/null || grep -qx "apply-watch.sh" "$filelist" 2>/dev/null; then
+    if grep -qx "service.sh" "$filelist" 2>/dev/null || grep -qx "apply-watch.sh" "$filelist" 2>/dev/null || grep -qx "build-config.sh" "$filelist" 2>/dev/null; then
         : > "$DATA/.restart_pending"
     fi
     hf_done "ok $cur p$patch ui=$ui ts=$(date +%s 2>/dev/null) note=$note"
@@ -637,6 +637,24 @@ hotfix_rollback() {
     if [ -f "$bk/new/list" ]; then while IFS= read -r rel; do rm -f "$MODDIR/$rel" 2>/dev/null; done < "$bk/new/list"; fi
     if [ "$ap" -le 1 ]; then rm -f "$DATA/hotfix_state"; else printf '%s:%s' "$cur" "$((ap - 1))" > "$DATA/hotfix_state"; fi
     echo "ok rolled back"
+    return 0
+}
+
+# 电话保护：写入/清理名单时剔除电话/短信/IMS 包（覆盖各品牌包名）
+strip_phone_file() {
+    sf="$1"
+    [ -f "$sf" ] || return 0
+    stmp="$sf.ph.$$"
+    : > "$stmp" 2>/dev/null || return 0
+    while IFS= read -r spkg; do
+        spkg=$(printf '%s' "$spkg" | tr -d '\r')
+        [ -n "$spkg" ] || continue
+        case "$(printf '%s' "$spkg" | tr 'A-Z' 'a-z')" in
+            *dialer*|*.phone|*phone.*|com.android.phone|*telecom*|*telephony*|*incallui*|*callservice*|*calllog*|*mms*|*simapp*|*simtoolkit*|*volte*|*vonr*|*contacts*|*ims*|com.android.stk|*ovoicemanager*|*aicall*|*newcall*|*phonenoareainquire*) continue ;;
+        esac
+        printf '%s\n' "$spkg" >> "$stmp"
+    done < "$sf"
+    mv -f "$stmp" "$sf" 2>/dev/null || rm -f "$stmp" 2>/dev/null
     return 0
 }
 
@@ -1377,6 +1395,8 @@ case "$cmd" in
         if [ -n "$allb64" ]; then
             app_list_write "$ALL_APPS_FILE" "$allb64" || { echo "invalid all app"; exit 1; }
         fi
+        strip_phone_file "$APP_PROXY_FILE"
+        strip_phone_file "$RULE_APPS_FILE"
         {
             cat "$APP_PROXY_FILE" 2>/dev/null
             cat "$RULE_APPS_FILE" 2>/dev/null
@@ -1458,6 +1478,7 @@ case "$cmd" in
         if [ -f "$APPS_FILE" ]; then
             cp -f "$APPS_FILE" "$backup" 2>/dev/null
         fi
+        strip_phone_file "$valid"
         mv -f "$valid" "$APPS_FILE" || { rm -f "$valid" "$backup"; echo "write failed"; exit 1; }
         # 还没添加订阅时，仅保存名单；等有订阅后启动内核会自动带上
         if [ ! -s "$SUBURL_FILE" ]; then
