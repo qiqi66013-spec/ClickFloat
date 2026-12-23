@@ -1,3 +1,7 @@
+## v5.9.10 热修 patch 4
+
+- 同步热修通道补丁号（eBPF 版内容与 patch 3 相同，本次仅普通版更新 Liquid Glass UI）。
+
 ## v5.9.10 热修 patch 3
 
 - 修复 patch 2 引入的问题：`exclude-package`/`exclude-uid` 里未安装的兜底包名会让 mihomo 在 TUN 初始化时报 `package to exclude not found` 并卡住、不监听 9095 API；现已移除普通版 `exclude-package`/`exclude-uid` 与 eBPF `exclude_package`。
