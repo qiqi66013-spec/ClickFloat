@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 4
+
+- WebUI 换肤：SSQ 普通版应用 Liquid Glass 主题（雾蓝紫/暖粉渐变壁纸、28px 液态玻璃卡片与高光边、蓝色渐变胶囊主按钮、玻璃次级按钮、玻璃胶囊快捷按钮、玻璃弹窗/开关/输入框、玻璃状态胶囊、30px iOS 大标题）。
+- 仅新增覆盖样式与壁纸层，不改任何 JS 与元素 ID，订阅/节点/规则/应用/设置/热修/自动重试等功能保持不变；自定义背景图片仍可显示在壁纸之上。
+- eBPF 版本补丁仅同步热修通道补丁号（内容同 patch 3）。
+
 ## v5.9.10 热修 patch 3
 
 - 修复 patch 2 引入的问题：`exclude-package`/`exclude-uid` 里未安装的兜底包名会让 mihomo 在 TUN 初始化时报 `package to exclude not found` 并卡住、不监听 9095 API；现已移除普通版 `exclude-package`/`exclude-uid` 与 eBPF `exclude_package`。

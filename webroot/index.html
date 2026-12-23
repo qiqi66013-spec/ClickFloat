@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SSQ</title>
+<title>SSQ · Liquid Glass</title>
 <meta name="ssq-version" content="5.9.10">
 <meta name="ssq-channel" content="normal">
 <style>
@@ -850,9 +850,229 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 #app .card { contain: layout style; }
 html { -webkit-tap-highlight-color: transparent; }
 button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; }
+
+/* ===== Liquid Glass UI theme (SSQ hotfix p4) ===== */
+:root{
+  --bg:#e9edf5 !important;
+  --card:rgba(255,255,255,.42) !important;
+  --card2:rgba(255,255,255,.34) !important;
+  --text:#12151c !important;
+  --muted:#6f7686 !important;
+  --line:rgba(255,255,255,.65) !important;
+  --accent:#0a7aff !important;
+  --ok:#20b26c !important;
+  --warn:#d9772f !important;
+  --err:#ff3b30 !important;
+  --btn-color:#0a7aff !important;
+  --btn-rgb:10,122,255 !important;
+  --btn-text:#ffffff !important;
+  --switch-rgb:10,122,255 !important;
+  --text-alpha:1 !important;
+}
+.wallpaper{
+  position:fixed;inset:-10%;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(560px 480px at 18% 8%, #b9c8ff 0%, transparent 66%),
+    radial-gradient(520px 460px at 88% 18%, #ffd8e8 0%, transparent 68%),
+    radial-gradient(620px 520px at 50% 100%, #cfe6ff 0%, transparent 72%),
+    linear-gradient(180deg,#f2f4fb 0%,#e6ebf6 100%);
+  filter:saturate(115%) !important;
+}
+#bgLayer{background-color:transparent !important;}
+html,body{
+  background:#e7ecf6 !important;color:#12151c !important;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Helvetica Neue",sans-serif !important;
+  -webkit-font-smoothing:antialiased;
+}
+body{padding:24px 16px 46px !important;}
+#app{max-width:408px !important;padding:0 !important;margin:0 auto !important;position:relative;z-index:2;}
+/* Header */
+#app header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:4px 4px 20px !important;margin:0 !important;gap:10px;flex-wrap:nowrap !important;
+}
+#app header h1{
+  font-size:30px !important;font-weight:750 !important;letter-spacing:-1px !important;line-height:1 !important;
+  display:flex;align-items:center;gap:8px;white-space:nowrap;color:#12151c !important;
+}
+#app .edition-tag{
+  font-size:10px !important;font-weight:650 !important;letter-spacing:.5px !important;color:#0a7aff !important;
+  background:rgba(10,122,255,.10) !important;border:1px solid rgba(10,122,255,.16) !important;
+  border-radius:999px !important;padding:4px 9px !important;box-shadow:none !important;
+}
+#app .header-actions{gap:8px !important;}
+#app .pill{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 12px !important;border-radius:999px !important;
+  font-size:11px !important;font-weight:600 !important;color:#0a7aff !important;
+  background:rgba(255,255,255,.48) !important;border:1px solid rgba(255,255,255,.8) !important;
+  -webkit-backdrop-filter:blur(20px) saturate(180%) !important;backdrop-filter:blur(20px) saturate(180%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 6px 18px rgba(40,70,140,.12) !important;
+  white-space:nowrap;
+}
+#app .pill.online{color:#0a7aff !important;background:rgba(255,255,255,.52) !important;border-color:rgba(255,255,255,.85) !important;}
+#app .pill.offline{color:#ff3b30 !important;background:rgba(255,255,255,.55) !important;border-color:rgba(255,120,120,.45) !important;}
+/* Liquid glass cards */
+#app .card{
+  position:relative !important;overflow:hidden !important;margin-bottom:14px !important;padding:20px !important;
+  border-radius:28px !important;color:#12151c !important;contain:none !important;
+  background:linear-gradient(180deg,rgba(255,255,255,.56),rgba(255,255,255,.30)) !important;
+  border:1px solid rgba(255,255,255,.78) !important;
+  -webkit-backdrop-filter:blur(28px) saturate(190%) !important;backdrop-filter:blur(28px) saturate(190%) !important;
+  box-shadow:inset 0 1px 1px rgba(255,255,255,1),inset 0 -1px 1px rgba(255,255,255,.35),0 18px 42px rgba(40,65,120,.14),0 2px 8px rgba(40,65,120,.06) !important;
+}
+#app .card::before{
+  content:"";position:absolute;top:0;left:8%;right:8%;height:1px;z-index:0;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.95),transparent) !important;
+}
+#app .card::after{
+  content:"";position:absolute;inset:0;border-radius:28px;z-index:0;pointer-events:none;
+  background:linear-gradient(135deg,rgba(255,255,255,.22),transparent 38%,transparent 65%,rgba(255,255,255,.12)) !important;
+}
+#app .card > *{position:relative;z-index:1;}
+#app .card h2,#app .card .section-head h2{
+  font-size:15px !important;font-weight:700 !important;letter-spacing:-.2px;color:#12151c !important;margin:0 !important;
+}
+#app .card .meta,#app .card .hint,#app .card .count,#app .card .empty{color:#6f7686 !important;}
+#app #subCard .sub-info h2{
+  font-size:11px !important;letter-spacing:1.2px !important;color:#6f7686 !important;font-weight:650 !important;margin:0 0 8px !important;
+}
+#app #subCard #subMeta{font-size:12px !important;line-height:1.55 !important;}
+/* Node box */
+#app .current,#app #current,#app #nodeModalCurrent{
+  padding:15px 16px !important;border-radius:20px !important;color:#12151c !important;
+  background:linear-gradient(180deg,rgba(255,255,255,.52),rgba(255,255,255,.28)) !important;
+  border:1px solid rgba(255,255,255,.78) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95) !important;
+  font-size:15px !important;font-weight:700 !important;letter-spacing:-.2px;
+}
+/* Buttons: glass pill base */
+#app button{
+  -webkit-tap-highlight-color:transparent;font-family:inherit !important;
+  transition:transform .15s ease,filter .15s ease !important;
+}
+#app button:not(.swatch-btn){
+  border-radius:999px !important;font-weight:650 !important;letter-spacing:.2px;
+  color:#12151c !important;background:rgba(255,255,255,.5) !important;
+  border:1px solid rgba(255,255,255,.85) !important;
+  -webkit-backdrop-filter:blur(18px) saturate(180%) !important;backdrop-filter:blur(18px) saturate(180%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 6px 16px rgba(40,65,120,.10) !important;
+}
+#app button:not(.swatch-btn):active{transform:scale(.97);}
+/* Primary blue gradient */
+#app button.green,#app button.primary,#app .sub-restart-btn{
+  color:#fff !important;border:1px solid rgba(255,255,255,.35) !important;
+  background:linear-gradient(180deg,#3f9bff,#0a7aff 55%,#0066e0) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 10px 24px rgba(10,122,255,.32) !important;
+}
+#app .sub-restart-btn{min-height:46px !important;height:46px !important;padding:0 18px !important;font-size:13px !important;}
+#app .submanage{min-height:46px !important;height:46px !important;padding:0 18px !important;font-size:13px !important;}
+#app button.green.small,#app button.primary.small,#app .modal-head-actions button,#app button.small,#app .ghost.small{
+  min-height:34px !important;height:34px !important;padding:0 14px !important;font-size:12px !important;
+}
+#app button.green.small{
+  color:#fff !important;background:linear-gradient(180deg,#3f9bff,#0a7aff 55%,#0066e0) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 18px rgba(10,122,255,.28) !important;
+}
+/* Quick glass capsules */
+#app .quick-grid{gap:10px !important;}
+#app .quick-grid button.primary{
+  min-height:60px !important;height:auto !important;padding:14px 4px !important;border-radius:20px !important;font-size:12px !important;
+  color:#12151c !important;background:linear-gradient(180deg,rgba(255,255,255,.50),rgba(255,255,255,.26)) !important;
+  border:1px solid rgba(255,255,255,.78) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 8px 18px rgba(40,65,120,.10) !important;
+}
+/* Switch */
+#app .switch .slider{
+  background:rgba(120,140,170,.30) !important;box-shadow:inset 0 1px 3px rgba(40,60,100,.18) !important;
+  border:1px solid rgba(255,255,255,.5) !important;
+}
+#app .switch input:checked + .slider{
+  background:linear-gradient(180deg,#4aa3ff,#0a7aff) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 12px rgba(10,122,255,.35) !important;
+}
+#app .switch .slider:before{background:#fff !important;box-shadow:0 2px 6px rgba(40,60,100,.28) !important;}
+/* Inputs */
+#app input[type="text"],#app input[type="search"],#app textarea,#app select{
+  background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(255,255,255,.36)) !important;
+  border:1px solid rgba(255,255,255,.85) !important;border-radius:14px !important;color:#12151c !important;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.92),0 4px 12px rgba(30,50,70,.08) !important;
+  -webkit-backdrop-filter:blur(18px) saturate(160%) !important;backdrop-filter:blur(18px) saturate(160%) !important;
+}
+/* Modals */
+#app .modal{
+  background:rgba(226,232,246,.55) !important;
+  -webkit-backdrop-filter:blur(14px) !important;backdrop-filter:blur(14px) !important;
+}
+#app .modal-card{
+  color:#12151c !important;border-radius:28px !important;border:1px solid rgba(255,255,255,.85) !important;
+  background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.46)) !important;
+  -webkit-backdrop-filter:blur(30px) saturate(190%) !important;backdrop-filter:blur(30px) saturate(190%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,1),0 24px 60px rgba(40,65,120,.22) !important;
+}
+#app .modal-card h2{color:#12151c !important;}
+#app .modal-sep{background:rgba(255,255,255,.7) !important;}
+#app .switch-row{
+  background:rgba(255,255,255,.36) !important;border:1px solid rgba(255,255,255,.6) !important;
+  border-radius:18px !important;padding:12px 14px !important;margin-bottom:8px !important;
+}
+#app .switch-row:first-of-type{border-top:1px solid rgba(255,255,255,.6) !important;padding-top:12px !important;}
+#app .switch-title{color:#12151c !important;}
+#app .hint,#app label,#app .subtitle,#app .meta,#app .count,#app .empty{color:#6f7686 !important;}
+/* Nodes / apps */
+#app .nodes .node,#app .node{
+  background:rgba(255,255,255,.42) !important;border:1px solid rgba(255,255,255,.72) !important;
+  border-radius:16px !important;color:#12151c !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.9) !important;
+}
+#app .nodes .node.active,#app .node.active,#app .node.selected{
+  background:linear-gradient(180deg,#3f9bff,#0a7aff) !important;color:#fff !important;border-color:rgba(255,255,255,.5) !important;
+}
+#app .app-row{
+  border-color:rgba(255,255,255,.55) !important;border-radius:16px !important;background:rgba(255,255,255,.30) !important;
+}
+#app .app-row.app-proxy,#app .app-row.app-rule{background:rgba(10,122,255,.10) !important;}
+#app .app-modes button{
+  background:rgba(255,255,255,.55) !important;color:#6f7686 !important;border:1px solid rgba(255,255,255,.8) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9) !important;
+  min-height:28px !important;height:28px !important;padding:0 10px !important;font-size:11px !important;
+}
+#app .app-modes button.active[data-mode="proxy"]{
+  background:linear-gradient(180deg,#3f9bff,#0a7aff) !important;color:#fff !important;border-color:transparent !important;
+}
+#app .app-modes button.active[data-mode="rule"]{
+  background:linear-gradient(180deg,#f0a854,#d9772f) !important;color:#fff !important;border-color:transparent !important;
+}
+#app .app-modes button.active[data-mode="direct"]{
+  background:rgba(255,255,255,.78) !important;color:#12151c !important;
+}
+#app .catbtn{background:rgba(255,255,255,.5) !important;color:#12151c !important;border:1px solid rgba(255,255,255,.8) !important;}
+#app .catbtn.active,#app #nodeSortBtn.active,#app #nodeTimeoutBtn.active,#app .card-tabs button.active{
+  background:linear-gradient(180deg,#3f9bff,#0a7aff) !important;color:#fff !important;border-color:transparent !important;
+}
+/* Banners / status / diagnostics */
+#app .banner{
+  border-radius:16px !important;background:rgba(255,255,255,.55) !important;border:1px solid rgba(255,255,255,.8) !important;
+  color:#12151c !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.95) !important;
+}
+#app .banner.info{color:#0a5ab8 !important;border-color:rgba(10,122,255,.28) !important;}
+#app .banner.ok{color:#147a4a !important;border-color:rgba(32,178,108,.3) !important;}
+#app .banner.error{color:#b3261e !important;border-color:rgba(255,59,48,.35) !important;}
+#app .restart-status{
+  color:#fff !important;border:1px solid rgba(255,255,255,.45) !important;border-radius:999px !important;
+  background:linear-gradient(180deg,rgba(40,100,210,.88),rgba(10,122,255,.92)) !important;
+  box-shadow:0 12px 30px rgba(10,122,255,.35),inset 0 1px 0 rgba(255,255,255,.5) !important;
+  -webkit-backdrop-filter:blur(18px) saturate(180%) !important;backdrop-filter:blur(18px) saturate(180%) !important;
+}
+#app .diag-panel{
+  background:linear-gradient(180deg,rgba(255,255,255,.56),rgba(255,255,255,.32)) !important;
+  border:1px solid rgba(255,140,130,.45) !important;border-radius:24px !important;
+}
+#app .diag-pre{color:#12151c !important;}
+#app .hint.error{color:#d93a30 !important;}
+
 </style>
 </head>
 <body>
+<div class="wallpaper"></div>
 <div id="bgLayer"></div>
 <div id="app">
   <header>
