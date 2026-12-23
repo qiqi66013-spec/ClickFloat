@@ -117,7 +117,7 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
     fi
     if [ -f "$DATA/.hotfix_pending" ]; then
         rm -f "$DATA/.hotfix_pending"
-        ( TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" hotfix-run >/dev/null 2>&1 ) &
+        ( TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" hotfix-run force >/dev/null 2>&1 ) &
         sleep 1
         continue
     fi

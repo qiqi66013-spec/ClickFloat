@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":4,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p4.zip","sha256":"22f23d57af0cdad1fcbc374747c37a63780bc6bd2928a6093cbb42113c3de104","reload":1,"note":"普通版Liquid Glass UI主题(雾蓝壁纸/玻璃卡片/胶囊按钮,不改JS与ID)"},
-  "ebpf": {"base":"5.9.10","patch":4,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p4.zip","sha256":"5c1260ee0b3d21ffcc8a233fce3c2450cd828548e45228809e3f945196585e77","reload":1,"note":"普通版Liquid Glass UI主题(雾蓝壁纸/玻璃卡片/胶囊按钮,不改JS与ID)"}
+  "normal": {"base":"5.9.10","patch":6,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p6.zip","sha256":"622ebe61c2eae5ff1c2ce7a44ae6712abdb7b8f5b1d88949c79f4450e86874d7","reload":1,"note":"Liquid Glass UI主题(patch5基线,打开WebUI强制检查热修)"},
+  "ebpf": {"base":"5.9.10","patch":6,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p6.zip","sha256":"f1abff9b62813117ad661c98828fdc61cd2921629cdc0d7145311209edb9dd06","reload":1,"note":"Liquid Glass UI主题(patch5基线,打开WebUI强制检查热修)"}
 }
