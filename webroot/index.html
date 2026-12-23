@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SSQ</title>
-<meta name="ssq-version" content="5.9.8">
+<meta name="ssq-version" content="5.9.10">
 <meta name="ssq-channel" content="ebpf">
 <style>
 :root {
@@ -3379,6 +3379,14 @@ button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; 
     var metaC = document.querySelector('meta[name="ssq-channel"]');
     var current = metaV ? metaV.content : "";
     var channel = metaC ? metaC.content : "normal";
+    try {
+      var hs = await shell("hotfix-status");
+      var ho = (hs && hs.out) || "";
+      var mv = ho.match(/\bversion=([0-9][0-9A-Za-z._-]*)/);
+      var mc = ho.match(/\bchannel=([a-z]+)/);
+      if (mv && mv[1]) current = mv[1];
+      if (mc && mc[1]) channel = mc[1];
+    } catch (e) { }
     if (!current) return;
     var btn = el("updateBtn"), tab = el("tabSettings");
     function mark(has) {
