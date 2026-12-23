@@ -1049,7 +1049,6 @@ button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; 
     <div class="row">
       <button id="switchEditionBtn" class="green" type="button">切换到 eBPF 版</button>
     </div>
-    <div id="versionLabel" class="version-foot">SSQ：v5.9.8</div>
     </div>
   </div>
 
@@ -3735,10 +3734,6 @@ button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; 
   }
 
   function init() {
-    try {
-      var vm = document.querySelector('meta[name="ssq-version"]');
-      if (vm && el("versionLabel")) el("versionLabel").textContent = "SSQ：v" + (vm.getAttribute("content") || "5.9.8");
-    } catch (e) { }
     loadThemeColors();
     if (el("bgColorBtn")) el("bgColorBtn").addEventListener("click", function () { el("bgImageInput").click(); });
     if (el("bgImageInput")) el("bgImageInput").addEventListener("change", function () { readBgImageFile(this.files && this.files[0]); this.value = ""; });
