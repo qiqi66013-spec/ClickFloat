@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":3,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p3.zip","sha256":"11be94de82e4425f1ec391b52d0bf8421da267dcaee25103132ef4b19a0c54cf","reload":1,"note":"修复电话秒断(全品牌电话IMS包名过滤+名单清理)+移除导致卡死的exclude字段"},
-  "ebpf": {"base":"5.9.10","patch":3,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p3.zip","sha256":"ddf98a2b6fb15a8897f532c2edd7a0298c82a6ff3443e055ca9627232c789315","reload":1,"note":"修复电话秒断(全品牌电话IMS包名过滤+名单清理)+移除导致卡死的exclude字段"}
+  "normal": {"base":"5.9.10","patch":4,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p4.zip","sha256":"447575a8138d6f2eabee0f74b615a7e5be12657460dd5419470c4b92dc08fe20","reload":1,"note":"移除 WebUI 底部 SSQ 版本号显示（保持版本号不变）"},
+  "ebpf": {"base":"5.9.10","patch":4,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p4.zip","sha256":"9e2de53ff44e9989d2d270a3e3e9d6e9fc582c9eeb1019215fb09ce4827fe039","reload":1,"note":"移除 WebUI 底部 SSQ 版本号显示（保持版本号不变）"}
 }
