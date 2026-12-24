@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":9,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p9.zip","sha256":"843d3d4c82118a064c4994ac83c10f5c19f52842ce6b33d8acf5c42a61106b61","reload":1,"note":"对齐5.9.8网络行为(IPv6默认关+重启防抖+去API误重启,打开WebUI强制检查热修)"},
-  "ebpf": {"base":"5.9.10","patch":9,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p9.zip","sha256":"b5e00f8775abe56659cc78bcbb9ba69bbf5960fdf78c22d5b4f66591f0e53b89","reload":1,"note":"同步5.9.8网络行为(IPv6默认关+重启防抖+去API误重启)"}
+  "normal": {"base":"5.9.10","patch":10,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p10.zip","sha256":"ab29012d3be595700239d263739dc4687d2aea71b26feb6123287409ed5aeb06","reload":1,"note":"新增跟随系统主题开关(系统深浅色实时切换,打开WebUI强制检查热修)"},
+  "ebpf": {"base":"5.9.10","patch":10,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p10.zip","sha256":"ce63581227a2df8e368ecff25da8756f842383aaba2171bbea1b50fb13b69619","reload":1,"note":"同步跟随系统主题开关"}
 }

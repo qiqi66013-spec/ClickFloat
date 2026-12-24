@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 10
+
+- 新增「跟随系统主题」开关（设置弹窗内）：开启后 WebUI 随手机系统浅色/深色模式实时切换，关闭后保持原 Liquid Glass 浅色主题；选择保存在本机 localStorage（ssqFollowSystem），不需要重启代理。
+- 普通版增加深色主题覆盖样式（卡片/弹窗/输入框/按钮/标签），eBPF 版同步加入开关与深色适配。
+- 仅修改 webroot/index.html；其余脚本与 patch 9 一致。
+
 ## v5.9.10 热修 patch 9
 
 - 对齐 5.9.8 网络行为：ipv6_enable 缺失时默认关闭 IPv6（普通版 ipv6: false、eBPF dns.strategy: ipv4_only；WebUI get-flags 同步），避免移动网络下 IPv6 解析导致节点超时、Telegram 断网。
