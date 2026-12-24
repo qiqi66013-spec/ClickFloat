@@ -601,13 +601,16 @@ hotfix_run() { # $1=force 可选
     ui=0
     while IFS= read -r rel; do [ "$rel" = "webroot/index.html" ] && ui=1; done < "$filelist"
     hf_log "applied $cur p$patch files=$count ui=$ui reload=${reload:-0} note=$note"
-    if [ "${reload:-0}" = "1" ] || [ -f "$d/build-config.sh" ] || [ -f "$d/config.template.yaml" ] || [ -f "$d/service.sh" ]; then
+    hf_svc_restart=0
+    if grep -qx "service.sh" "$filelist" 2>/dev/null || grep -qx "apply-watch.sh" "$filelist" 2>/dev/null || grep -qx "build-config.sh" "$filelist" 2>/dev/null; then
+        hf_svc_restart=1
+    fi
+    if [ "$hf_svc_restart" = "1" ]; then
+        restart_service
+    elif [ "${reload:-0}" = "1" ] || [ -f "$d/build-config.sh" ] || [ -f "$d/config.template.yaml" ] || [ -f "$d/service.sh" ]; then
         if [ -s "$SUBURL_FILE" ] && rebuild; then
             if ! try_singbox_reload; then restart_service; fi
         fi
-    fi
-    if grep -qx "service.sh" "$filelist" 2>/dev/null || grep -qx "apply-watch.sh" "$filelist" 2>/dev/null || grep -qx "build-config.sh" "$filelist" 2>/dev/null; then
-        : > "$DATA/.restart_pending"
     fi
     hf_done "ok $cur p$patch ui=$ui ts=$(date +%s 2>/dev/null) note=$note"
 }

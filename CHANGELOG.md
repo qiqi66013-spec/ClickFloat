@@ -1,3 +1,8 @@
+## v5.9.10 热修 patch 15
+
+- 同步普通版 patch 15：热修含服务脚本时只做单次服务重启，去掉重复重启。
+- 仅修改 webui.sh。
+
 ## v5.9.10 热修 patch 14
 
 - 同步普通版 patch 14：删除 service.sh 的 watch_core 巡检（health_ok / provider_has_nodes），保留内核退出自动重启与网络切换重启。
