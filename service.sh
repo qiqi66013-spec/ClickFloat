@@ -138,6 +138,8 @@ net_watch() {
     target="$1"
     last=""
     first=1
+    pending_sig=""
+    cooldown_until=0
     while [ -d "/proc/$target" ]; do
         sleep 8
         [ -d "/proc/$target" ] || return 0
@@ -154,14 +156,29 @@ net_watch() {
             continue
         fi
         if [ "$sig" != "$last" ]; then
-            if [ "$sig" != "none" ]; then
-                echo "[$(date)] network changed: [$last] -> [$sig], restart core" >> "$LOG"
-                printf 'restarting\n' > "$DATA/net_restart_status"
-                : > "$DATA/net_restart_wait"
-                kill "$target" 2>/dev/null
-                return 0
+            if [ "$sig" = "none" ]; then
+                last="$sig"
+                continue
             fi
-            last="$sig"
+            # patch 9: 防抖——网卡切换后等下一轮确认仍是同一接口再重启，避免 wlan/移动数据抖动反复重启
+            if [ "$pending_sig" = "$sig" ]; then
+                now=$(date +%s 2>/dev/null | tr -dc '0-9')
+                [ -n "$now" ] || now=0
+                if [ "$now" -ge "$cooldown_until" ]; then
+                    echo "[$(date)] network changed: [$last] -> [$sig], restart core" >> "$LOG"
+                    printf 'restarting\n' > "$DATA/net_restart_status"
+                    : > "$DATA/net_restart_wait"
+                    cooldown_until=$((now + 60))
+                    kill "$target" 2>/dev/null
+                    return 0
+                fi
+                last="$sig"
+                pending_sig=""
+            else
+                pending_sig="$sig"
+            fi
+        else
+            pending_sig=""
         fi
     done
 }
@@ -204,10 +221,7 @@ watch_core() {
     j=0
     while [ "$j" -lt 2 ]; do
         [ -d "/proc/$target" ] || return 0
-        if ! api_ok; then
-            fails=$((fails + 1))
-            echo "[$(date)] boot api check failed ($fails/2)" >> "$LOG"
-        elif net_ready; then
+        if net_ready; then
             if health_ok; then
                 fails=0
             else
@@ -231,10 +245,7 @@ watch_core() {
     while [ -d "/proc/$target" ]; do
         sleep 120
         [ -d "/proc/$target" ] || return 0
-        if ! api_ok; then
-            fails=$((fails + 1))
-            echo "[$(date)] api check failed ($fails/2)" >> "$LOG"
-        elif net_ready; then
+        if net_ready; then
             if health_ok; then
                 fails=0
             else
@@ -244,7 +255,7 @@ watch_core() {
             fails=0
         fi
         if [ "$fails" -ge 2 ]; then
-            echo "[$(date)] health/API check failed twice, restart core" >> "$LOG"
+            echo "[$(date)] health check failed twice, restart core" >> "$LOG"
             kill "$target" 2>/dev/null
             return 0
         fi

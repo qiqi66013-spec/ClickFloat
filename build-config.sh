@@ -145,8 +145,8 @@ rm -f "$RULE_FRAG"
 DNS_SAFE=$(cat "$DATA/dns_safe" 2>/dev/null)
 case "$DNS_SAFE" in 0) DNS_FINAL="dns" ;; *) DNS_FINAL="dns-remote" ;; esac
 IPV6_ON=$(cat "$DATA/ipv6_enable" 2>/dev/null | tr -d '\r\n')
-# 缺失时默认开启（与 5.9.5 一致），避免开关文件丢失后 IPv6 被悄悄关掉
-case "$IPV6_ON" in 0) DNS_STRATEGY="ipv4_only" ;; *) DNS_STRATEGY="prefer_ipv4" ;; esac
+# patch 9: 未设置时默认关闭（与 5.9.8 一致）
+case "$IPV6_ON" in 1) DNS_STRATEGY="prefer_ipv4" ;; *) DNS_STRATEGY="ipv4_only" ;; esac
 TOL=$(cat "$DATA/tolerance" 2>/dev/null)
 case "$TOL" in 50|100|200) ;; *) TOL=50 ;; esac
 TEST_INTERVAL="5m"

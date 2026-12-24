@@ -1,3 +1,7 @@
+## v5.9.10 热修 patch 9
+
+- 同步普通版 patch 9：IPv6 缺失默认关闭、watch_core 去 API 误重启、看门狗仅服务缺失时拉起、net_watch 二次确认防抖。
+
 ## v5.9.10 热修 patch 8
 
 - 同步普通版 patch 8：apply-watch.sh 看门狗、build-config.sh 已卸载包过滤；补丁号同步。
