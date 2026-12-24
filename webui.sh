@@ -665,6 +665,36 @@ app_list_write() {
     mv -f "$valid" "$outfile"
 }
 
+# p18 快速写名单：整文件 tr+awk 一次处理，避免逐行 fork 导致保存卡顿
+app_list_write_fast() {
+    fout="$1"; fb64="$2"; ftmp="$fout.$$"; fraw="$fout.raw.$$"
+    : > "$ftmp" 2>/dev/null || return 1
+    if [ -n "$fb64" ]; then
+        decode_b64 "$fb64" > "$fraw" 2>/dev/null || { rm -f "$ftmp" "$fraw"; return 1; }
+        tr -d '\r' < "$fraw" | awk 'NF { if ($0 !~ /^[A-Za-z0-9._]+$/) exit 1; print }' > "$ftmp" || { rm -f "$ftmp" "$fraw"; return 1; }
+    fi
+    rm -f "$fraw"
+    mv -f "$ftmp" "$fout" 2>/dev/null || { rm -f "$ftmp"; return 1; }
+    return 0
+}
+
+# p18 快速电话保护过滤：等价原 strip_phone_file 的包名规则，整文件 awk 一次完成
+strip_phone_file_fast() {
+    sf="$1"
+    [ -f "$sf" ] || return 0
+    stmp="$sf.ph.$$"
+    tr -d '\r' < "$sf" | awk '
+        {
+            l = tolower($0)
+            if (l == "") next
+            if (l ~ /dialer|telecom|telephony|incallui|callservice|calllog|mms|simapp|simtoolkit|volte|vonr|contacts|ims|com\.android\.stk|ovoicemanager|aicall|newcall|phonenoareainquire/) next
+            if (l ~ /\.phone$|^com\.android\.phone$|phone\./) next
+            print
+        }' > "$stmp" 2>/dev/null || { rm -f "$stmp"; return 0; }
+    mv -f "$stmp" "$sf" 2>/dev/null || rm -f "$stmp" 2>/dev/null
+    return 0
+}
+
 
 diag_api_up() {
     tmp="$DATA/.diag.api.$$"
@@ -1393,6 +1423,40 @@ case "$cmd" in
         } | awk 'NF && !seen[$0]++' > "$APPS_FILE"
         apply_config_now
         echo ok
+        ;;
+    save-app-modes)
+        proxyb64=${2:-}; directb64=${3:-}; ruleb64=${4:-}; allb64=${5:-}
+        app_list_write_fast "$APP_PROXY_FILE" "$proxyb64" || { echo "invalid proxy app"; exit 1; }
+        app_list_write_fast "$APP_DIRECT_FILE" "$directb64" || { echo "invalid direct app"; exit 1; }
+        app_list_write_fast "$RULE_APPS_FILE" "$ruleb64" || { echo "invalid rule app"; exit 1; }
+        if [ -n "$allb64" ]; then
+            app_list_write_fast "$ALL_APPS_FILE" "$allb64" || { echo "invalid all app"; exit 1; }
+        fi
+        strip_phone_file_fast "$APP_PROXY_FILE"
+        strip_phone_file_fast "$RULE_APPS_FILE"
+        {
+            cat "$APP_PROXY_FILE" 2>/dev/null
+            cat "$RULE_APPS_FILE" 2>/dev/null
+        } | awk 'NF && !seen[$0]++' > "$APPS_FILE"
+        echo ok
+        if [ -s "$SUBURL_FILE" ]; then
+            if command -v setsid >/dev/null 2>&1; then
+                TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" setsid sh "$MODDIR/webui.sh" apply-async < /dev/null > /dev/null 2>&1 &
+            else
+                ( TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" apply-async < /dev/null > /dev/null 2>&1 & )
+            fi
+        fi
+        ;;
+    apply-async)
+        for cg in /sys/fs/cgroup/cgroup.procs /dev/memcg/cgroup.procs /dev/cpuset/cgroup.procs /dev/cpuctl/cgroup.procs /dev/blkio/cgroup.procs /dev/freezer/cgroup.procs; do
+            if [ -w "$cg" ]; then echo $$ > "$cg" 2> /dev/null; fi
+        done
+        echo -1000 > "/proc/$$/oom_score_adj" 2> /dev/null
+        if [ -s "$SUBURL_FILE" ] && rebuild && try_mihomo_reload; then
+            rm -f "$DATA/.restart_pending" "$DATA/.apply_pending"
+        else
+            : > "$DATA/.apply_pending"
+        fi
         ;;
     get-apps)
         cat "$APPS_FILE" 2>/dev/null
