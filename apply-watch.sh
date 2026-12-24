@@ -22,6 +22,14 @@ MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
 DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
 PIDFILE="$DATA/apply-watch.pid"
+LOG="$DATA/core.log"
+CORE_PIDFILE="$DATA/mihomo.pid"
+CORE_NEEDLE="bin/mihomo"
+PKG_LIST_FILE=${TGPROXY_PKG_LIST:-/data/system/packages.list}
+BB=""
+for b in /data/adb/ksu/bin/busybox /data/adb/magisk/busybox /system/bin/busybox; do
+    if [ -x "$b" ]; then BB="$b"; break; fi
+done
 if [ -f "$PIDFILE" ]; then
     old=$(cat "$PIDFILE" 2>/dev/null)
     if [ -n "$old" ] && [ "$old" != "$$" ] && [ -d "/proc/$old" ]; then
@@ -64,10 +72,73 @@ strip_phone_list() {
     rm -f "$stmp" 2>/dev/null
     return 1
 }
+
+# ---- patch 8: watcher 作为最后看门狗（service.sh 在时由它巡检；service.sh 消失时兜底拉起）----
+svc_alive() {
+    lp=$(cat "$DATA/service.lock/pid" 2>/dev/null | tr -dc '0-9')
+    if [ -n "$lp" ] && [ -d "/proc/$lp" ]; then
+        lc=$(timeout 1 dd if="/proc/$lp/cmdline" bs=512 count=1 2>/dev/null | tr '\0' ' ')
+        case "$lc" in *service.sh*) return 0 ;; esac
+    fi
+    return 1
+}
+
+core_alive() {
+    cp=$(cat "$CORE_PIDFILE" 2>/dev/null | tr -dc '0-9')
+    [ -n "$cp" ] && [ -d "/proc/$cp" ] || return 1
+    cc=$(timeout 1 dd if="/proc/$cp/cmdline" bs=512 count=1 2>/dev/null | tr '\0' ' ')
+    case "$cc" in *"$CORE_NEEDLE"*) return 0 ;; esac
+    return 1
+}
+
+api_ok_wd() {
+    [ -n "$BB" ] || return 0
+    "$BB" wget -q -T 3 -O /dev/null "http://127.0.0.1:9095/version" >/dev/null 2>&1
+}
+
+installed_pkgs() {
+    ilout="$1"
+    : > "$ilout" 2>/dev/null || return 1
+    if [ -r "$PKG_LIST_FILE" ]; then
+        cut -d' ' -f1 "$PKG_LIST_FILE" 2>/dev/null | grep -E '^[A-Za-z0-9._]+$' > "$ilout"
+    fi
+    if [ ! -s "$ilout" ]; then
+        (pm list packages 2>/dev/null || cmd package list packages 2>/dev/null) | sed 's/^package://' | grep -E '^[A-Za-z0-9._]+$' > "$ilout"
+    fi
+    [ -s "$ilout" ]
+}
+
+strip_missing_list() {
+    msf="$1"
+    [ -f "$msf" ] || return 1
+    mil="$DATA/.installed.$$"
+    installed_pkgs "$mil" || { rm -f "$mil" 2>/dev/null; return 1; }
+    mtmp="$msf.miss.$$"
+    : > "$mtmp" 2>/dev/null || { rm -f "$mil" "$mtmp" 2>/dev/null; return 1; }
+    mchanged=0
+    while IFS= read -r msp; do
+        msp=$(printf '%s' "$msp" | tr -d '\r')
+        [ -n "$msp" ] || continue
+        if grep -qxF "$msp" "$mil"; then
+            printf '%s\n' "$msp" >> "$mtmp"
+        else
+            mchanged=1
+        fi
+    done < "$msf"
+    rm -f "$mil" 2>/dev/null
+    if [ "$mchanged" = "1" ]; then
+        mv -f "$mtmp" "$msf" 2>/dev/null
+        return 0
+    fi
+    rm -f "$mtmp" 2>/dev/null
+    return 1
+}
+
 __phone_changed=0
 strip_phone_list "$DATA/tun_apps.txt" && __phone_changed=1
 strip_phone_list "$DATA/app_proxy.txt"
 strip_phone_list "$DATA/rule_apps.txt"
+strip_missing_list "$DATA/tun_apps.txt" && { : > "$DATA/.apply_pending"; echo "[$(date)] watchdog: pruned uninstalled packages from tun_apps" >> "$LOG" 2>/dev/null; }
 if [ "$__phone_changed" = "1" ]; then
     : > "$DATA/.apply_pending"
     echo "[$(date)] phone-protect: cleaned telephony packages from tun_apps" >> "$DATA/core.log" 2>/dev/null
@@ -80,6 +151,9 @@ fi
 WATCH_STAMP=$(stat -c %Y "$MODDIR/apply-watch.sh" 2>/dev/null)
 pw_tick=0
 hf_tick=870
+wd_tick=0
+wd_fail=0
+wd_until=0
 while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
     cur_stamp=$(stat -c %Y "$MODDIR/apply-watch.sh" 2>/dev/null)
     if [ -n "$cur_stamp" ] && [ "$cur_stamp" != "$WATCH_STAMP" ]; then
@@ -142,6 +216,35 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
     if [ "$hf_tick" -ge 900 ]; then
         hf_tick=0
         ( TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" hotfix-run >/dev/null 2>&1 ) &
+    fi
+    wd_tick=$((wd_tick + 1))
+    if [ "$wd_tick" -ge 10 ]; then
+        wd_tick=0
+        wd_now=$(date +%s 2>/dev/null | tr -dc '0-9')
+        [ -n "$wd_now" ] || wd_now=0
+        if [ "$wd_now" -ge "$wd_until" ]; then
+            wd_reason=""
+            if ! svc_alive; then wd_reason="service-missing"
+            elif ! core_alive; then wd_reason="core-missing"
+            elif ! api_ok_wd; then wd_reason="api-down"
+            fi
+            if [ -n "$wd_reason" ]; then
+                wd_fail=$((wd_fail + 1))
+                echo "[$(date)] watchdog: $wd_reason ($wd_fail/2)" >> "$LOG" 2>/dev/null
+                if [ "$wd_fail" -ge 2 ]; then
+                    wd_fail=0
+                    wd_until=$((wd_now + 90))
+                    echo "[$(date)] watchdog: restart service ($wd_reason)" >> "$LOG" 2>/dev/null
+                    if command -v setsid >/dev/null 2>&1; then
+                        setsid sh "$MODDIR/service-ctl.sh" restart </dev/null >/dev/null 2>&1 &
+                    else
+                        sh "$MODDIR/service-ctl.sh" restart </dev/null >/dev/null 2>&1 &
+                    fi
+                fi
+            else
+                wd_fail=0
+            fi
+        fi
     fi
     sleep 2
 done

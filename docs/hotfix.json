@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":7,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p7.zip","sha256":"f533b4ae4f87c475cf76a9347f24ee88c961134d2ee7060b52b12ffa412d6550","reload":1,"note":"Liquid Glass排版布局(p6基线:圆环流量卡+统计行+双列胶囊按钮+快捷图标,打开WebUI强制检查热修)"},
-  "ebpf": {"base":"5.9.10","patch":7,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p7.zip","sha256":"f1abff9b62813117ad661c98828fdc61cd2921629cdc0d7145311209edb9dd06","reload":1,"note":"同步热修通道补丁号(内容同patch6)"}
+  "normal": {"base":"5.9.10","patch":8,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p8.zip","sha256":"a5fa4825ec5c0719f4faca12b9db76ba621eaea2dfab30c6c6397967f032b1f0","reload":1,"note":"内核看门狗+已卸载应用过滤(p7基线,打开WebUI强制检查热修)"},
+  "ebpf": {"base":"5.9.10","patch":8,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p8.zip","sha256":"8523f98efcd880ab1ba2ed2fc3df070a362bf25860933a077f82114c37548da6","reload":1,"note":"看门狗+已卸载应用过滤(同普通版)"}
 }

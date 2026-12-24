@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 8
+
+- 修复重启代理后过一会儿又内核未响应：apply-watch.sh 增加看门狗，约每 20 秒检查 service.sh、内核进程与 9095 接口，连续两次异常自动 service-ctl restart（90 秒冷却）。
+- build-config.sh 按已安装应用过滤 include-package/include_package；apply-watch.sh 启动时清理 tun_apps.txt 中未安装包并触发应用。
+- 普通版 WebUI 排版同 patch 7；两版同步。
+
 ## v5.9.10 热修 patch 7
 
 - 普通版 WebUI 落地 Liquid Glass 排版布局：标题区改为品牌组 + "本地代理 · KernelSU" 副标题；订阅卡片改为"订阅 / 本地代理"卡片头 + 88px 圆环流量进度 + 已用流量/剩余流量/到期时间三行统计 + 双列胶囊按钮（重启代理主按钮 + 管理订阅玻璃按钮）；快捷区三枚胶囊按钮加入图标。

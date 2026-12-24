@@ -9,6 +9,7 @@ TEMPLATE="$MODDIR/config.template.yaml"
 SUBURL_FILE="$DATA/sub_url.txt"
 SUB_UA_FILE="$DATA/sub_ua.txt"
 APPS_FILE="$DATA/tun_apps.txt"
+PKG_LIST_FILE=${TGPROXY_PKG_LIST:-/data/system/packages.list}
 ALL_APPS_FILE="$DATA/all_apps.txt"
 CFG="$DATA/config.yaml"
 
@@ -165,6 +166,16 @@ fi
 if [ -s "$APPS_FILE" ]; then
     LIST_TMP="$DATA/.tun_packages.$$"
     : > "$LIST_TMP"
+    INSTALLED="$DATA/.tun_installed.$$"
+    : > "$INSTALLED" 2>/dev/null
+    if [ -r "$PKG_LIST_FILE" ]; then
+        cut -d' ' -f1 "$PKG_LIST_FILE" 2>/dev/null | grep -E '^[A-Za-z0-9._]+$' > "$INSTALLED"
+    fi
+    if [ ! -s "$INSTALLED" ]; then
+        (pm list packages 2>/dev/null || cmd package list packages 2>/dev/null) | sed 's/^package://' | grep -E '^[A-Za-z0-9._]+$' > "$INSTALLED"
+    fi
+    HAVE_INST=0
+    [ -s "$INSTALLED" ] && HAVE_INST=1
     while IFS= read -r pkg; do
         pkg=$(printf '%s' "$pkg" | tr -d '\r')
         [ -n "$pkg" ] || continue
@@ -173,6 +184,7 @@ if [ -s "$APPS_FILE" ]; then
         esac
         case "$PHONE_DENY" in *" $pkg "*) continue ;; esac
         phone_pkg_match "$pkg" && continue
+        if [ "$HAVE_INST" = "1" ] && ! grep -qxF "$pkg" "$INSTALLED"; then continue; fi
         printf '    - %s\n' "$pkg" >> "$LIST_TMP"
     done < "$APPS_FILE"
     if [ -s "$LIST_TMP" ]; then
@@ -192,7 +204,7 @@ if [ -s "$APPS_FILE" ]; then
             cat "$LIST_TMP"
         } >> "$TMP"
     fi
-    rm -f "$LIST_TMP"
+    rm -f "$LIST_TMP" "$INSTALLED"
 fi
 
 if ! mv -f "$TMP" "$CFG"; then
