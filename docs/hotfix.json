@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":21,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p21.zip","sha256":"4e2e2e7bab3272f55dcaa69389a8af2017f2f8cafb085f72392b85872222a690","reload":0,"note":"p21新增运行日志窗口（全中文）：状态卡 + 代理关闭/代理重启/代理断网/内核关闭/内核重启/热修更新/配置应用/规则订阅更新/网络切换/节点检测/异常等，后台日志守护自动记录，不重启内核与服务"},
-  "ebpf": {"base":"5.9.10","patch":21,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p21.zip","sha256":"e4ec1ae0d181d0b7631b2cd3c07f94243f9160133fc240f37752e80d467941bd","reload":0,"note":"同步 p21 运行日志窗口（全中文）"}
+  "normal": {"base":"5.9.10","patch":22,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p22.zip","sha256":"e286b6ad1b768ed777e8c514ed662a6e2d18450ab018545f0f09ab3ef9d0d5d6","reload":0,"note":"p22修复点击测速卡顿（后台delay-worker测速+短轮询，点击秒响应）；含p21全中文运行日志窗口与状态卡"},
+  "ebpf": {"base":"5.9.10","patch":22,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p22.zip","sha256":"607ba1b16998387c65d0162fd2621b0ccd33284c94f3376ea10397d280ecfa36","reload":0,"note":"同步 p22 测速后台化去卡顿 + p21 中文运行日志"}
 }

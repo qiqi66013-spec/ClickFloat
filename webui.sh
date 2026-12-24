@@ -1461,6 +1461,50 @@ case "$cmd" in
         : > "$EVENTS_LOG" 2>/dev/null
         echo ok
         ;;
+    delay-start)
+        dpath=${2:-}
+        case "$dpath" in
+            /group/*) ;;
+            *) echo "bad path"; exit 1 ;;
+        esac
+        case "$dpath" in
+            *"'"*|*' '*|*$'\t'*|*$'\r'*) echo "bad path"; exit 1 ;;
+        esac
+        rm -f "$DATA/.delay_done" "$DATA/.delay_result.json" 2>/dev/null
+        if command -v setsid >/dev/null 2>&1; then
+            TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" setsid sh "$MODDIR/webui.sh" delay-worker "$dpath" < /dev/null > /dev/null 2>&1 &
+        else
+            ( TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" delay-worker "$dpath" < /dev/null > /dev/null 2>&1 & )
+        fi
+        echo ok
+        ;;
+    delay-worker)
+        for cg in /sys/fs/cgroup/cgroup.procs /dev/memcg/cgroup.procs /dev/cpuset/cgroup.procs /dev/cpuctl/cgroup.procs /dev/blkio/cgroup.procs /dev/freezer/cgroup.procs; do
+            if [ -w "$cg" ]; then echo $$ > "$cg" 2>/dev/null; fi
+        done
+        echo -1000 > "/proc/$$/oom_score_adj" 2>/dev/null
+        dpath=${2:-}
+        dout="$DATA/.delay_result.tmp.$$"
+        rm -f "$dout" 2>/dev/null
+        dok=0
+        if [ -n "$BB" ]; then
+            if "$BB" wget -q -T 12 -O "$dout" "http://$API_HOST:$API_PORT$dpath" 2>/dev/null && [ -s "$dout" ]; then dok=1; fi
+        fi
+        if [ "$dok" != "1" ]; then
+            printf 'GET %s HTTP/1.0\r\nHost: %s:%s\r\n\r\n' "$dpath" "$API_HOST" "$API_PORT" | $NC -w 12 "$API_HOST" "$API_PORT" 2>/dev/null | tr -d '\r' | sed '1,/^$/d' > "$dout"
+        fi
+        if [ -s "$dout" ]; then mv -f "$dout" "$DATA/.delay_result.json" 2>/dev/null; else rm -f "$dout" 2>/dev/null; fi
+        : > "$DATA/.delay_done" 2>/dev/null
+        ;;
+    delay-status)
+        if [ -f "$DATA/.delay_done" ]; then
+            echo "@@DONE"
+            [ -f "$DATA/.delay_result.json" ] && cat "$DATA/.delay_result.json" 2>/dev/null
+            rm -f "$DATA/.delay_done" "$DATA/.delay_result.json" 2>/dev/null
+        else
+            echo "@@PENDING"
+        fi
+        ;;
     event-watch-daemon)
         for cg in /sys/fs/cgroup/cgroup.procs /dev/memcg/cgroup.procs /dev/cpuset/cgroup.procs /dev/cpuctl/cgroup.procs /dev/blkio/cgroup.procs /dev/freezer/cgroup.procs; do
             if [ -w "$cg" ]; then echo $$ > "$cg" 2>/dev/null; fi

@@ -3567,7 +3567,22 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     try {
       var path = "/group/" + encodeURIComponent(groupName()) +
         "/delay?timeout=1500&url=https%3A%2F%2Fwww.gstatic.com%2Fgenerate_204";
-      var res = await apiGet(path);
+      var st = await shell("delay-start '" + path + "'");
+      if ((st.out || "").trim() !== "ok") throw new Error((st.out || "").trim() || "启动测速失败");
+      var res = null;
+      for (var i = 0; i < 50; i++) {
+        await sleep(260);
+        var r = await shell("delay-status");
+        var out = r.out || "";
+        if (out.indexOf("@@DONE") === 0) {
+          var body = out.replace(/^@@DONE\r?\n?/, "").trim();
+          if (body) {
+            try { res = JSON.parse(body); } catch (e) { throw new Error("测速结果解析失败"); }
+          }
+          break;
+        }
+      }
+      if (res === null) throw new Error("测速超时，请稍后重试");
       var map = {};
       var count = 0;
       var best = -1;
