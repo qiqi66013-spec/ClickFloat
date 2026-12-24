@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 23
+
+- 修复运行日志窗口“清空日志没效果”：清空时除截断 events.log 外，记录 hotfix.log / core.log 当前行数基线到 .log_clear_base，之后 get-events 只输出基线之后的新记录；点击清空后窗口立即清空（只保留顶部状态卡），后续新事件照常显示。
+- 不改动 core.log / hotfix.log 原文件，不影响日志/内核/服务；清空命令仅 1 次截断 + 2 次 wc -l，约几十毫秒，不卡顿。
+- 仅修改 webui.sh，两版同步。
+
 ## v5.9.10 热修 patch 22
 
 - 修复点击“测速”卡顿：原来同步调用 /group/<分组>/delay（72 个节点整体测速，约 1.5 秒）会让 ksu.exec 阻塞 WebView 界面；现在改为 delay-start 立即返回 + 后台 setsid delay-worker 测速写入结果，页面每 ~260ms 短轮询 delay-status（每次约 20–35ms）读取结果后刷新节点延迟，点击秒响应不冻屏。

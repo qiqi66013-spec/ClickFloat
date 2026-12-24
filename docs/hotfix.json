@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":22,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p22.zip","sha256":"e286b6ad1b768ed777e8c514ed662a6e2d18450ab018545f0f09ab3ef9d0d5d6","reload":0,"note":"p22修复点击测速卡顿（后台delay-worker测速+短轮询，点击秒响应）；含p21全中文运行日志窗口与状态卡"},
-  "ebpf": {"base":"5.9.10","patch":22,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p22.zip","sha256":"607ba1b16998387c65d0162fd2621b0ccd33284c94f3376ea10397d280ecfa36","reload":0,"note":"同步 p22 测速后台化去卡顿 + p21 中文运行日志"}
+  "normal": {"base":"5.9.10","patch":23,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p23.zip","sha256":"4c287a094244789ec148a95493c2d68506c5f7ea41d96c35090e7fa54a2a65d2","reload":0,"note":"p23修复运行日志清空无效果：清空后记录hotfix/core日志基线，只显示之后的新记录；清空约几十毫秒不卡顿；含p21全中文日志窗口、p22测速去卡顿"},
+  "ebpf": {"base":"5.9.10","patch":23,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p23.zip","sha256":"40645139db3eacad7872ab7d93d47bff6d8a3681235588101604bb06b7107131","reload":0,"note":"同步 p23 运行日志清空修复"}
 }

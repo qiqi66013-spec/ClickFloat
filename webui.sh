@@ -1384,9 +1384,15 @@ case "$cmd" in
         fi
         printf '@STATUS|代理端口|127.0.0.1:7890（HTTP / SOCKS5）\n'
         if [ -s "$SUBURL_FILE" ]; then printf '@STATUS|订阅状态|已配置订阅\n'; else printf '@STATUS|订阅状态|未配置订阅\n'; fi
+        base_hf=0; base_core=0
+        if [ -f "$DATA/.log_clear_base" ]; then
+            read -r _bt base_hf base_core < "$DATA/.log_clear_base" 2>/dev/null
+            case "$base_hf" in ''|*[!0-9]*) base_hf=0 ;; esac
+            case "$base_core" in ''|*[!0-9]*) base_core=0 ;; esac
+        fi
         if [ -f "$EVENTS_LOG" ]; then tail -n 300 "$EVENTS_LOG" 2>/dev/null; fi
         if [ -f "$DATA/hotfix.log" ]; then
-            awk '
+            tail -n "+$((base_hf + 1))" "$DATA/hotfix.log" 2>/dev/null | awk '
             $3 == "applied" {
                 files=$6; sub(/^files=/,"",files);
                 ui=$7; sub(/^ui=/,"",ui); ui=(ui=="1"?"界面已刷新":"界面无需刷新");
@@ -1395,10 +1401,10 @@ case "$cmd" in
                 for (i=9;i<=NF;i++) note=note (note==""?"":" ") $i;
                 sub(/^note=/,"",note);
                 printf "%s %s|热修更新|已应用版本 %s 补丁 %s；更新 %s 个文件，%s，%s%s\n", $1, $2, $4, $5, files, ui, rl, (note==""?"":"；说明：" note);
-            }' "$DATA/hotfix.log" 2>/dev/null
+            }' 2>/dev/null
         fi
         if [ -f "$DATA/core.log" ]; then
-            grep -av '^time=' "$DATA/core.log" 2>/dev/null | tail -n 120 | awk '
+            tail -n "+$((base_core + 1))" "$DATA/core.log" 2>/dev/null | grep -av '^time=' 2>/dev/null | tail -n 120 | awk '
             BEGIN {
                 m["Jan"]="01"; m["Feb"]="02"; m["Mar"]="03"; m["Apr"]="04"; m["May"]="05"; m["Jun"]="06";
                 m["Jul"]="07"; m["Aug"]="08"; m["Sep"]="09"; m["Oct"]="10"; m["Nov"]="11"; m["Dec"]="12";
@@ -1433,10 +1439,10 @@ case "$cmd" in
                 if (typ != "") printf "%s|%s|%s\n", outts, typ, det;
             }' 2>/dev/null
             {
-                grep -aF 'level=error' "$DATA/core.log" 2>/dev/null | tail -n 60
-                grep -aF 'sub pull error' "$DATA/core.log" 2>/dev/null | tail -n 20
-                grep -aF 'initial proxy provider sub error' "$DATA/core.log" 2>/dev/null | tail -n 20
-                grep -aF 'Start initial configuration in progress' "$DATA/core.log" 2>/dev/null | tail -n 25
+                tail -n "+$((base_core + 1))" "$DATA/core.log" 2>/dev/null | grep -aF 'level=error' 2>/dev/null | tail -n 60
+                tail -n "+$((base_core + 1))" "$DATA/core.log" 2>/dev/null | grep -aF 'sub pull error' 2>/dev/null | tail -n 20
+                tail -n "+$((base_core + 1))" "$DATA/core.log" 2>/dev/null | grep -aF 'initial proxy provider sub error' 2>/dev/null | tail -n 20
+                tail -n "+$((base_core + 1))" "$DATA/core.log" 2>/dev/null | grep -aF 'Start initial configuration in progress' 2>/dev/null | tail -n 25
             } | awk '
             /^time="/ {
                 if (seen[$0]++) next;
@@ -1459,6 +1465,12 @@ case "$cmd" in
         ;;
     clear-events)
         : > "$EVENTS_LOG" 2>/dev/null
+        chf=0; ccore=0
+        if [ -f "$DATA/hotfix.log" ]; then chf=$(wc -l < "$DATA/hotfix.log" 2>/dev/null | tr -dc '0-9'); fi
+        if [ -f "$DATA/core.log" ]; then ccore=$(wc -l < "$DATA/core.log" 2>/dev/null | tr -dc '0-9'); fi
+        [ -n "$chf" ] || chf=0
+        [ -n "$ccore" ] || ccore=0
+        printf '%s %s %s\n' "$(date +%s 2>/dev/null)" "$chf" "$ccore" > "$DATA/.log_clear_base" 2>/dev/null
         echo ok
         ;;
     delay-start)
