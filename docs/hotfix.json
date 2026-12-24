@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":13,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p13.zip","sha256":"ffae9b22e153892ac83343ea7a3281a85637cf1ec51b8ab7040d9d15d44d1dbc","reload":1,"note":"删过渡动画按钮+本地代理文字+透明提示+按钮位置调整"},
-  "ebpf": {"base":"5.9.10","patch":13,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p13.zip","sha256":"3213f2434edccf602d14aab6a7623956936ff7e0ae34b56874ff6ac578b47473","reload":1,"note":"同步删除订阅小字+透明提示+按钮位置调整"}
+  "normal": {"base":"5.9.10","patch":14,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p14.zip","sha256":"8475b489a2efcbf2e46a13bf3f651533b18304fc6f7645f59e9d604d16465574","reload":1,"note":"删除watch_core后台巡检精简省电(打开WebUI强制检查热修)"},
+  "ebpf": {"base":"5.9.10","patch":14,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p14.zip","sha256":"e9fbe965c84d09a3e6153324db05065768a273b64b4b7dcb7b940f153f29d7a3","reload":1,"note":"同步删除watch_core巡检精简省电"}
 }

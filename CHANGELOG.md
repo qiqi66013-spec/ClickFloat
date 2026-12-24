@@ -1,3 +1,8 @@
+## v5.9.10 热修 patch 14
+
+- 精简：删除 service.sh 的 watch_core 后台巡检（连带 health_ok / provider_has_nodes），不再定时做代理 HTTP 探测或自动杀内核重启；内核进程退出时仍由主循环自动重启，网络切换重启（net_watch）保留。
+- 仅修改 service.sh；两版同步。
+
 ## v5.9.10 热修 patch 13
 
 - 设置弹窗删除「过渡动画」按钮及弹窗（三条动画缩放滑条、相关 JS / CSS 变量一并移除），外观行剩余 4 个按钮改为 4 列铺满。
