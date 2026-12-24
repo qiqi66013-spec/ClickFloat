@@ -607,7 +607,7 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 
 
 /* v442 font opacity */
-#app, #app * { color: rgba(17,17,17,1) !important; }
+#app, #app * { color: rgba(17,17,17,var(--text-alpha,1)) !important; }
 #app input::placeholder, #app textarea::placeholder { color: rgba(85,85,85,var(--text-alpha,1)) !important; opacity:1; }
 #app button.primary, #app button.green, #app .catbtn.active, #app #nodeSortBtn.active, #app #nodeTimeoutBtn.active, #app .card-tabs button.active, #app .app-modes button.active[data-mode="proxy"], #app .app-modes button.active[data-mode="rule"], #app .diag-bad { color: rgba(var(--btn-text-rgb,255,255,255),var(--text-alpha,1)) !important; }
 
@@ -843,21 +843,21 @@ button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; 
 
 /* ===== Liquid Glass UI theme (SSQ hotfix p4) ===== */
 :root{
-  --bg:#e9edf5 !important;
-  --card:rgba(255,255,255,.42) !important;
-  --card2:rgba(255,255,255,.34) !important;
-  --text:#12151c !important;
-  --muted:#6f7686 !important;
-  --line:rgba(255,255,255,.65) !important;
-  --accent:#0a7aff !important;
-  --ok:#20b26c !important;
-  --warn:#d9772f !important;
-  --err:#ff3b30 !important;
-  --btn-color:#0a7aff !important;
-  --btn-rgb:10,122,255 !important;
-  --btn-text:#ffffff !important;
-  --switch-rgb:10,122,255 !important;
-  --text-alpha:1 !important;
+  --bg:#e9edf5;
+  --card:rgba(255,255,255,.42);
+  --card2:rgba(255,255,255,.34);
+  --text:#12151c;
+  --muted:#6f7686;
+  --line:rgba(255,255,255,.65);
+  --accent:#0a7aff;
+  --ok:#20b26c;
+  --warn:#d9772f;
+  --err:#ff3b30;
+  --btn-color:#0a7aff;
+  --btn-rgb:10,122,255;
+  --btn-text:#ffffff;
+  --switch-rgb:10,122,255;
+  --text-alpha:1;
 }
 .wallpaper{
   position:fixed;inset:-10%;z-index:0;pointer-events:none;
@@ -905,7 +905,8 @@ body{padding:24px 16px 46px !important;}
 #app .card{
   position:relative !important;overflow:hidden !important;margin-bottom:14px !important;padding:20px !important;
   border-radius:28px !important;color:#12151c !important;contain:none !important;
-  background:linear-gradient(180deg,rgba(255,255,255,.56),rgba(255,255,255,.30)) !important;
+  background-color:transparent !important;
+  background-image:linear-gradient(180deg,rgba(255,255,255,calc(var(--card-alpha,.84) * .67)),rgba(255,255,255,calc(var(--card-alpha,.84) * .36))) !important;
   border:1px solid rgba(255,255,255,.78) !important;
   -webkit-backdrop-filter:blur(28px) saturate(190%) !important;backdrop-filter:blur(28px) saturate(190%) !important;
   box-shadow:inset 0 1px 1px rgba(255,255,255,1),inset 0 -1px 1px rgba(255,255,255,.35),0 18px 42px rgba(40,65,120,.14),0 2px 8px rgba(40,65,120,.06) !important;
@@ -920,9 +921,9 @@ body{padding:24px 16px 46px !important;}
 }
 #app .card > *{position:relative;z-index:1;}
 #app .card h2,#app .card .section-head h2{
-  font-size:15px !important;font-weight:700 !important;letter-spacing:-.2px;color:#12151c !important;margin:0 !important;
+  font-size:15px !important;font-weight:700 !important;letter-spacing:-.2px;color:rgba(18,21,28,var(--text-alpha,1)) !important;margin:0 !important;
 }
-#app .card .meta,#app .card .hint,#app .card .count,#app .card .empty{color:#6f7686 !important;}
+#app .card .meta,#app .card .hint,#app .card .count,#app .card .empty{color:rgba(111,118,134,var(--text-alpha,1)) !important;}
 #app #subCard .sub-info h2{
   font-size:11px !important;letter-spacing:1.2px !important;color:#6f7686 !important;font-weight:650 !important;margin:0 0 8px !important;
 }
@@ -959,8 +960,9 @@ body{padding:24px 16px 46px !important;}
   min-height:34px !important;height:34px !important;padding:0 14px !important;font-size:12px !important;
 }
 #app button.green.small{
-  color:#fff !important;background:linear-gradient(180deg,#3f9bff,#0a7aff 55%,#0066e0) !important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 18px rgba(10,122,255,.28) !important;
+  color:rgba(var(--btn-text-rgb,255,255,255),var(--text-alpha,1)) !important;
+  background:linear-gradient(180deg,rgba(var(--btn-rgb),.95),rgba(var(--btn-rgb),.78) 55%,rgba(var(--btn-rgb),.62)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 18px rgba(var(--btn-rgb),.28) !important;
 }
 /* Quick glass capsules */
 #app .quick-grid{gap:10px !important;}
@@ -976,8 +978,8 @@ body{padding:24px 16px 46px !important;}
   border:1px solid rgba(255,255,255,.5) !important;
 }
 #app .switch input:checked + .slider{
-  background:linear-gradient(180deg,#4aa3ff,#0a7aff) !important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 12px rgba(10,122,255,.35) !important;
+  background:linear-gradient(180deg,rgba(var(--switch-rgb,var(--btn-rgb)),.98),rgba(var(--switch-rgb,var(--btn-rgb)),.80)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 12px rgba(var(--switch-rgb,var(--btn-rgb)),.35) !important;
 }
 #app .switch .slider:before{background:#fff !important;box-shadow:0 2px 6px rgba(40,60,100,.28) !important;}
 /* Inputs */
@@ -1107,7 +1109,7 @@ body{padding:24px 16px 46px !important;}
 
 /* ===== patch 10: follow system dark mode ===== */
 html.ssq-system-dark,html.ssq-system-dark body{background:#0c1015!important;color:#edf2f7!important}
-html.ssq-system-dark #app .card,html.ssq-system-dark #app .modal-card,html.ssq-system-dark #app .diag-panel{background:linear-gradient(180deg,rgba(31,38,48,.95),rgba(20,25,32,.95))!important;border-color:rgba(255,255,255,.13)!important;color:#edf2f7!important;box-shadow:inset 0 1px 1px rgba(255,255,255,.08),0 18px 42px rgba(0,0,0,.34)!important}
+html.ssq-system-dark #app .card,html.ssq-system-dark #app .modal-card,html.ssq-system-dark #app .diag-panel{background:linear-gradient(180deg,rgba(31,38,48,calc(var(--card-alpha,.84) * 1.13)),rgba(20,25,32,calc(var(--card-alpha,.84) * 1.13)))!important;border-color:rgba(255,255,255,.13)!important;color:#edf2f7!important;box-shadow:inset 0 1px 1px rgba(255,255,255,.08),0 18px 42px rgba(0,0,0,.34)!important}
 html.ssq-system-dark #app .card::before{background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent)!important}
 html.ssq-system-dark #app .card::after{background:linear-gradient(135deg,rgba(255,255,255,.05),transparent 38%,transparent 65%,rgba(255,255,255,.03))!important}
 html.ssq-system-dark #app h1,html.ssq-system-dark #app h2,html.ssq-system-dark #app h3,html.ssq-system-dark #app .switch-title,html.ssq-system-dark #app .card-label,html.ssq-system-dark #app .ring-c b,html.ssq-system-dark #app .stat-row span:last-child{color:#edf2f7!important}
@@ -3919,11 +3921,11 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     if (el("btnOpacity")) { el("btnOpacity").value = Math.round(ba * 100); el("btnOpacityVal").textContent = Math.round(ba * 100) + "%"; }
     var layer = el("bgLayer");
     if (layer) {
-      layer.style.backgroundColor = t.bg;
-      layer.style.backgroundImage = t.bgImage ? 'url("' + t.bgImage + '")' : "none";
-      layer.style.backgroundSize = "cover";
-      layer.style.backgroundPosition = "center";
-      layer.style.backgroundAttachment = "scroll";
+      layer.style.setProperty("background-color", t.bg, "important");
+      layer.style.setProperty("background-image", t.bgImage ? 'url("' + t.bgImage + '")' : "none", "important");
+      layer.style.setProperty("background-size", "cover", "important");
+      layer.style.setProperty("background-position", "center", "important");
+      layer.style.setProperty("background-attachment", "scroll", "important");
     }
     document.documentElement.style.setProperty("background", "transparent", "important");
     document.body.style.setProperty("background", "transparent", "important");
@@ -3931,10 +3933,16 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       var c = el(id);
       if (!c) return;
       var item = t.cards[i] || { color: THEME_CARD_DEFAULT, image: "" };
-      c.style.backgroundColor = withAlphaColor(item.color, ca);
-      c.style.backgroundImage = item.image ? 'url("' + item.image + '")' : "none";
-      c.style.backgroundSize = "cover";
-      c.style.backgroundPosition = "center";
+      c.style.setProperty("background-color", withAlphaColor(item.color, ca), "important");
+      if (item.image) {
+        c.style.setProperty("background-image", 'url("' + item.image + '")', "important");
+        c.style.setProperty("background-size", "cover", "important");
+        c.style.setProperty("background-position", "center", "important");
+      } else {
+        c.style.removeProperty("background-image");
+        c.style.removeProperty("background-size");
+        c.style.removeProperty("background-position");
+      }
     });
     if (el("bgSwatch")) {
       el("bgSwatch").style.backgroundColor = t.bg;
@@ -4007,7 +4015,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
   function pickerCurrentColor() {
     if (colorMode === "bg") return pickerState.bg;
     if (colorMode === "button") return btnColorTarget === "switch" ? (pickerState.switchColor || pickerState.btnColor) : pickerState.btnColor;
-    return pickerState.cards[colorCard].color;
+    return (pickerState.cards[colorCard] || { color: THEME_CARD_DEFAULT }).color;
   }
   function renderColorPicker() {
     var t = pickerState;
@@ -4047,6 +4055,11 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
   function openColorModal(mode) {
     colorMode = mode;
     pickerState = cloneTheme(themeState);
+    if (!Array.isArray(pickerState.cards)) pickerState.cards = [];
+    for (var ci = 0; ci < 4; ci++) {
+      if (!pickerState.cards[ci] || typeof pickerState.cards[ci] !== "object") pickerState.cards[ci] = { color: THEME_CARD_DEFAULT, image: "" };
+      if (!pickerState.cards[ci].color) pickerState.cards[ci].color = THEME_CARD_DEFAULT;
+    }
     el("colorTitle").textContent = mode === "bg" ? "背景颜色" : (mode === "button" ? "按钮颜色" : "卡片颜色");
     el("colorMsg").textContent = "";
     el("colorModal").classList.remove("hidden");
@@ -4433,10 +4446,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
   document.addEventListener("click", function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
-    if (t.closest("#bgColorBtn")) { if (el("bgImageInput")) el("bgImageInput").click(); }
-    else if (t.closest("#cardColorBtn") && el("colorModal").classList.contains("hidden")) openColorModal("card");
-    else if (t.closest("#btnColorBtn") && el("colorModal").classList.contains("hidden")) openColorModal("button");
-    else if (t.closest("#subUaBtn") && el("uaModal").classList.contains("hidden")) openUaModal();
+    if (t.closest("#subUaBtn") && el("uaModal").classList.contains("hidden")) openUaModal();
   });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

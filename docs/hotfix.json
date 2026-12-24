@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":18,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p18.zip","sha256":"19cd2c14ff7fc0c63185af4fed5d287de39bf0bf09b31fabb4cb40e0e9a3fd26","reload":0,"note":"点选项不再立即生效不再卡顿(只改本地界面)；点保存并应用快速写名单+后台热重载，保存也不卡顿；不改网络分流规则"},
-  "ebpf": {"base":"5.9.10","patch":18,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p18.zip","sha256":"b80686955730e6d6b1ac40c291ace1ffb110a0f1b24c67fa8e78fa27a7e88f2c","reload":0,"note":"同步点选项不立即生效+保存快速写名单后台热重载"}
+  "normal": {"base":"5.9.10","patch":19,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p19.zip","sha256":"60408e722ebf3064f01169c6e59bd7efa3b6607bac57639cb74d5aeb6946c890","reload":0,"note":"p18点选项不立即生效+保存不卡顿；p19修复外观4按钮(背景图片/卡片颜色/按钮颜色/透明度)及卡片颜色/图片/开关色生效"},
+  "ebpf": {"base":"5.9.10","patch":19,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p19.zip","sha256":"c2d03bb6eb863eedf9575202fad8d654fb0e07ed2c7bc295d017a192ad0c556e","reload":0,"note":"同步p18点选项不立即生效+保存快速写名单后台热重载+p19外观颜色修复"}
 }
