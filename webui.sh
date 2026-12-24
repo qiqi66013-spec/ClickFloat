@@ -1483,6 +1483,47 @@ case "$cmd" in
                 }
                 if (msg == "Start initial configuration in progress") { printf "%s|配置加载|内核开始加载配置（配置重建或热重载）\n", ts; next; }
             }' 2>/dev/null
+            tail -n "+$((base_core + 1))" "$DATA/core.log" 2>/dev/null | grep -aE 'msg="\[(TCP|UDP)\]' 2>/dev/null | tail -n 60 | awk '
+            {
+                ts=substr($0, 7, 19); gsub(/T/, " ", ts);
+                msg="";
+                if (match($0, /msg="[^"]*"/)) msg=substr($0, RSTART+5, RLENGTH-6);
+                proto=""; body=msg;
+                if (body ~ /^\[TCP\] /) { proto="TCP"; body=substr(body, 7); }
+                else if (body ~ /^\[UDP\] /) { proto="UDP"; body=substr(body, 7); }
+                else next;
+                detail=body;
+                if (index(body, " --> ") > 0) {
+                    li=index(body, " --> ");
+                    src=substr(body, 1, li-1);
+                    rest=substr(body, li+5);
+                    rule=""; node=""; dst=rest;
+                    if (index(rest, " match ") > 0) {
+                        mi=index(rest, " match ");
+                        dst=substr(rest, 1, mi-1);
+                        rr=substr(rest, mi+7);
+                        if (index(rr, " using ") > 0) {
+                            ui=index(rr, " using ");
+                            rule=substr(rr, 1, ui-1);
+                            node=substr(rr, ui+7);
+                        } else rule=rr;
+                    } else if (index(rest, " using ") > 0) {
+                        ui=index(rest, " using ");
+                        dst=substr(rest, 1, ui-1);
+                        node=substr(rest, ui+7);
+                    }
+                    detail=src " → " dst;
+                    if (rule != "") detail=detail "；规则 " rule;
+                    if (node != "") detail=detail "；节点 " node;
+                }
+                printf "%s|连接记录|%s %s\n", ts, proto, detail;
+            }' 2>/dev/null
+            tail -n "+$((base_core + 1))" "$DATA/core.log" 2>/dev/null | grep -aE '^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:]+.*(inbound/|outbound/)' 2>/dev/null | tail -n 30 | awk '
+            {
+                ts=substr($0, 1, 19);
+                msg=substr($0, 21);
+                printf "%s|连接记录|%s\n", ts, msg;
+            }' 2>/dev/null
         fi
         ;;
     clear-events)

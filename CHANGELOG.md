@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 25
+
+- 修复运行日志窗口“没有记录日志”：之前 get-events 只在内核日志里筛错误/启动等少数事件，正常 TCP/UDP 访问记录被过滤掉，清空日志后窗口只剩状态卡。
+- get-events 新增解析 core.log 中的访问记录（mihomo 的 `[TCP]/[UDP] ... --> 域名 ... match 规则 using 节点`，兼容 sing-box 带时间戳的 inbound/outbound 行），显示为“连接记录：来源 → 目标；规则 X；节点 Y”。
+- 仍只读取 .log_clear_base 基线之后的新记录，清空日志后旧记录不回弹；仅修改 webui.sh 与 webroot/index.html，两版同步。
+
 ## v5.9.10 热修 patch 24
 
 - 修复每次进入页面“检查更新”卡顿：进入页面会触发自动更新/热修/版本检查，原先 apply-watch 同步执行 do-auto-update / check-update，且 fetch_latest_ver、hf_fetch 先走本地代理隧道（proxy_fetch），代理节点异常时 ssl_client 最长挂 120 秒，阻塞整个 apply-watch 循环，页面只能持续轮询 get-auto-update / get-update-check，出现明显卡顿。

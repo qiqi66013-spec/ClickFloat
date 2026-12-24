@@ -896,7 +896,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       </div>
       <div id="logStatus" class="log-status"></div>
       <div id="logList" class="log-list"><div class="empty-row">正在读取日志…</div></div>
-      <div class="hint">已显示全部可用记录（本机时间）：代理关闭 / 代理重启 / 代理断网 / 内核关闭 / 内核重启 / 热修更新 / 配置应用 / 规则与订阅更新 / 网络切换 / 节点检测 / 异常等。</div>
+      <div class="hint">已显示全部可用记录（本机时间）：连接记录（TCP/UDP 访问的域名、规则、节点） / 代理关闭 / 代理重启 / 代理断网 / 内核关闭 / 内核重启 / 热修更新 / 配置应用 / 规则与订阅更新 / 网络切换 / 节点检测 / 异常等。</div>
     </div>
   </div>
 
@@ -1628,6 +1628,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     if (type === "配置应用" || type === "规则更新" || type === "配置加载" || type === "配置生成") return "t-config";
     if (type === "订阅更新" || type === "订阅异常") return "t-sub";
     if (type === "网络切换" || type === "节点检测") return "t-net";
+    if (type === "连接记录") return "t-net";
     if (type === "操作记录" || type === "应用清理" || type === "电话保护") return "t-op";
     if (type === "异常" || type === "内核文件") return "t-warn";
     return "";
@@ -1693,7 +1694,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     if (!entries.length) {
       var empty = document.createElement("div");
       empty.className = "empty-row";
-      empty.textContent = "暂无日志记录；代理关闭、代理重启、代理断网、内核关闭、内核重启、热修与配置变化时会自动记录。";
+      empty.textContent = "暂无日志记录；代理关闭、重启、断网、内核/热修/配置变化，以及新的代理访问都会自动记录。";
       list.appendChild(empty);
     }
   }
