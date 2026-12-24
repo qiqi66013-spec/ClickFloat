@@ -1343,7 +1343,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
         <button id="appCancelBtn" type="button">取消</button>
       </div>
       <div id="appMsg" class="hint"></div>
-      <div class="hint">代理＝全部走代理；直连＝不走代理；规则＝只对当前这一个应用按代理规则分流，同一时间只能有一个规则应用。</div>
+      <div class="hint">代理＝全部走代理；直连＝不走代理；规则＝只对当前这一个应用按代理规则分流，同一时间只能有一个规则应用；修改后点“保存并应用”生效。</div>
     </div>
   </div>
 
@@ -3044,7 +3044,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
           }
         });
         if (policyAdded) {
-          try { requestAppPush(); } catch (e) { }
+          markAppsDirty();
         }
       }
       var known = {};
@@ -3116,9 +3116,10 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
         updateAppCount();
         var curMode = appModes[pkg] || "direct";
         Object.keys(modeButtons).forEach(function (k) {
-          modeButtons[k].className = k === curMode ? "active" : "";
+          var cls = k === curMode ? "active" : "";
+          if (modeButtons[k].className !== cls) modeButtons[k].className = cls;
         });
-        scheduleAppPush(50);
+        markAppsDirty();
       }
       ["direct", "proxy", "rule"].forEach(function (m) {
         var mb = document.createElement("button");
@@ -3148,7 +3149,8 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
   }
 
   function updateAppCount() {
-    el("appSelectedBtn").textContent = "已选应用（" + Object.keys(selectedApps).length + "）";
+    var appCountText = "已选应用（" + Object.keys(selectedApps).length + "）";
+    if (el("appSelectedBtn").textContent !== appCountText) el("appSelectedBtn").textContent = appCountText;
   }
 
   function appInfoFor(pkg) {
@@ -3178,9 +3180,13 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       r: btoa(unescape(encodeURIComponent(rule.join("\n"))))
     };
   }
+  var APPS_DIRTY_MSG = "已修改，点“保存并应用”后生效";
   function setAppModeMessage(text) {
-    if (el("appMsg")) el("appMsg").textContent = text;
-    if (el("selMsg")) el("selMsg").textContent = text;
+    if (el("appMsg") && el("appMsg").textContent !== text) el("appMsg").textContent = text;
+    if (el("selMsg") && el("selMsg").textContent !== text) el("selMsg").textContent = text;
+  }
+  function markAppsDirty() {
+    setAppModeMessage(APPS_DIRTY_MSG);
   }
   function requestAppPush() {
     return new Promise(function (resolve) {
@@ -3240,13 +3246,29 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
   }
   async function saveAppsNow(closeAfter) {
     if (appSaveTimer) { window.clearTimeout(appSaveTimer); appSaveTimer = null; }
-    if (el("appApplyBtn")) { el("appApplyBtn").disabled = true; el("appApplyBtn").textContent = "保存中…"; }
+    if (busy) return false;
+    var payload = appModePayload();
+    var btn = el("appApplyBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "保存中…"; }
+    showRestartStatus("正在保存并应用…", false, false);
+    await sleep(20);
     var ok = false;
     try {
-      ok = await requestAppPush();
-    } catch (e) { ok = false; }
-    if (el("appApplyBtn")) { el("appApplyBtn").disabled = false; el("appApplyBtn").textContent = "保存并应用"; }
-    if (ok && closeAfter) closeAppModal();
+      var r = await shell("save-app-modes '" + payload.p + "' '" + payload.d + "' '" + payload.r + "' ''");
+      var out = (r.out || "").trim();
+      if (out !== "ok") throw new Error(out || "保存失败");
+      ok = true;
+      setAppModeMessage("已保存，正在应用…");
+      showRestartStatus("已保存，正在应用…", true, true);
+      if (closeAfter !== false) closeAppModal();
+      scheduleApply();
+    } catch (e) {
+      var emsg = "保存失败：" + (e && e.message ? e.message : e);
+      setAppModeMessage(emsg);
+      showRestartStatus(emsg, false, true);
+    }
+    if (btn) { btn.disabled = false; btn.textContent = "保存并应用"; }
+    return ok;
   }
 
   function renderSelectedApps() {
@@ -3282,12 +3304,14 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
           updateAppCount();
           var curMode = appModes[pkg] || "direct";
           Object.keys(selModeButtons).forEach(function (k) {
-            selModeButtons[k].className = k === curMode ? "active" : "";
+            var cls = k === curMode ? "active" : "";
+            if (selModeButtons[k].className !== cls) selModeButtons[k].className = cls;
           });
           var mainButtons = appRowModes[pkg];
           if (mainButtons) {
             Object.keys(mainButtons).forEach(function (k) {
-              mainButtons[k].className = k === curMode ? "active" : "";
+              var cls = k === curMode ? "active" : "";
+              if (mainButtons[k].className !== cls) mainButtons[k].className = cls;
             });
           }
           if (m === "direct") {
@@ -3296,7 +3320,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
             el("selAppsEmpty").classList.toggle("hidden", hasLeft);
             list.classList.toggle("hidden", !hasLeft);
           }
-          scheduleAppPush(50);
+          markAppsDirty();
         });
         selModeButtons[m] = b;
         box.appendChild(b);
@@ -4363,7 +4387,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       updateAppCount();
       renderSelectedApps();
       renderAppList();
-      scheduleAppPush(30);
+      markAppsDirty();
     });
     el("selModalClose").addEventListener("click", closeSelModal);
     el("selModal").addEventListener("click", function (e) {
@@ -4374,7 +4398,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       appModes = {};
       selectedApps = {};
       updateAppCount(); renderSelectedApps(); renderAppList();
-      scheduleAppPush(30);
+      markAppsDirty();
     });
     el("appSearch").addEventListener("input", function () {
       appQuery = el("appSearch").value || "";

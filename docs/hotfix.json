@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":17,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p17.zip","sha256":"3680693dd38d34fd7c1ca76df66928708950cb166478e9b824c26fecffaddf00","reload":0,"note":"应用匹配规则/代理/直连点击去卡顿(只更新当前行按钮，不重绘列表不重载图标；不改网络与热重载逻辑)"},
-  "ebpf": {"base":"5.9.10","patch":17,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p17.zip","sha256":"2f52f4c0ec260bd78472dfb60b81735d9a04e2d7620270e5de0b1d596409ba52","reload":0,"note":"同步应用规则/代理/直连点击去卡顿"}
+  "normal": {"base":"5.9.10","patch":18,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p18.zip","sha256":"19cd2c14ff7fc0c63185af4fed5d287de39bf0bf09b31fabb4cb40e0e9a3fd26","reload":0,"note":"点选项不再立即生效不再卡顿(只改本地界面)；点保存并应用快速写名单+后台热重载，保存也不卡顿；不改网络分流规则"},
+  "ebpf": {"base":"5.9.10","patch":18,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p18.zip","sha256":"b80686955730e6d6b1ac40c291ace1ffb110a0f1b24c67fa8e78fa27a7e88f2c","reload":0,"note":"同步点选项不立即生效+保存快速写名单后台热重载"}
 }
