@@ -1,3 +1,8 @@
+## v5.9.10 热修 patch 13
+
+- 同步普通版 patch 13：删除订阅卡下方流量/到期小字（subMeta 及相关 JS）；切换版本按钮移到「加入频道」后面；底部提示改为透明背景纯文字（深色模式同步适配）。
+- 仅修改 webroot/index.html。
+
 ## v5.9.10 热修 patch 12
 
 - 同步普通版 patch 12：直接删除全部 `@keyframes`/`animation*`/`transition*` 声明，动画缩放变量固定 0。

@@ -752,7 +752,10 @@ html #app *,html #app *::before,html #app *::after,.wallpaper,#bgLayer{-webkit-b
 html #app .card,html #app .modal-card,html #app .diag-panel{box-shadow:0 4px 12px rgba(40,65,120,.08)!important}
 html #app button,html #app .appearance-btn,html #app .catbtn,html #app .tol-opt,html #app .app-modes button,html #app .ua-item,html #app .pill,html #app .switch .slider{box-shadow:none!important;filter:none!important}
 html *,html *::before,html *::after{}
-html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!important;scroll-behavior:auto!important}
+html{scroll-behavior:auto!important}
+html.ssq-system-dark #app .restart-status{color:#edf2f7!important;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.6)!important}
+html.ssq-system-dark #app .restart-status.success{color:#6fe39a!important}
+html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
 </style>
 </head>
 <body>
@@ -770,7 +773,6 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
     <div class="sub-card-body">
       <div class="sub-info">
         <h2>订阅</h2>
-        <div id="subMeta" class="meta">读取订阅状态…</div>
       </div>
       <button id="subRestartBtn" class="green sub-restart-btn" type="button">重启代理</button>
       <button id="subListBtn" class="submanage" type="button">管理订阅</button>
@@ -1064,14 +1066,12 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
     <div class="row">
       <button id="airportBtn" class="green" type="button">机场地址</button>
       <button id="channelBtn" class="green" type="button">加入频道</button>
+      <button id="switchEditionBtn" class="green" type="button">切换到 eBPF 版</button>
     </div>
     <div class="row row4">
       <button id="updateBtn" class="green" type="button">版本更新</button>
       <button id="subExportBtn" class="green" type="button">导出配置</button>
       <button id="subImportBtn" class="green" type="button">导入配置</button>
-    </div>
-    <div class="row">
-      <button id="switchEditionBtn" class="green" type="button">切换到 eBPF 版</button>
     </div>
     </div>
   </div>
@@ -1213,7 +1213,6 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
   var tested = false;
   var nodesExpanded = false;
   var lastNodeSig = "";
-  var lastSubMetaText = "";
   var currentSubUrl = "";
   var connChecking = false;
   var connLast = 0;
@@ -1558,27 +1557,6 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
     });
   }
 
-  function renderSubMeta(p) {
-    var text;
-    if (!p) {
-      text = "订阅状态：等待内核启动并下载订阅…";
-    } else {
-      var inf = p.subscriptionInfo || {};
-      var parts = [];
-      var up = Number(inf.Upload) || 0;
-      var down = Number(inf.Download) || 0;
-      var total = Number(inf.Total) || 0;
-      if (total > 0) parts.push("流量 " + fmtBytes(up + down) + " / " + fmtBytes(total));
-      var exp = Number(inf.Expire) || 0;
-      if (exp > 0) parts.push("到期 " + fmtTime(exp * 1000));
-      text = parts.length ? parts.join("\n") : "订阅状态：已连接";
-    }
-    if (text !== lastSubMetaText) {
-      el("subMeta").textContent = text;
-      lastSubMetaText = text;
-    }
-  }
-
   var stateRetryTimer = null;
   function scheduleStateRetry(withProvider) {
     if (stateRetryTimer) return;
@@ -1609,7 +1587,6 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
         }
       }
       if (nodeStateSig() !== lastNodeSig) renderNodes();
-      renderSubMeta(providerInfo);
       window.setTimeout(function () {
         if (!busy) refreshConnectionStatus(false);
       }, 50);
@@ -1621,10 +1598,6 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
         el("nodeEmpty").hidden = false;
         if (el("current")) el("current").textContent = "当前节点：内核未响应，正在重试…";
       }
-      try {
-        lastSubMetaText = "";
-        if (el("subMeta")) el("subMeta").textContent = "内核未响应，正在自动重试…（可点「重启代理」）";
-      } catch (e2) { }
       scheduleStateRetry(withProvider);
       return false;
     } finally {
