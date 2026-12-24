@@ -1,3 +1,7 @@
+## v5.9.10 热修 patch 10
+
+- 同步普通版 patch 10：新增「跟随系统主题」开关，随系统浅色/深色实时切换；仅修改 webroot/index.html。
+
 ## v5.9.10 热修 patch 9
 
 - 同步普通版 patch 9：IPv6 缺失默认关闭、watch_core 去 API 误重启、看门狗仅服务缺失时拉起、net_watch 二次确认防抖。

@@ -732,6 +732,20 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 #app .card { contain: layout style; }
 html { -webkit-tap-highlight-color: transparent; }
 button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; }
+
+/* ===== patch 10: follow system dark mode ===== */
+html.ssq-system-dark,html.ssq-system-dark body{background:#0c1015!important;color:#edf2f7!important}
+html.ssq-system-dark #app .card,html.ssq-system-dark #app .modal-card,html.ssq-system-dark #app .diag-panel{background:linear-gradient(180deg,rgba(31,38,48,.95),rgba(20,25,32,.95))!important;border-color:rgba(255,255,255,.13)!important;color:#edf2f7!important;box-shadow:inset 0 1px 1px rgba(255,255,255,.08),0 18px 42px rgba(0,0,0,.34)!important}
+html.ssq-system-dark #app .card::before{background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent)!important}
+html.ssq-system-dark #app .card::after{background:linear-gradient(135deg,rgba(255,255,255,.05),transparent 38%,transparent 65%,rgba(255,255,255,.03))!important}
+html.ssq-system-dark #app h1,html.ssq-system-dark #app h2,html.ssq-system-dark #app h3,html.ssq-system-dark #app .switch-title,html.ssq-system-dark #app .card-label,html.ssq-system-dark #app .ring-c b,html.ssq-system-dark #app .stat-row span:last-child{color:#edf2f7!important}
+html.ssq-system-dark #app .meta,html.ssq-system-dark #app .hint,html.ssq-system-dark #app .count,html.ssq-system-dark #app .empty,html.ssq-system-dark #app .sub-url,html.ssq-system-dark #app .app-pkg{color:#aab5c2!important}
+html.ssq-system-dark #app .current,html.ssq-system-dark #app input,html.ssq-system-dark #app textarea,html.ssq-system-dark #app select,html.ssq-system-dark #app .inline-panel{background:#171e27!important;color:#edf2f7!important;border-color:rgba(255,255,255,.16)!important}
+html.ssq-system-dark #app button:not(.green):not(.primary),html.ssq-system-dark #app .appearance-btn,html.ssq-system-dark #app .ghost,html.ssq-system-dark #app .submanage,html.ssq-system-dark #app .pill{color:#edf2f7!important;background:rgba(47,56,68,.82)!important;border-color:rgba(255,255,255,.16)!important}
+html.ssq-system-dark #app .section-head h2,html.ssq-system-dark #app .stat-row span:first-child,html.ssq-system-dark #app .ring-c span{color:#aab5c2!important}
+html.ssq-system-dark #app .modal{background:rgba(0,0,0,.68)!important}
+html.ssq-system-dark #app .tag,html.ssq-system-dark #app .edition-tag{background:rgba(58,153,255,.18)!important;color:#79baff!important;border-color:rgba(121,186,255,.3)!important}
+html.ssq-system-dark #app .switch .slider{background:rgba(120,140,170,.38)!important}
 </style>
 </head>
 <body>
@@ -965,6 +979,15 @@ button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; 
       </div>
       <label class="switch" aria-label="自动更新">
         <input id="autoUpdateSwitch" type="checkbox">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="switch-row" data-tip="开启后界面跟随手机系统的浅色/深色模式，关闭后保持当前浅色主题。">
+      <div class="switch-copy">
+        <div class="switch-title">跟随系统主题</div>
+      </div>
+      <label class="switch" aria-label="跟随系统主题">
+        <input id="ssqFollowSystem" type="checkbox">
         <span class="slider"></span>
       </label>
     </div>
@@ -4079,6 +4102,35 @@ button, .node, .sub-item, .ua-item, .tab, .switch { touch-action: manipulation; 
       try { if (navigator.vibrate) navigator.vibrate(8); } catch (x) { }
     }
   }, true);
+})();
+</script>
+<script>
+(function(){
+  "use strict";
+  var K="ssqFollowSystem";
+  var mq=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null;
+  function apply(){
+    var on=false;
+    try{on=localStorage.getItem(K)==="1";}catch(e){}
+    var dark=!!(on&&mq&&mq.matches);
+    document.documentElement.classList.toggle("ssq-system-dark",dark);
+    var el=document.getElementById("ssqFollowSystem");
+    if(el)el.checked=on;
+  }
+  function bind(){
+    var el=document.getElementById("ssqFollowSystem");
+    if(el)el.addEventListener("change",function(){
+      try{localStorage.setItem(K,this.checked?"1":"0");}catch(e){}
+      apply();
+    });
+    apply();
+  }
+  if(mq){
+    if(typeof mq.addEventListener==="function")mq.addEventListener("change",apply);
+    else if(typeof mq.addListener==="function")mq.addListener(apply);
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bind);
+  else bind();
 })();
 </script>
 </body>
