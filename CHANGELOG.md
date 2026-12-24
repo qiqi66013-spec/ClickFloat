@@ -1,3 +1,8 @@
+## v5.9.10 热修 patch 15
+
+- 修复热修后双重重启：热修包含 service.sh / apply-watch.sh / build-config.sh 时，直接单次重启服务让新脚本生效，不再额外 reload + `.restart_pending` 第二次重启。
+- 仅修改 webui.sh；两版同步。
+
 ## v5.9.10 热修 patch 14
 
 - 精简：删除 service.sh 的 watch_core 后台巡检（连带 health_ok / provider_has_nodes），不再定时做代理 HTTP 探测或自动杀内核重启；内核进程退出时仍由主循环自动重启，网络切换重启（net_watch）保留。

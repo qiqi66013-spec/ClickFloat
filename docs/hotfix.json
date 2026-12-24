@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":14,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p14.zip","sha256":"8475b489a2efcbf2e46a13bf3f651533b18304fc6f7645f59e9d604d16465574","reload":1,"note":"删除watch_core后台巡检精简省电(打开WebUI强制检查热修)"},
-  "ebpf": {"base":"5.9.10","patch":14,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p14.zip","sha256":"e9fbe965c84d09a3e6153324db05065768a273b64b4b7dcb7b940f153f29d7a3","reload":1,"note":"同步删除watch_core巡检精简省电"}
+  "normal": {"base":"5.9.10","patch":15,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p15.zip","sha256":"0dcd93b55db915463444fed9a20adceda6c94fb1f57a058ec2574eae6d1ceaa4","reload":1,"note":"热修只重启一次服务(打开WebUI强制检查热修)"},
+  "ebpf": {"base":"5.9.10","patch":15,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p15.zip","sha256":"c2f3638208806ae87bb62a2b4bef10a90d3d5d6ea28e3f8b5b2abfde82b9becd","reload":1,"note":"同步热修只重启一次服务"}
 }
