@@ -42,6 +42,15 @@ RULE_APPS_FILE="$DATA/rule_apps.txt"
 API_HOST=${TGPROXY_API_HOST:-127.0.0.1}
 API_PORT=${TGPROXY_API_PORT:-9095}
 
+EVENTS_LOG="$DATA/events.log"
+evt_log() { # $1=事件类型 $2=说明
+    printf '%s|%s|%s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$1" "$2" >> "$EVENTS_LOG" 2>/dev/null
+    evn=$(wc -l < "$EVENTS_LOG" 2>/dev/null | tr -dc '0-9')
+    if [ -n "$evn" ] && [ "$evn" -gt 500 ]; then
+        tail -n 300 "$EVENTS_LOG" > "$EVENTS_LOG.tmp.$$" 2>/dev/null && mv -f "$EVENTS_LOG.tmp.$$" "$EVENTS_LOG" 2>/dev/null
+    fi
+}
+
 BB=${TGPROXY_BUSYBOX:-}
 if [ -z "$BB" ]; then
     for b in /data/adb/ksu/bin/busybox /data/adb/magisk/busybox /system/bin/busybox; do
@@ -428,9 +437,11 @@ try_singbox_reload() {
 apply_config_now() {
     if [ -s "$SUBURL_FILE" ] && rebuild && try_singbox_reload; then
         rm -f "$DATA/.restart_pending" "$DATA/.apply_pending"
+        evt_log "配置应用" "配置已重建并热重载生效"
         return 0
     fi
     : > "$DATA/.restart_pending"
+    evt_log "配置应用" "配置重建或热重载失败，已交给后台重试"
     return 1
 }
 
@@ -1031,6 +1042,7 @@ case "$cmd" in
             mv -f "$tmp" "$LIST_FILE"
             if [ "$URL" = "$active" ]; then
                 rm -f "$SUBURL_FILE" "$DATA/sub.yaml" "$DATA/sub.yaml.tmp" "$DATA/sub.yaml.bak"
+                evt_log "订阅更新" "已删除当前订阅，代理即将关闭"
                 : > "$DATA/.restart_pending"
                 echo "ok_active"
             else
@@ -1054,6 +1066,7 @@ case "$cmd" in
         done < "$LIST_FILE"
         mv -f "$tmp" "$LIST_FILE"
         rm -f "$SUBURL_FILE" "$DATA/sub.yaml" "$DATA/sub.yaml.tmp" "$DATA/sub.yaml.bak"
+        evt_log "订阅更新" "已删除当前订阅，代理即将关闭"
         : > "$DATA/.restart_pending"
         echo "ok_active"
         ;;
@@ -1078,6 +1091,7 @@ case "$cmd" in
         if [ "$oldurl" != "$URL" ]; then
             rm -f "$DATA/sub.yaml"
         fi
+        evt_log "订阅更新" "已保存新的订阅地址，正在应用配置"
         : > "$DATA/.apply_pending"
         echo "ok"
         ;;
@@ -1328,6 +1342,208 @@ case "$cmd" in
         : > "$DATA/.apply_pending"
         echo ok
         ;;
+    event-watch-start)
+        epf="$DATA/.event_watch.pid"
+        epid=""
+        [ -f "$epf" ] && epid=$(tr -dc '0-9' < "$epf" 2>/dev/null)
+        if [ -n "$epid" ] && [ -d "/proc/$epid" ]; then
+            echo ok
+            exit 0
+        fi
+        rm -f "$epf" 2>/dev/null
+        if command -v setsid >/dev/null 2>&1; then
+            TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" setsid sh "$MODDIR/webui.sh" event-watch-daemon < /dev/null > /dev/null 2>&1 &
+        else
+            ( TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" event-watch-daemon < /dev/null > /dev/null 2>&1 & )
+        fi
+        echo ok
+        ;;
+    get-events)
+        printf '@STATUS|统计时间|%s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)"
+        em_pid=""
+        if [ -s "$PIDFILE" ]; then
+            em_pid=$(tr -dc '0-9' < "$PIDFILE" 2>/dev/null)
+        fi
+        if [ -n "$em_pid" ] && [ -d "/proc/$em_pid" ]; then
+            em_cmd=$(tr '\0' ' ' < "/proc/$em_pid/cmdline" 2>/dev/null)
+            case "$em_cmd" in
+                *tgproxy/bin/mihomo*|*tgproxy/bin/sing-box*) printf '@STATUS|内核状态|运行中（PID %s）\n' "$em_pid" ;;
+                *) printf '@STATUS|内核状态|未运行\n' ;;
+            esac
+        else
+            printf '@STATUS|内核状态|未运行\n'
+        fi
+        em_ch=$(current_channel 2>/dev/null)
+        em_ver=$(current_version 2>/dev/null)
+        if [ "$em_ch" = "ebpf" ]; then em_chname="eBPF 版（sing-box）"; else em_chname="普通版（mihomo）"; fi
+        printf '@STATUS|当前版本|%s · %s\n' "${em_ver:-未知}" "$em_chname"
+        em_hs=$(cat "$DATA/hotfix_state" 2>/dev/null | tr -d '\r\n')
+        if [ -n "$em_hs" ]; then
+            printf '@STATUS|热修状态|版本 %s · 补丁 %s\n' "${em_hs%%:*}" "${em_hs##*:}"
+        else
+            printf '@STATUS|热修状态|未应用热修\n'
+        fi
+        printf '@STATUS|代理端口|127.0.0.1:7890（HTTP / SOCKS5）\n'
+        if [ -s "$SUBURL_FILE" ]; then printf '@STATUS|订阅状态|已配置订阅\n'; else printf '@STATUS|订阅状态|未配置订阅\n'; fi
+        if [ -f "$EVENTS_LOG" ]; then tail -n 300 "$EVENTS_LOG" 2>/dev/null; fi
+        if [ -f "$DATA/hotfix.log" ]; then
+            awk '
+            $3 == "applied" {
+                files=$6; sub(/^files=/,"",files);
+                ui=$7; sub(/^ui=/,"",ui); ui=(ui=="1"?"界面已刷新":"界面无需刷新");
+                rl=$8; sub(/^reload=/,"",rl); rl=(rl=="1"?"已热重载配置":"未重启内核");
+                note="";
+                for (i=9;i<=NF;i++) note=note (note==""?"":" ") $i;
+                sub(/^note=/,"",note);
+                printf "%s %s|热修更新|已应用版本 %s 补丁 %s；更新 %s 个文件，%s，%s%s\n", $1, $2, $4, $5, files, ui, rl, (note==""?"":"；说明：" note);
+            }' "$DATA/hotfix.log" 2>/dev/null
+        fi
+        if [ -f "$DATA/core.log" ]; then
+            grep -av '^time=' "$DATA/core.log" 2>/dev/null | tail -n 120 | awk '
+            BEGIN {
+                m["Jan"]="01"; m["Feb"]="02"; m["Mar"]="03"; m["Apr"]="04"; m["May"]="05"; m["Jun"]="06";
+                m["Jul"]="07"; m["Aug"]="08"; m["Sep"]="09"; m["Oct"]="10"; m["Nov"]="11"; m["Dec"]="12";
+            }
+            /^\[/ {
+                line=$0; sub(/^\[/,"",line);
+                ci=index(line, "]");
+                if (ci > 0) { ts=substr(line,1,ci-1); msg=substr(line,ci+1); sub(/^ /,"",msg); } else { ts=""; msg=line; }
+                outts="时间未知";
+                if (ts != "") {
+                    n=split(ts, a, /[ ]+/);
+                    ym=a[6]; mm=m[a[2]]; dd=a[3]; tt=a[4];
+                    if (ym != "" && mm != "" && dd != "" && tt != "") {
+                        if (length(dd)==1) dd="0" dd;
+                        outts=ym "-" mm "-" dd " " tt;
+                    }
+                }
+                typ=""; det="";
+                if (msg ~ /^watchdog: service-missing \(1\/2\)/) { typ="服务守护"; det="后台服务未运行（第 1 次检查）"; }
+                else if (msg ~ /^watchdog: service-missing \(2\/2\)/) { typ="服务守护"; det="后台服务未运行（第 2 次检查），即将重启服务"; }
+                else if (msg ~ /^watchdog: restart service/) { typ="服务守护"; det="后台服务缺失，已自动重启服务"; }
+                else if (msg ~ /^watchdog: pruned uninstalled/) { typ="应用清理"; det="已从代理名单移除已卸载应用"; }
+                else if (msg ~ /^phone-protect: cleaned/) { typ="电话保护"; det="已从代理名单移除电话/短信应用"; }
+                else if (msg ~ /^network changed:/) { det=msg; sub(/^network changed: /,"",det); sub(/, restart core.*$/,"",det); typ="网络切换"; det="默认网络切换：" det "，已自动重启内核"; }
+                else if (msg ~ /^(node check failed twice|health check failed twice)/) { typ="节点检测"; det="连续两次检测无法联网，已自动重启内核"; }
+                else if (msg ~ /^(node check failed|health check failed), restart skipped/) { typ="节点检测"; det="节点检测失败，当前处于冷却中，暂不重启"; }
+                else if (msg ~ /^build config failed/) { typ="配置生成"; det="配置生成失败"; }
+                else if (msg ~ /^missing .* binary/) { typ="内核文件"; det="缺少内核文件：" msg; }
+                else if (msg ~ /^hotfix: core still in app cgroup/) { typ="热修更新"; det="内核仍在应用分组，已请求重启服务"; }
+                else if (msg ~ /^config error/) { typ="配置生成"; det="配置校验失败"; }
+                else if (msg ~ /^no subscription url/) { typ="代理关闭"; det="当前没有订阅地址，未启动内核"; }
+                if (typ != "") printf "%s|%s|%s\n", outts, typ, det;
+            }' 2>/dev/null
+            {
+                grep -aF 'level=error' "$DATA/core.log" 2>/dev/null | tail -n 60
+                grep -aF 'sub pull error' "$DATA/core.log" 2>/dev/null | tail -n 20
+                grep -aF 'initial proxy provider sub error' "$DATA/core.log" 2>/dev/null | tail -n 20
+                grep -aF 'Start initial configuration in progress' "$DATA/core.log" 2>/dev/null | tail -n 25
+            } | awk '
+            /^time="/ {
+                if (seen[$0]++) next;
+                ts=substr($0, 7, 19); gsub(/T/, " ", ts);
+                msg="";
+                if (match($0, /msg="[^"]*"/)) msg=substr($0, RSTART+5, RLENGTH-6);
+                if ($0 ~ /sub pull error|initial proxy provider sub error|proxy provider.*error/) { printf "%s|订阅异常|订阅拉取或节点加载失败\n", ts; next; }
+                if (index($0, "level=error") > 0) {
+                    det=msg;
+                    if (det ~ /^fswatch: watcher removed/) det="系统应用监听已移除（不影响代理）";
+                    else if (det ~ /dial .*error:/ || det ~ /error: dial/) det="节点连接失败：" det;
+                    else if (det == "") det="内核错误";
+                    else det="内核异常：" det;
+                    printf "%s|异常|%s\n", ts, det;
+                    next;
+                }
+                if (msg == "Start initial configuration in progress") { printf "%s|配置加载|内核开始加载配置（配置重建或热重载）\n", ts; next; }
+            }' 2>/dev/null
+        fi
+        ;;
+    clear-events)
+        : > "$EVENTS_LOG" 2>/dev/null
+        echo ok
+        ;;
+    event-watch-daemon)
+        for cg in /sys/fs/cgroup/cgroup.procs /dev/memcg/cgroup.procs /dev/cpuset/cgroup.procs /dev/cpuctl/cgroup.procs /dev/blkio/cgroup.procs /dev/freezer/cgroup.procs; do
+            if [ -w "$cg" ]; then echo $$ > "$cg" 2>/dev/null; fi
+        done
+        echo -1000 > "/proc/$$/oom_score_adj" 2>/dev/null
+        echo $$ > "$DATA/.event_watch.pid"
+        core_alive() {
+            [ -n "$1" ] && [ -d "/proc/$1" ] || return 1
+            ccmd=$(tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null)
+            case "$ccmd" in *tgproxy/bin/mihomo*|*tgproxy/bin/sing-box*) return 0 ;; esac
+            return 1
+        }
+        last_pid=""
+        seen_core=0
+        logmark=0
+        netbad=0
+        tick=0
+        if [ -f "$DATA/core.log" ]; then
+            logmark=$(wc -l < "$DATA/core.log" 2>/dev/null | tr -dc '0-9')
+        fi
+        [ -n "$logmark" ] || logmark=0
+        if [ -s "$PIDFILE" ]; then
+            bp=$(tr -dc '0-9' < "$PIDFILE" 2>/dev/null)
+            if core_alive "$bp"; then last_pid="$bp"; seen_core=1; fi
+        fi
+        while :; do
+            if [ -e "$MODDIR/disable" ] || [ -e "$MODDIR/remove" ]; then
+                evt_log "代理关闭" "模块已停用或卸载"
+                break
+            fi
+            cur_pid=""
+            if [ -s "$PIDFILE" ]; then
+                cp=$(tr -dc '0-9' < "$PIDFILE" 2>/dev/null)
+                if core_alive "$cp"; then cur_pid="$cp"; fi
+            fi
+            if [ -n "$last_pid" ] && [ "$cur_pid" != "$last_pid" ]; then
+                evt_log "内核关闭" "内核进程已退出（PID $last_pid）"
+                if [ -z "$cur_pid" ]; then
+                    if [ -s "$SUBURL_FILE" ]; then
+                        evt_log "代理断网" "内核已退出，代理暂时断开"
+                    else
+                        evt_log "代理关闭" "当前没有订阅，代理已关闭"
+                    fi
+                fi
+                last_pid=""
+            fi
+            if [ -n "$cur_pid" ] && [ -z "$last_pid" ]; then
+                if [ "$seen_core" = "1" ]; then
+                    evt_log "内核重启" "内核已重新启动（PID $cur_pid）"
+                    evt_log "代理重启" "代理已恢复运行"
+                else
+                    evt_log "内核重启" "内核已启动（PID $cur_pid）"
+                fi
+                seen_core=1
+                last_pid="$cur_pid"
+            fi
+            tick=$((tick + 1))
+            if [ "$tick" -ge 8 ]; then
+                tick=0
+                if [ -f "$DATA/core.log" ]; then
+                    total=$(wc -l < "$DATA/core.log" 2>/dev/null | tr -dc '0-9')
+                    [ -n "$total" ] || total=0
+                    if [ "$total" -lt "$logmark" ]; then logmark=0; fi
+                    if [ "$total" -gt "$logmark" ]; then
+                        if tail -n "+$((logmark + 1))" "$DATA/core.log" 2>/dev/null | grep -qE "node check failed twice|node check failed, restart skipped"; then
+                            evt_log "代理断网" "节点连通检测失败，当前代理无法联网"
+                        fi
+                        logmark="$total"
+                    fi
+                fi
+                sig=$(ip route get 8.8.8.8 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1)
+                if [ -z "$sig" ]; then
+                    netbad=$((netbad + 1))
+                    if [ "$netbad" = 2 ]; then evt_log "代理断网" "设备网络已断开（无默认网络）"; fi
+                else
+                    netbad=0
+                fi
+            fi
+            sleep 2
+        done
+        rm -f "$DATA/.event_watch.pid" 2>/dev/null
+        ;;
     request-auto-sub)
         : > "$DATA/.auto_sub_pending"
         echo ok
@@ -1344,6 +1560,7 @@ case "$cmd" in
         fi
         ;;
     restart-now)
+        evt_log "操作记录" "用户点击“重启代理”，正在重启服务与内核"
         rm -f "$DATA/.restart_pending" "$DATA/.apply_pending" "$DATA/net_restart_status" "$DATA/net_restart_wait"
         if command -v setsid >/dev/null 2>&1; then
             setsid sh "$MODDIR/service-ctl.sh" restart </dev/null >/dev/null 2>&1 &
@@ -1438,6 +1655,7 @@ case "$cmd" in
             cat "$APP_PROXY_FILE" 2>/dev/null
             cat "$RULE_APPS_FILE" 2>/dev/null
         } | awk 'NF && !seen[$0]++' > "$APPS_FILE"
+        evt_log "配置应用" "应用名单已保存，正在后台应用"
         echo ok
         if [ -s "$SUBURL_FILE" ]; then
             if command -v setsid >/dev/null 2>&1; then
@@ -1452,10 +1670,12 @@ case "$cmd" in
             if [ -w "$cg" ]; then echo $$ > "$cg" 2> /dev/null; fi
         done
         echo -1000 > "/proc/$$/oom_score_adj" 2> /dev/null
-        if [ -s "$SUBURL_FILE" ] && rebuild && try_mihomo_reload; then
+        if [ -s "$SUBURL_FILE" ] && rebuild && try_singbox_reload; then
             rm -f "$DATA/.restart_pending" "$DATA/.apply_pending"
+            evt_log "配置应用" "应用名单已保存，后台热重载生效"
         else
             : > "$DATA/.apply_pending"
+            evt_log "配置应用" "应用名单已保存，后台热重载失败，已交给后台重试"
         fi
         ;;
     get-apps)
@@ -1597,10 +1817,12 @@ case "$cmd" in
             exit 1
         fi
         if try_singbox_reload; then
+            evt_log "配置应用" "后台配置应用完成，已热重载生效"
             echo ok
             exit 0
         fi
         restart_service
+        evt_log "配置应用" "后台应用时热重载失败，已重启服务兜底"
         echo ok
         ;;
     refresh-sub)
@@ -1610,6 +1832,7 @@ case "$cmd" in
         fi
         wc -l < "$DATA/core.log" > "$SUB_ERROR_MARK" 2>/dev/null || true
         rm -f "$DATA/sub.yaml" "$DATA/sub.yaml.tmp" "$DATA/sub.yaml.bak"
+        evt_log "订阅更新" "已请求刷新订阅，正在后台更新"
         : > "$DATA/.apply_pending"
         echo ok
         ;;

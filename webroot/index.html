@@ -756,6 +756,36 @@ html{scroll-behavior:auto!important}
 html.ssq-system-dark #app .restart-status{color:#edf2f7!important;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.6)!important}
 html.ssq-system-dark #app .restart-status.success{color:#6fe39a!important}
 html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
+
+  /* p21 运行日志弹窗 */
+  #app #quickCard #eventLogBtn { grid-column: 1 / -1; min-height: 38px !important; height: auto !important; padding: 8px 4px !important; font-size: 12px !important; }
+  .log-list { max-height: 48vh; overflow: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .log-item { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.45); border: 1px solid rgba(255,255,255,.7); font-size: 12px; line-height: 1.45; color: #111; }
+  .log-time { flex: none; color: #6f7686; font-size: 11px; white-space: nowrap; }
+  .log-tag { flex: none; font-weight: 800; padding: 1px 7px; border-radius: 999px; font-size: 11px; background: #e5e5ea; color: #1c1c1e; white-space: nowrap; }
+  .log-tag.t-restart { background: #d9f2e3; color: #0f7a43; }
+  .log-tag.t-offline { background: #ffe1df; color: #c0392b; }
+  .log-tag.t-close { background: #ffe9c7; color: #8a5a00; }
+  .log-tag.t-coreup { background: #dbeafe; color: #1d4ed8; }
+  .log-detail { flex: 1 1 auto; word-break: break-all; color: #111; }
+  html.ssq-system-dark .log-item { background: rgba(40,50,64,.82); border-color: rgba(255,255,255,.14); color: #edf2f7; }
+  html.ssq-system-dark .log-detail { color: #edf2f7; }
+  html.ssq-system-dark .log-time { color: #aab5c2; }
+
+  /* p21b 日志状态与更多分类 */
+  .log-status { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .log-stat { background: rgba(255,255,255,.45); border: 1px solid rgba(255,255,255,.7); border-radius: 10px; padding: 6px 8px; font-size: 11px; line-height: 1.4; color: #111; }
+  .log-stat b { display: block; font-size: 10px; color: #6f7686; font-weight: 700; margin-bottom: 1px; }
+  .log-stat span { font-weight: 700; word-break: break-all; }
+  .log-tag.t-hotfix { background: #dcfce7; color: #166534; }
+  .log-tag.t-watch { background: #fef3c7; color: #92400e; }
+  .log-tag.t-config { background: #dbeafe; color: #1d4ed8; }
+  .log-tag.t-sub { background: #ede9fe; color: #5b21b6; }
+  .log-tag.t-net { background: #cffafe; color: #155e75; }
+  .log-tag.t-op { background: #f1f5f9; color: #334155; }
+  .log-tag.t-warn { background: #ffe1df; color: #b91c1c; }
+  html.ssq-system-dark .log-stat { background: rgba(40,50,64,.82); border-color: rgba(255,255,255,.14); color: #edf2f7; }
+  html.ssq-system-dark .log-stat b { color: #aab5c2; }
 </style>
 </head>
 <body>
@@ -813,6 +843,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       <button id="injectTgBtn" class="primary" type="button">注入 Telegram</button>
       <button id="appBtn" class="primary" type="button">代理应用</button>
       <button id="ruleBtn" class="primary" type="button">规则设置</button>
+      <button id="eventLogBtn" class="primary" type="button">运行日志</button>
     </div>
   </section>
 
@@ -850,6 +881,22 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
         <button id="uaModalClose" class="ghost small" type="button">关闭</button>
       </div>
       <div id="uaList" class="ua-list"></div>
+    </div>
+  </div>
+
+  <div id="logModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="logModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="logModalTitle">运行日志</h2>
+        <div class="modal-head-actions">
+          <button id="logRefreshBtn" class="ghost small" type="button">刷新</button>
+          <button id="logClearBtn" class="ghost small" type="button">清空</button>
+          <button id="logModalClose" class="ghost small" type="button">关闭</button>
+        </div>
+      </div>
+      <div id="logStatus" class="log-status"></div>
+      <div id="logList" class="log-list"><div class="empty-row">正在读取日志…</div></div>
+      <div class="hint">已显示全部可用记录（本机时间）：代理关闭 / 代理重启 / 代理断网 / 内核关闭 / 内核重启 / 热修更新 / 配置应用 / 规则与订阅更新 / 网络切换 / 节点检测 / 异常等。</div>
     </div>
   </div>
 
@@ -1570,6 +1617,119 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     }, 10000);
   }
 
+  function logTagClass(type) {
+    if (type === "代理关闭") return "t-off";
+    if (type === "代理重启") return "t-restart";
+    if (type === "代理断网") return "t-offline";
+    if (type === "内核关闭") return "t-close";
+    if (type === "内核重启") return "t-coreup";
+    if (type === "热修更新") return "t-hotfix";
+    if (type === "服务守护") return "t-watch";
+    if (type === "配置应用" || type === "规则更新" || type === "配置加载" || type === "配置生成") return "t-config";
+    if (type === "订阅更新" || type === "订阅异常") return "t-sub";
+    if (type === "网络切换" || type === "节点检测") return "t-net";
+    if (type === "操作记录" || type === "应用清理" || type === "电话保护") return "t-op";
+    if (type === "异常" || type === "内核文件") return "t-warn";
+    return "";
+  }
+  function renderEventLog(text) {
+    var list = el("logList");
+    if (!list) return;
+    var box = el("logStatus");
+    if (box) while (box.firstChild) box.removeChild(box.firstChild);
+    while (list.firstChild) list.removeChild(list.firstChild);
+    var lines = (text || "").split(/\r?\n/);
+    var statuses = [];
+    var entries = [];
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      if (line.indexOf("@STATUS|") === 0) {
+        var sp = line.split("|");
+        statuses.push({ label: sp[1] || "", value: sp.slice(2).join("|") || "" });
+        continue;
+      }
+      var parts = line.split("|");
+      if (parts.length < 2) continue;
+      entries.push({ time: parts[0] || "", type: parts[1] || "日志", detail: parts.slice(2).join("|") || "" });
+    }
+    entries.sort(function (a, b) {
+      var at = a.time || "", bt = b.time || "";
+      var au = (at === "" || at === "时间未知"), bu = (bt === "" || bt === "时间未知");
+      if (au && bu) return 0;
+      if (au) return 1;
+      if (bu) return -1;
+      return at < bt ? 1 : (at > bt ? -1 : 0);
+    });
+    if (box) {
+      statuses.push({ label: "记录条数", value: "共 " + entries.length + " 条" });
+      for (var si = 0; si < statuses.length; si++) {
+        var sc = document.createElement("div");
+        sc.className = "log-stat";
+        var sb = document.createElement("b");
+        sb.textContent = statuses[si].label;
+        var sv = document.createElement("span");
+        sv.textContent = statuses[si].value;
+        sc.appendChild(sb); sc.appendChild(sv);
+        box.appendChild(sc);
+      }
+    }
+    for (var ei = 0; ei < entries.length; ei++) {
+      var en = entries[ei];
+      var item = document.createElement("div");
+      item.className = "log-item";
+      var tm = document.createElement("span");
+      tm.className = "log-time";
+      tm.textContent = en.time;
+      var tg = document.createElement("span");
+      tg.className = "log-tag " + logTagClass(en.type);
+      tg.textContent = en.type;
+      var dt = document.createElement("span");
+      dt.className = "log-detail";
+      dt.textContent = en.detail;
+      item.appendChild(tm); item.appendChild(tg); item.appendChild(dt);
+      list.appendChild(item);
+    }
+    if (!entries.length) {
+      var empty = document.createElement("div");
+      empty.className = "empty-row";
+      empty.textContent = "暂无日志记录；代理关闭、代理重启、代理断网、内核关闭、内核重启、热修与配置变化时会自动记录。";
+      list.appendChild(empty);
+    }
+  }
+  async function loadEventLog() {
+    try {
+      var r = await shell("get-events");
+      renderEventLog(r.out || "");
+    } catch (e) {
+      var list = el("logList");
+      if (list) {
+        while (list.firstChild) list.removeChild(list.firstChild);
+        var err = document.createElement("div");
+        err.className = "empty-row";
+        err.textContent = "读取日志失败：" + (e && e.message ? e.message : e);
+        list.appendChild(err);
+      }
+    }
+  }
+  function openLogModal() {
+    if (busy) return;
+    el("logModal").classList.remove("hidden");
+    var list = el("logList");
+    if (list) {
+      while (list.firstChild) list.removeChild(list.firstChild);
+      var d = document.createElement("div");
+      d.className = "empty-row";
+      d.textContent = "正在读取日志…";
+      list.appendChild(d);
+    }
+    loadEventLog();
+  }
+  function closeLogModal() { el("logModal").classList.add("hidden"); }
+  async function clearEventLog() {
+    try { await shell("clear-events"); } catch (e) { }
+    loadEventLog();
+  }
   async function loadState(withProvider) {
     if (loading) return false;
     loading = true;
@@ -3763,6 +3923,11 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       b.addEventListener("click", function () { colorCard = Number(b.dataset.card); renderColorPicker(); });
     });
     el("ruleBtn").addEventListener("click", openRuleModal);
+    if (el("eventLogBtn")) el("eventLogBtn").addEventListener("click", openLogModal);
+    if (el("logModalClose")) el("logModalClose").addEventListener("click", closeLogModal);
+    if (el("logRefreshBtn")) el("logRefreshBtn").addEventListener("click", loadEventLog);
+    if (el("logClearBtn")) el("logClearBtn").addEventListener("click", clearEventLog);
+    if (el("logModal")) el("logModal").addEventListener("click", function (e) { if (e.target === el("logModal")) closeLogModal(); });
     el("ruleModalClose").addEventListener("click", closeRuleModal);
     el("ruleSaveBtn").addEventListener("click", saveRules);
     if (el("ruleCnDirect")) {
@@ -3975,6 +4140,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     showPage("main");
     loadFlags().then(function () { maybeAutoSwitchSub(); maybeAutoUpdate(); });
     requestHotfixAuto();
+    try { runDetachedShell("event-watch-start"); } catch (e) { }
     loadLanInfo();
     loadState(true);
     /* patch 11: 取消页面打开 6 秒后的自动诊断，减少一次耗时 root 调用 */
