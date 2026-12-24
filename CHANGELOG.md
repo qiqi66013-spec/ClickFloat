@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 20
+
+- 保持默认 Liquid Glass 外观：未选背景图且背景色为默认值时 bgLayer 保持透明（显示原壁纸），卡片为默认白色且无图片时保持透明叠加原玻璃渐变，不再默认变白/变实心。
+- loadThemeColors 读取已保存的 ssqBgColor；选卡片颜色、卡片图片、背景图片、按钮颜色、开关颜色、透明度后仍正常生效。
+- 仅修改 webroot/index.html 的 JS 判断，两版同步；不改网络/应用规则/热重载逻辑。
+
 ## v5.9.10 热修 patch 19
 
 - 修复设置页外观 4 按钮（背景图片/卡片颜色/按钮颜色/透明度）失效：Liquid Glass 的 :root 颜色变量去掉 !important，允许 JS 主题写入的 --btn-rgb/--switch-rgb/--text-alpha/--bg 等生效。

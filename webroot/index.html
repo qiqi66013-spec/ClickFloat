@@ -3921,7 +3921,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     if (el("btnOpacity")) { el("btnOpacity").value = Math.round(ba * 100); el("btnOpacityVal").textContent = Math.round(ba * 100) + "%"; }
     var layer = el("bgLayer");
     if (layer) {
-      layer.style.setProperty("background-color", t.bg, "important");
+      layer.style.setProperty("background-color", (t.bgImage || !t.bg || t.bg === THEME_BG_DEFAULT) ? "transparent" : t.bg, "important");
       layer.style.setProperty("background-image", t.bgImage ? 'url("' + t.bgImage + '")' : "none", "important");
       layer.style.setProperty("background-size", "cover", "important");
       layer.style.setProperty("background-position", "center", "important");
@@ -3933,7 +3933,11 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       var c = el(id);
       if (!c) return;
       var item = t.cards[i] || { color: THEME_CARD_DEFAULT, image: "" };
-      c.style.setProperty("background-color", withAlphaColor(item.color, ca), "important");
+      if (!item.image && (!item.color || String(item.color).toLowerCase() === THEME_CARD_DEFAULT)) {
+        c.style.setProperty("background-color", "transparent", "important");
+      } else {
+        c.style.setProperty("background-color", withAlphaColor(item.color, ca), "important");
+      }
       if (item.image) {
         c.style.setProperty("background-image", 'url("' + item.image + '")', "important");
         c.style.setProperty("background-size", "cover", "important");
@@ -3955,6 +3959,8 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
   function loadThemeColors() {
     try {
       themeState.bg = THEME_BG_DEFAULT;
+      var bgc = localStorage.getItem("ssqBgColor");
+      if (bgc) themeState.bg = bgc;
       var bgi = localStorage.getItem("ssqBgImage");
       if (bgi) themeState.bgImage = bgi;
       var cc = localStorage.getItem("ssqCardColors");
