@@ -1,3 +1,10 @@
+## v5.9.10 热修 patch 11
+
+- 流畅度优化：全站关闭 backdrop-filter 背景模糊（普通版 68 处 / eBPF 46 处），去掉 wallpaper 的 filter 与 #bgLayer 的 will-change/translateZ 合成层；取消按钮等重阴影与全部过渡/动画；页面不再在打开 6 秒后自动跑诊断。
+- 精简：彻底删除 `api_ok` 函数及看门狗里无用的 `core_alive` / `api_ok_wd`；`webui.sh` 去掉每次 UI 调用都执行的 cgroup 写入（service.sh / service-ctl.sh / apply-watch.sh 保留）。
+- 移除 WebUI「一键修复问题」（按钮/诊断面板/修复轮询 JS）与「桌面快捷」（按钮/创建快捷方式 JS）。
+- 修复健康检查走 DIRECT 的 bug：`health_ok` 探测改为 `cp.cloudflare.com/generate_204` / `www.google.com/generate_204`，确实经本地代理验证连通性。
+
 ## v5.9.10 热修 patch 10
 
 - 新增「跟随系统主题」开关（设置弹窗内）：开启后 WebUI 随手机系统浅色/深色模式实时切换，关闭后保持原 Liquid Glass 浅色主题；选择保存在本机 localStorage（ssqFollowSystem），不需要重启代理。

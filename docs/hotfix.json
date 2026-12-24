@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":10,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p10.zip","sha256":"ab29012d3be595700239d263739dc4687d2aea71b26feb6123287409ed5aeb06","reload":1,"note":"新增跟随系统主题开关(系统深浅色实时切换,打开WebUI强制检查热修)"},
-  "ebpf": {"base":"5.9.10","patch":10,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p10.zip","sha256":"ce63581227a2df8e368ecff25da8756f842383aaba2171bbea1b50fb13b69619","reload":1,"note":"同步跟随系统主题开关"}
+  "normal": {"base":"5.9.10","patch":11,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p11.zip","sha256":"0b651888e2e63ae449804a81af49e446d8ae07198c88c3df75bf4f4dea981e22","reload":1,"note":"流畅度优化+去api_ok/一键修复/桌面快捷+健康检查修复(打开WebUI强制检查热修)"},
+  "ebpf": {"base":"5.9.10","patch":11,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p11.zip","sha256":"b7fc6b431ade7769b0c6b2e787c64752d5d31b33d78535b4e3e8553b1af1aa31","reload":1,"note":"同步流畅度优化+去api_ok/一键修复/桌面快捷+健康检查修复"}
 }

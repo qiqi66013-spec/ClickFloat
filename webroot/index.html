@@ -1132,6 +1132,14 @@ html.ssq-system-dark #app .section-head h2,html.ssq-system-dark #app .stat-row s
 html.ssq-system-dark #app .modal{background:rgba(0,0,0,.68)!important}
 html.ssq-system-dark #app .tag,html.ssq-system-dark #app .edition-tag{background:rgba(58,153,255,.18)!important;color:#79baff!important;border-color:rgba(121,186,255,.3)!important}
 html.ssq-system-dark #app .switch .slider{background:rgba(120,140,170,.38)!important}
+
+/* ===== patch 11: performance cleanup ===== */
+html #app *,html #app *::before,html #app *::after,.wallpaper,#bgLayer{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.wallpaper{filter:none!important}
+#bgLayer{will-change:auto!important;transform:none!important}
+html #app .card,html #app .modal-card,html #app .diag-panel{box-shadow:0 4px 12px rgba(40,65,120,.08)!important}
+html #app button,html #app .appearance-btn,html #app .catbtn,html #app .tol-opt,html #app .app-modes button,html #app .ua-item,html #app .pill,html #app .switch .slider{box-shadow:none!important;filter:none!important}
+html #app *,html #app *::before,html #app *::after{animation:none!important;transition:none!important}
 </style>
 </head>
 <body>
@@ -1220,10 +1228,6 @@ html.ssq-system-dark #app .switch .slider{background:rgba(120,140,170,.38)!impor
 
 
   <div id="restartStatus" class="restart-status hidden">重启中</div>
-
-  <section class="card diag-panel hidden" id="diagPanel">
-    <div id="diagText" class="diag-pre"></div>
-  </section>
 
   <div id="colorModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="colorTitle">
     <div class="modal-card color-modal">
@@ -1470,13 +1474,11 @@ html.ssq-system-dark #app .switch .slider{background:rgba(120,140,170,.38)!impor
     </div>
 
     <div class="row">
-      <button id="diagBtn" class="green" type="button">一键修复问题</button>
       <button id="airportBtn" class="green" type="button">机场地址</button>
       <button id="channelBtn" class="green" type="button">加入频道</button>
     </div>
     <div class="row row4">
       <button id="updateBtn" class="green" type="button">版本更新</button>
-      <button id="shortcutBtn" class="green" type="button">桌面快捷</button>
       <button id="subExportBtn" class="green" type="button">导出配置</button>
       <button id="subImportBtn" class="green" type="button">导入配置</button>
     </div>
@@ -1683,87 +1685,6 @@ html.ssq-system-dark #app .switch .slider{background:rgba(120,140,170,.38)!impor
       el("ruleTestResult").textContent = "";
     } catch (e) {
       el("ruleMsg").textContent = "读取规则失败：" + (e && e.message ? e.message : e);
-    }
-  }
-
-  var diagPolling = false, diagHideTimer = null, diagCleanTimer = null;
-  function showDiagPanel(text, ok) {
-    var p = el("diagPanel");
-    window.clearTimeout(diagHideTimer); window.clearTimeout(diagCleanTimer);
-    p.classList.remove("diag-fade");
-    el("diagText").textContent = text || "";
-    p.classList.toggle("diag-ok", !!ok);
-    p.classList.remove("hidden");
-    if (ok) {
-      diagHideTimer = window.setTimeout(function () {
-        p.classList.add("diag-fade");
-        diagCleanTimer = window.setTimeout(function () { p.classList.add("hidden"); }, 3000);
-      }, 3000);
-    }
-  }
-  function hideDiagPanel() { if (el("diagPanel")) el("diagPanel").classList.add("hidden"); }
-  function diagResultBad(text) {
-    return /(^|\n)RESULT=bad(\n|$)/.test(text || "");
-  }
-  function cleanDiagText(text) {
-    return String(text || "").replace(/^RESULT=(bad|ok)\s*$/gm, "").trim();
-  }
-  async function runDiagnose(show) {
-    if (diagPolling) return;
-    diagPolling = true;
-    var btn = el("diagBtn");
-    var oldText = btn ? btn.textContent : "";
-    try {
-      if (btn && show) btn.textContent = "检测中…";
-      var r = await shell("diagnose");
-      var text = (r.out || "").trim();
-      if (!text) throw new Error("检测没有返回结果");
-      var bad = diagResultBad(text);
-      if (btn) btn.classList.toggle("diag-bad", bad);
-      if (show) {
-        if (bad) showDiagPanel(cleanDiagText(text));
-        else showDiagPanel("没有问题呢，哥哥真厉害😘😘😘", true);
-      }
-    } catch (e) {
-      if (show) showBanner("检测失败：" + (e && e.message ? e.message : e), "error");
-    } finally {
-      if (btn) btn.textContent = oldText || "一键修复问题";
-      diagPolling = false;
-    }
-  }
-  async function runRepair(show) {
-    if (diagPolling) return;
-    diagPolling = true;
-    var btn = el("diagBtn");
-    var oldText = btn ? btn.textContent : "";
-    try {
-      if (btn) btn.textContent = "修复中…";
-      if (show) showDiagPanel("正在从底层检查并修复问题，请稍候…");
-      var r = await shell("repair-start");
-      var started = (r.out || "").trim();
-      if (started.indexOf("started") < 0 && started.indexOf("busy") < 0) {
-        throw new Error(started || "启动修复失败");
-      }
-      var text = "pending", tries = 0;
-      while (tries < 150) {
-        await new Promise(function (resolve) { window.setTimeout(resolve, 800); });
-        var rr = await shell("repair-status");
-        text = (rr.out || "").trim();
-        if (text && text !== "pending") break;
-        tries++;
-      }
-      if (!text || text === "pending") throw new Error("修复超时，请稍后重试");
-      var bad = diagResultBad(text);
-      if (btn) btn.classList.toggle("diag-bad", bad);
-      if (show) {
-        if (bad) showDiagPanel(cleanDiagText(text));
-        else showDiagPanel("已修复问题，哥哥真厉害😘😘😘", true);
-      }
-    } catch (e) {
-      if (show) showBanner("修复失败：" + (e && e.message ? e.message : e), "error");
-    } finally {
-      if (btn) btn.textContent = oldText || "一键修复问题";
-      diagPolling = false;
     }
   }
 
@@ -4194,23 +4115,6 @@ html.ssq-system-dark #app .switch .slider{background:rgba(120,140,170,.38)!impor
     reader.readAsDataURL(file);
   }
 
-  async function createDesktopShortcut() {
-    var candidates = [];
-    if (window["$tgproxy"] && typeof window["$tgproxy"].createShortcut === "function") candidates.push(window["$tgproxy"]);
-    if (window.moduleInterface && typeof window.moduleInterface.createShortcut === "function") candidates.push(window.moduleInterface);
-    if (window.ksu && typeof window.ksu.createShortcut === "function") candidates.push(window.ksu);
-    for (var i = 0; i < candidates.length; i++) {
-      try {
-        var r = candidates[i].createShortcut("SSQ", "icon.png");
-        if (r && typeof r.then === "function") await r;
-        return;
-      } catch (e) { }
-    }
-    if (window.ksu && typeof window.ksu.toast === "function") {
-      window.ksu.toast("当前管理器不支持创建快捷方式，请使用 WebUI X 或 SSQ 桌面快捷 APK");
-    }
-  }
-
   var netRestartSeen = false;
   async function pollNetRestart() {
     if (document.hidden || busy || restartingCore) return;
@@ -4323,13 +4227,6 @@ html.ssq-system-dark #app .switch .slider{background:rgba(120,140,170,.38)!impor
     el("ruleTestBtn").addEventListener("click", testRule);
     el("ruleModal").addEventListener("click", function (e) { if (e.target === el("ruleModal")) closeRuleModal(); });
     el("injectTgBtn").addEventListener("click", injectTelegram);
-    if (el("diagBtn")) el("diagBtn").addEventListener("click", function () { runRepair(true); });
-    document.addEventListener("click", function (e) {
-      var p = el("diagPanel"), b = el("diagBtn");
-      if (!p || p.classList.contains("hidden")) return;
-      if (p.contains(e.target) || (b && b.contains(e.target))) return;
-      p.classList.add("hidden");
-    });
     el("airportBtn").addEventListener("click", openAirport);
     function updateNodeTools() {
       var sb = el("nodeSortBtn"), tb = el("nodeTimeoutBtn");
@@ -4460,7 +4357,6 @@ html.ssq-system-dark #app .switch .slider{background:rgba(120,140,170,.38)!impor
     if (el("subExportBtn")) el("subExportBtn").addEventListener("click", function () { openToolModal(); exportBackup(); });
     if (el("subImportBtn")) el("subImportBtn").addEventListener("click", function () { openToolModal(); el("toolMsg").textContent = "把导出的配置文本粘贴到上面，再点「导入备份」。"; el("toolBox").focus(); });
     el("updateBtn").addEventListener("click", openUpdatePage);
-    if (el("shortcutBtn")) el("shortcutBtn").addEventListener("click", createDesktopShortcut);
     checkForUpdate();
     el("channelBtn").addEventListener("click", openChannel);
 
@@ -4522,7 +4418,7 @@ html.ssq-system-dark #app .switch .slider{background:rgba(120,140,170,.38)!impor
     requestHotfixAuto();
     loadLanInfo();
     loadState(true);
-    window.setTimeout(function () { if (!busy && !document.hidden) runDiagnose(false); }, 6000);
+    /* patch 11: 取消页面打开 6 秒后的自动诊断，减少一次耗时 root 调用 */
     window.setInterval(pollNetRestart, 30000);
     // 不再后台定时轮询：所有 root 命令串行执行，回到页面时才更新一次
     document.addEventListener("visibilitychange", function () {
