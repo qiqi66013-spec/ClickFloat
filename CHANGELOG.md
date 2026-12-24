@@ -1,3 +1,7 @@
+## v5.9.10 热修 patch 12
+
+- 同步普通版 patch 12：直接删除全部 `@keyframes`/`animation*`/`transition*` 声明，动画缩放变量固定 0。
+
 ## v5.9.10 热修 patch 11
 
 - 同步普通版 patch 11：关闭 backdrop-filter/重阴影/动画过渡；删除 api_ok 死代码；移除「一键修复问题」与「桌面快捷」；health_ok 改走代理探测；webui.sh 去掉每次调用的 cgroup 写入。
