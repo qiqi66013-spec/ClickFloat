@@ -1220,6 +1220,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
   var allApps = [];
   var selectedApps = {};
   var appModes = {};
+  var appRowModes = {};
   var appsLoading = false;
   var appsLoaded = false;
   var appCategory = "user";
@@ -2594,7 +2595,6 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
         el("appMsg").textContent = "";
       }
       updateAppCategoryLabels();
-      renderAppList();
       updateAppCount();
       var modes = {};
       try {
@@ -2654,7 +2654,8 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
 
   function renderAppList() {
     var list = el("appList");
-    while (list.firstChild) list.removeChild(list.firstChild);
+    var frag = document.createDocumentFragment();
+    appRowModes = {};
     var q = (appQuery || "").trim().toLowerCase();
     var arr = allApps.filter(function (a) {
       return appCategory === "system" ? !!a.isSystem : !a.isSystem;
@@ -2690,9 +2691,10 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
         if (next === "direct") { delete appModes[pkg]; delete selectedApps[pkg]; }
         else { appModes[pkg] = next; selectedApps[pkg] = true; }
         updateAppCount();
-        var sc = el("appList").scrollTop;
-        renderAppList();
-        el("appList").scrollTop = sc;
+        var curMode = appModes[pkg] || "direct";
+        Object.keys(modeButtons).forEach(function (k) {
+          modeButtons[k].className = k === curMode ? "active" : "";
+        });
         scheduleAppPush(50);
       }
       ["direct", "proxy", "rule"].forEach(function (m) {
@@ -2708,10 +2710,11 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       row.appendChild(img);
       row.appendChild(text);
       row.appendChild(modesBox);
-      list.appendChild(row);
-      return;
-      list.appendChild(row);
+      appRowModes[pkg] = modeButtons;
+      frag.appendChild(row);
     });
+    list.textContent = "";
+    list.appendChild(frag);
     if (!shown) {
       var empty = document.createElement("div");
       empty.className = "empty-row";
@@ -2842,6 +2845,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       lab.textContent = item.appLabel || pkg;
       var box = document.createElement("div");
       box.className = "app-modes";
+      var selModeButtons = {};
       ["direct", "proxy", "rule"].forEach(function (m) {
         var b = document.createElement("button");
         b.type = "button";
@@ -2852,9 +2856,26 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
           if (busy) return;
           if (m === "direct") { delete appModes[pkg]; delete selectedApps[pkg]; }
           else { appModes[pkg] = m; selectedApps[pkg] = true; }
-          updateAppCount(); renderSelectedApps(); renderAppList();
+          updateAppCount();
+          var curMode = appModes[pkg] || "direct";
+          Object.keys(selModeButtons).forEach(function (k) {
+            selModeButtons[k].className = k === curMode ? "active" : "";
+          });
+          var mainButtons = appRowModes[pkg];
+          if (mainButtons) {
+            Object.keys(mainButtons).forEach(function (k) {
+              mainButtons[k].className = k === curMode ? "active" : "";
+            });
+          }
+          if (m === "direct") {
+            if (row.parentNode) row.parentNode.removeChild(row);
+            var hasLeft = !!list.querySelector(".app-row");
+            el("selAppsEmpty").classList.toggle("hidden", hasLeft);
+            list.classList.toggle("hidden", !hasLeft);
+          }
           scheduleAppPush(50);
         });
+        selModeButtons[m] = b;
         box.appendChild(b);
       });
       row.appendChild(img); row.appendChild(lab); row.appendChild(box);
