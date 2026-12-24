@@ -1,1 +1,1 @@
-{"cleaner":{"version":"2.0","patch":1,"sha256":"f5e0e01fdf0340367f71c013d72529006d3e75facab8f778835555c9fee2d24e","url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/cleaner-2.0-p1.zip","note":"v2.0 热修基线：折叠UI + 全局瘦身"}}
+{"cleaner":{"version":"2.0","patch":2,"sha256":"e98aa370e4503d809045e42e52a56475629f466bed0fca849928c2d9395c511a","url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/cleaner-2.0-p2.zip","note":"p2：热修后归一文件权限 + 热修检查超时 30s"}}
