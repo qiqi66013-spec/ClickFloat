@@ -2149,7 +2149,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       if ((r.out || "").trim() !== "ok") return;
       var res = "";
       for (var i = 0; i < 160; i++) {
-        await sleep(3000);
+        await sleep(i < 20 ? 1000 : 3000);
         var s = await shell("get-auto-update");
         var txt = (s.out || "").trim();
         if (!txt || txt === "pending" || txt === "checking") continue;
@@ -2200,7 +2200,9 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     loadFlags();
   }
   function requestHotfixAuto() {
-    try { shell("request-hotfix"); } catch (e) { }
+    window.setTimeout(function () {
+      try { shell("request-hotfix"); } catch (e) { }
+    }, 2200);
     var tries = 0;
     function poll() {
       tries++;
@@ -2225,7 +2227,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
         if (tries < 4) window.setTimeout(poll, 8000);
       }, function () { if (tries < 4) window.setTimeout(poll, 8000); });
     }
-    window.setTimeout(poll, 6000);
+    window.setTimeout(poll, 8000);
   }
   function closeSettingsModal() { el("settingsModal").classList.add("hidden"); }
   function openToleranceModal() {
@@ -4096,7 +4098,6 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     if (el("subExportBtn")) el("subExportBtn").addEventListener("click", function () { openToolModal(); exportBackup(); });
     if (el("subImportBtn")) el("subImportBtn").addEventListener("click", function () { openToolModal(); el("toolMsg").textContent = "把导出的配置文本粘贴到上面，再点「导入备份」。"; el("toolBox").focus(); });
     el("updateBtn").addEventListener("click", openUpdatePage);
-    checkForUpdate();
     el("channelBtn").addEventListener("click", openChannel);
 
     el("subModalClose").addEventListener("click", closeSubModal);
@@ -4153,7 +4154,13 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
 
     applyNodeVisibility();
     showPage("main");
-    loadFlags().then(function () { maybeAutoSwitchSub(); maybeAutoUpdate(); });
+    loadFlags().then(function () {
+      maybeAutoSwitchSub();
+      window.setTimeout(function () {
+        if (flagsState.auto_update === "1") maybeAutoUpdate();
+        else checkForUpdate();
+      }, 1200);
+    });
     requestHotfixAuto();
     try { runDetachedShell("event-watch-start"); } catch (e) { }
     loadLanInfo();

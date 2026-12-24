@@ -182,7 +182,9 @@ ver_gt() {
 # 通过本地 mihomo 的 HTTP 代理 CONNECT 隧道 + ssl_client 取 HTTPS 资源。
 # （busybox wget 的 HTTPS 走 http_proxy 会把请求发成绝对 URI，被 mihomo 回 502）
 proxy_fetch() {
-    pf_url="$1"; pf_out="$2"
+    pf_url="$1"; pf_out="$2"; pf_to="${3:-120}"
+    case "$pf_to" in ''|*[!0-9]*) pf_to=120 ;; esac
+    pf_rd=10; [ "$pf_to" -lt 10 ] && pf_rd="$pf_to"
     pf_tmp="$DATA/.pfetch.$$"
     mkdir -p "$pf_tmp" || return 1
     pf_cr=$(printf '\r')
@@ -200,19 +202,19 @@ proxy_fetch() {
         "$BB" mkfifo "$pf_tmp/in" "$pf_tmp/out" || { rm -rf "$pf_tmp"; return 1; }
         exec 8<>"$pf_tmp/in"
         exec 9<>"$pf_tmp/out"
-        "$BB" nc -w 120 127.0.0.1 7890 <"$pf_tmp/in" >"$pf_tmp/out" 2>/dev/null &
+        "$BB" nc -w "$pf_to" 127.0.0.1 7890 <"$pf_tmp/in" >"$pf_tmp/out" 2>/dev/null &
         pf_nc=$!
         printf 'CONNECT %s:443 HTTP/1.1\r\nHost: %s:443\r\nProxy-Connection: keep-alive\r\n\r\n' "$pf_host" "$pf_host" >&8
-        IFS= read -r -t 10 pf_status <&9 || { kill "$pf_nc" 2>/dev/null; exec 8>&-; exec 9<&-; rm -rf "$pf_tmp"; return 1; }
+        IFS= read -r -t "$pf_rd" pf_status <&9 || { kill "$pf_nc" 2>/dev/null; exec 8>&-; exec 9<&-; rm -rf "$pf_tmp"; return 1; }
         pf_status=$(printf '%s' "$pf_status" | tr -d '\r')
-        while IFS= read -r -t 10 pf_line <&9; do
+        while IFS= read -r -t "$pf_rd" pf_line <&9; do
             [ "$pf_line" = "$pf_cr" ] && break
         done
         case "$pf_status" in
             *" 200"*) ;;
             *) kill "$pf_nc" 2>/dev/null; exec 8>&-; exec 9<&-; rm -rf "$pf_tmp"; return 1 ;;
         esac
-        printf 'GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: SSQ-Downloader\r\nAccept: */*\r\nConnection: close\r\n\r\n' "$pf_path" "$pf_host" | timeout 120 "$BB" ssl_client -s 8 -r 9 -n "$pf_host" 8>"$pf_tmp/in" 9<"$pf_tmp/out" >"$pf_tmp/raw" 2>/dev/null
+        printf 'GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: SSQ-Downloader\r\nAccept: */*\r\nConnection: close\r\n\r\n' "$pf_path" "$pf_host" | timeout "$pf_to" "$BB" ssl_client -s 8 -r 9 -n "$pf_host" 8>"$pf_tmp/in" 9<"$pf_tmp/out" >"$pf_tmp/raw" 2>/dev/null
         pf_sr=$?
         kill "$pf_nc" 2>/dev/null
         exec 8>&-
@@ -255,32 +257,40 @@ proxy_fetch() {
 }
 take_update_lock() {
     lk="$DATA/.update.lock"
-    if mkdir "$lk" 2>/dev/null; then return 0; fi
+    if mkdir "$lk" 2>/dev/null; then
+        printf '%s' "$$" > "$lk/pid" 2>/dev/null
+        return 0
+    fi
+    lpid=$(cat "$lk/pid" 2>/dev/null | tr -dc '0-9')
+    if [ -n "$lpid" ] && [ ! -d "/proc/$lpid" ]; then
+        rm -rf "$lk"
+        mkdir "$lk" 2>/dev/null && { printf '%s' "$$" > "$lk/pid" 2>/dev/null; return 0; }
+    fi
     age=$(($(date +%s) - $(stat -c %Y "$lk" 2>/dev/null || echo 0)))
     if [ "$age" -ge 600 ]; then
         rm -rf "$lk"
-        mkdir "$lk" 2>/dev/null && return 0
+        mkdir "$lk" 2>/dev/null && { printf '%s' "$$" > "$lk/pid" 2>/dev/null; return 0; }
     fi
     return 1
 }
 release_update_lock() {
     rm -rf "$DATA/.update.lock"
 }
+latest_json_fetch() { # $1=输出文件；直连 wget 优先（约1秒），失败再走本地代理，元数据请求全部限时
+    ljf_out="$1"; ljf_url="https://qiqi66013-spec.github.io/ClickFloat/latest.json"
+    rm -f "$ljf_out" 2>/dev/null
+    [ -n "$BB" ] || return 1
+    timeout 7 "$BB" wget -q -T 5 -O "$ljf_out" "$ljf_url" >/dev/null 2>&1 && [ -s "$ljf_out" ] && return 0
+    rm -f "$ljf_out" 2>/dev/null
+    https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" timeout 7 "$BB" wget -q -T 5 -O "$ljf_out" "$ljf_url" >/dev/null 2>&1 && [ -s "$ljf_out" ] && return 0
+    rm -f "$ljf_out" 2>/dev/null
+    proxy_fetch "$ljf_url" "$ljf_out" 5 && [ -s "$ljf_out" ] && return 0
+    rm -f "$ljf_out" 2>/dev/null
+    return 1
+}
 fetch_latest_ver() {
     tmp="$DATA/.latest.$$"
-    got=0
-    if [ -n "$BB" ]; then
-        if proxy_fetch "https://qiqi66013-spec.github.io/ClickFloat/latest.json" "$tmp" && [ -s "$tmp" ]; then
-            got=1
-        fi
-        if [ "$got" = "0" ]; then
-            https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" "$BB" wget -q -T 10 -O "$tmp" "https://qiqi66013-spec.github.io/ClickFloat/latest.json" >/dev/null 2>&1 && [ -s "$tmp" ] && got=1
-        fi
-        if [ "$got" = "0" ]; then
-            "$BB" wget -q -T 10 -O "$tmp" "https://qiqi66013-spec.github.io/ClickFloat/latest.json" >/dev/null 2>&1 && [ -s "$tmp" ] && got=1
-        fi
-    fi
-    if [ "$got" = "1" ]; then
+    if latest_json_fetch "$tmp"; then
         sed -n 's/.*"'"$1"'"[[:space:]]*:[[:space:]]*"\([0-9][0-9.]*\)".*/\1/p' "$tmp" | head -1
     fi
     rm -f "$tmp"
@@ -467,9 +477,11 @@ hf_fetch() {
     esac
     case "$hf_url" in https://*) ;; *) return 1 ;; esac
     if [ -n "$BB" ]; then
-        if proxy_fetch "$hf_url" "$hf_out" && [ -s "$hf_out" ]; then return 0; fi
-        https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" "$BB" wget -q -T 15 -O "$hf_out" "$hf_url" >/dev/null 2>&1 && [ -s "$hf_out" ] && return 0
-        "$BB" wget -q -T 15 -O "$hf_out" "$hf_url" >/dev/null 2>&1 && [ -s "$hf_out" ] && return 0
+        timeout 8 "$BB" wget -q -T 6 -O "$hf_out" "$hf_url" >/dev/null 2>&1 && [ -s "$hf_out" ] && return 0
+        rm -f "$hf_out" 2>/dev/null
+        https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" timeout 8 "$BB" wget -q -T 6 -O "$hf_out" "$hf_url" >/dev/null 2>&1 && [ -s "$hf_out" ] && return 0
+        rm -f "$hf_out" 2>/dev/null
+        if proxy_fetch "$hf_url" "$hf_out" 6 && [ -s "$hf_out" ]; then return 0; fi
     fi
     return 1
 }
@@ -1205,25 +1217,30 @@ case "$cmd" in
         fi
         ;;
     check-update)
-        tmp="$DATA/.update_check.$$"
-        got=0
-        if [ -n "$BB" ]; then
-            https_proxy="http://127.0.0.1:7890" http_proxy="http://127.0.0.1:7890" "$BB" wget -q -T 8 -O "$tmp" "https://qiqi66013-spec.github.io/ClickFloat/latest.json" >/dev/null 2>&1 && [ -s "$tmp" ] && got=1
-            if [ "$got" = 0 ]; then
-                "$BB" wget -q -T 8 -O "$tmp" "https://qiqi66013-spec.github.io/ClickFloat/latest.json" >/dev/null 2>&1 && [ -s "$tmp" ] && got=1
-            fi
+        if [ "${TGPROXY_UPDCHK_BG:-0}" != "1" ]; then
+            ( TGPROXY_UPDCHK_BG=1 TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" TGPROXY_BUSYBOX="$BB" sh "$MODDIR/webui.sh" check-update >/dev/null 2>&1 & )
+            exit 0
         fi
-        if [ "$got" = 1 ]; then
+        tmp="$DATA/.update_check.$$"
+        if latest_json_fetch "$tmp"; then
+            cp -f "$tmp" "$DATA/.update_check_result.$$" 2>/dev/null && mv -f "$DATA/.update_check_result.$$" "$DATA/update_check_result.json" 2>/dev/null
             cat "$tmp"
         else
+            echo '{}' > "$DATA/.update_check_result.$$" 2>/dev/null
+            mv -f "$DATA/.update_check_result.$$" "$DATA/update_check_result.json" 2>/dev/null
             echo '{}'
         fi
         rm -f "$tmp"
         ;;
     request-auto-update)
-        rm -f "$UPDATE_STATUS_FILE" "$UPDATE_RESULT_FILE" "$DATA/.autoupd_pending"
-        : > "$DATA/.autoupd_pending"
-        echo "ok"
+        lk="$DATA/.update.lock"; lpid=$(cat "$lk/pid" 2>/dev/null | tr -dc '0-9')
+        if [ -d "$lk" ] && [ -n "$lpid" ] && [ -d "/proc/$lpid" ]; then
+            echo "ok"
+        else
+            rm -f "$UPDATE_STATUS_FILE" "$UPDATE_RESULT_FILE" "$DATA/.autoupd_pending"
+            : > "$DATA/.autoupd_pending"
+            echo "ok"
+        fi
         ;;
     get-auto-update)
         if [ -s "$UPDATE_RESULT_FILE" ]; then
@@ -1247,6 +1264,10 @@ case "$cmd" in
         fi
         ;;
     do-auto-update)
+        if [ "${TGPROXY_AUTOUPD_BG:-0}" != "1" ]; then
+            ( TGPROXY_AUTOUPD_BG=1 TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" TGPROXY_BUSYBOX="$BB" sh "$MODDIR/webui.sh" do-auto-update >/dev/null 2>&1 & )
+            exit 0
+        fi
         if ! take_update_lock; then
             printf 'error 已有更新任务在运行，请稍后再试' > "$UPDATE_RESULT_FILE"
             exit 0
