@@ -99,27 +99,6 @@ net_ready() {
     return 1
 }
 
-# 通过当前代理分组实际连一次网，判断代理是否真的可用
-health_ok() {
-    [ -n "$BB" ] || return 1
-    # 只走本地代理做一次轻量 HTTP 请求；不再对整组节点测速，避免周期性卡顿
-    for target_url in 'http://cp.cloudflare.com/generate_204' 'http://www.google.com/generate_204'; do
-        if http_proxy=http://127.0.0.1:7890 "$BB" wget -q -T 6 -O /dev/null "$target_url" >/dev/null 2>&1; then
-            return 0
-        fi
-    done
-    return 1
-}
-
-provider_has_nodes() {
-    [ -n "$BB" ] || return 1
-    body=$("$BB" wget -q -T 4 -O - "http://127.0.0.1:9095/providers/proxies/sub" 2>/dev/null)
-    [ -n "$body" ] || return 1
-    printf '%s' "$body" | grep -q '"proxies": *\[' || return 1
-    printf '%s' "$body" | grep -q '"proxies": *\[\]' && return 1
-    return 0
-}
-
 # 读取当前默认网络（Wi-Fi/移动数据）；用于切换网络后自动重启代理
 net_sig() {
     sig=$(ip route get 8.8.8.8 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1)
@@ -175,86 +154,6 @@ net_watch() {
             pending_sig=""
         fi
     done
-}
-
-# 内核起来后：
-# 1) 检查订阅 provider 是否真的拉到节点；为空就重启内核重拉。
-# 2) 启动后连续检测两次实际连通性；两次都失败就自动重启内核（等价于后台点「重启代理」）。
-# 3) 之后每 2 分钟检测一次，连续两次失败也自动重启；成功一次就清零。
-watch_core() {
-    target="$1"
-    sleep 12
-
-    # 等 provider 加载
-    i=0
-    provider_ok=0
-    while [ "$i" -lt 4 ]; do
-        [ -d "/proc/$target" ] || return 0
-        if provider_has_nodes; then
-            provider_ok=1
-            break
-        fi
-        sleep 8
-        i=$((i + 1))
-    done
-    if [ "$provider_ok" != "1" ] && net_ready; then
-        echo "[$(date)] provider empty, wait 90s before restart" >> "$LOG"
-        sleep 90
-        [ -d "/proc/$target" ] || return 0
-        if provider_has_nodes; then
-            provider_ok=1
-        else
-            echo "[$(date)] provider still empty, restart core" >> "$LOG"
-            kill "$target" 2>/dev/null
-            return 0
-        fi
-    fi
-
-    # 开机后连续检测两次实际连接
-    fails=0
-    j=0
-    while [ "$j" -lt 2 ]; do
-        [ -d "/proc/$target" ] || return 0
-        if net_ready; then
-            if health_ok; then
-                fails=0
-            else
-                fails=$((fails + 1))
-            fi
-        else
-            fails=0
-        fi
-        j=$((j + 1))
-        [ "$j" -lt 2 ] && sleep 8
-    done
-    if [ "$fails" -ge 2 ]; then
-        if [ -d "/proc/$target" ]; then
-            echo "[$(date)] health check failed twice after boot, restart core" >> "$LOG"
-            kill "$target" 2>/dev/null
-        fi
-        return 0
-    fi
-
-    # 后台持续巡检，连续两次失败才重启，避免偶发波动
-    while [ -d "/proc/$target" ]; do
-        sleep 120
-        [ -d "/proc/$target" ] || return 0
-        if net_ready; then
-            if health_ok; then
-                fails=0
-            else
-                fails=$((fails + 1))
-            fi
-        else
-            fails=0
-        fi
-        if [ "$fails" -ge 2 ]; then
-            echo "[$(date)] health check failed twice, restart core" >> "$LOG"
-            kill "$target" 2>/dev/null
-            return 0
-        fi
-    done
-    return 0
 }
 
 # 等系统启动完成
@@ -318,9 +217,6 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
         printf 'success\n' > "$DATA/net_restart_status"
         rm -f "$DATA/net_restart_wait"
     fi
-    wpid=""
-    watch_core "$mpid" &
-    wpid=$!
     net_watch "$mpid" &
     npid=$!
     sleep 2
@@ -334,9 +230,6 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
         tail -n 40 "$LOG" 2>/dev/null
     } > "$STATUS" 2>/dev/null
     wait "$mpid"
-    if [ -n "$wpid" ]; then
-        kill "$wpid" 2>/dev/null
-    fi
     if [ -n "$npid" ]; then
         kill "$npid" 2>/dev/null
     fi

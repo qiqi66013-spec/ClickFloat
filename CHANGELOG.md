@@ -1,3 +1,8 @@
+## v5.9.10 热修 patch 14
+
+- 同步普通版 patch 14：删除 service.sh 的 watch_core 巡检（health_ok / provider_has_nodes），保留内核退出自动重启与网络切换重启。
+- 仅修改 service.sh。
+
 ## v5.9.10 热修 patch 13
 
 - 同步普通版 patch 13：删除订阅卡下方流量/到期小字（subMeta 及相关 JS）；切换版本按钮移到「加入频道」后面；底部提示改为透明背景纯文字（深色模式同步适配）。
