@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":24,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p24.zip","sha256":"110cb027e753be523ff168593f7267e4393c3798a6f7e1a3414fe4d0d55c44ee","reload":0,"note":"p24修复进入页面检查更新卡顿：元数据直连优先+短超时，检查/自动更新后台立即返回，页面检查延后不重复；含p23清空日志修复、p22测速去卡顿"},
-  "ebpf": {"base":"5.9.10","patch":24,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p24.zip","sha256":"9d4732c013c8e46e2951a22429ea3ff78cffa6c449c56b9215978e86690be364","reload":0,"note":"同步 p24 进入页面检查更新卡顿修复"}
+  "normal": {"base":"5.9.10","patch":25,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p25.zip","sha256":"59669de41e11322b70cddd7d1d152443240fcc967cb35c060ff09e963ebc9b89","reload":0,"note":"p25修复运行日志没有记录日志：解析内核 core.log 的真实 TCP/UDP 访问记录（来源→域名；规则；节点），清空后只显示新访问，旧记录不回弹；含p24检查更新去卡顿、p23清空修复"},
+  "ebpf": {"base":"5.9.10","patch":25,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p25.zip","sha256":"a45b768eead7825eb4e17e50d864947e17e1f5732f9ed1162943973a2ccf7df4","reload":0,"note":"同步 p25 运行日志访问记录修复"}
 }
