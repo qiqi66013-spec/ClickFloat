@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":16,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p16.zip","sha256":"3a719fb363cc3d19e229a42a89b456b97d48178651b8ff9c4f20dda6616722e7","reload":1,"note":"节点失败自动重启(连续2次失败+10分钟冷却，打开WebUI强制检查热修)"},
-  "ebpf": {"base":"5.9.10","patch":16,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p16.zip","sha256":"810e0bfc80cd2405f9556b9de37225dd0702e0ae50a9b707a56c42ca196b85e7","reload":1,"note":"同步节点失败自动重启"}
+  "normal": {"base":"5.9.10","patch":17,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p17.zip","sha256":"3680693dd38d34fd7c1ca76df66928708950cb166478e9b824c26fecffaddf00","reload":0,"note":"应用匹配规则/代理/直连点击去卡顿(只更新当前行按钮，不重绘列表不重载图标；不改网络与热重载逻辑)"},
+  "ebpf": {"base":"5.9.10","patch":17,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p17.zip","sha256":"2f52f4c0ec260bd78472dfb60b81735d9a04e2d7620270e5de0b1d596409ba52","reload":0,"note":"同步应用规则/代理/直连点击去卡顿"}
 }
