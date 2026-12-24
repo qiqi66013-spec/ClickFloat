@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":23,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p23.zip","sha256":"4c287a094244789ec148a95493c2d68506c5f7ea41d96c35090e7fa54a2a65d2","reload":0,"note":"p23修复运行日志清空无效果：清空后记录hotfix/core日志基线，只显示之后的新记录；清空约几十毫秒不卡顿；含p21全中文日志窗口、p22测速去卡顿"},
-  "ebpf": {"base":"5.9.10","patch":23,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p23.zip","sha256":"40645139db3eacad7872ab7d93d47bff6d8a3681235588101604bb06b7107131","reload":0,"note":"同步 p23 运行日志清空修复"}
+  "normal": {"base":"5.9.10","patch":24,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p24.zip","sha256":"110cb027e753be523ff168593f7267e4393c3798a6f7e1a3414fe4d0d55c44ee","reload":0,"note":"p24修复进入页面检查更新卡顿：元数据直连优先+短超时，检查/自动更新后台立即返回，页面检查延后不重复；含p23清空日志修复、p22测速去卡顿"},
+  "ebpf": {"base":"5.9.10","patch":24,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p24.zip","sha256":"9d4732c013c8e46e2951a22429ea3ff78cffa6c449c56b9215978e86690be364","reload":0,"note":"同步 p24 进入页面检查更新卡顿修复"}
 }

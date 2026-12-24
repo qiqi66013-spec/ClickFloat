@@ -1,3 +1,10 @@
+## v5.9.10 热修 patch 24
+
+- 修复每次进入页面“检查更新”卡顿：进入页面会触发自动更新/热修/版本检查，原先 apply-watch 同步执行 do-auto-update / check-update，且 fetch_latest_ver、hf_fetch 先走本地代理隧道（proxy_fetch），代理节点异常时 ssl_client 最长挂 120 秒，阻塞整个 apply-watch 循环，页面只能持续轮询 get-auto-update / get-update-check，出现明显卡顿。
+- 元数据（latest.json、hotfix.json/热修包）改为直连 wget 优先（实测约 0.7 秒），失败再走代理/隧道并全部加 5–8 秒超时；check-update / do-auto-update 命令自身改为后台子进程立即返回，不再阻塞 apply-watch。
+- 页面启动时不重复跑普通检查：自动更新开启时只走自动更新检查，关闭时只做版本红点检查；检查延后 1.2 秒启动、热修检查延后 2.2 秒启动，自动更新结果轮询前 20 次缩短为 1 秒；更新锁记录 PID，进程不存在自动清理。
+- 不改网络分流/内核/服务，不重启内核与服务；仅修改 webui.sh 与 webroot/index.html，两版同步。
+
 ## v5.9.10 热修 patch 23
 
 - 修复运行日志窗口“清空日志没效果”：清空时除截断 events.log 外，记录 hotfix.log / core.log 当前行数基线到 .log_clear_base，之后 get-events 只输出基线之后的新记录；点击清空后窗口立即清空（只保留顶部状态卡），后续新事件照常显示。
