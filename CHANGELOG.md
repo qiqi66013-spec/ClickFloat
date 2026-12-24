@@ -1,3 +1,7 @@
+## v5.9.10 热修 patch 8
+
+- 同步普通版 patch 8：apply-watch.sh 看门狗、build-config.sh 已卸载包过滤；补丁号同步。
+
 ## v5.9.10 热修 patch 7
 
 - 同步热修通道补丁号（eBPF 版内容与 patch 6 相同，本次仅普通版更新 Liquid Glass 排版布局）。

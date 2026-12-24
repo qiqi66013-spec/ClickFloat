@@ -8,6 +8,7 @@ DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
 SUBURL_FILE="$DATA/sub_url.txt"
 SUB_UA_FILE="$DATA/sub_ua.txt"
 APPS_FILE="$DATA/tun_apps.txt"
+PKG_LIST_FILE=${TGPROXY_PKG_LIST:-/data/system/packages.list}
 ALL_APPS_FILE="$DATA/all_apps.txt"
 CFG="$DATA/config.json"
 
@@ -48,14 +49,26 @@ APPS_JSON=""
 if [ -s "$APPS_FILE" ]; then
   APPS_JSON="["
   first=1
+  INSTALLED="$DATA/.tun_installed.$$"
+  : > "$INSTALLED" 2>/dev/null
+  if [ -r "$PKG_LIST_FILE" ]; then
+    cut -d' ' -f1 "$PKG_LIST_FILE" 2>/dev/null | grep -E '^[A-Za-z0-9._]+$' > "$INSTALLED"
+  fi
+  if [ ! -s "$INSTALLED" ]; then
+    (pm list packages 2>/dev/null || cmd package list packages 2>/dev/null) | sed 's/^package://' | grep -E '^[A-Za-z0-9._]+$' > "$INSTALLED"
+  fi
+  HAVE_INST=0
+  [ -s "$INSTALLED" ] && HAVE_INST=1
   while IFS= read -r pkg; do
     pkg=$(printf '%s' "$pkg" | tr -d '\r')
     [ -n "$pkg" ] || continue
     case "$pkg" in *[!A-Za-z0-9._]*) continue ;; esac
     case " $PHONE_DENY " in *" $pkg "*) continue ;; esac
     phone_pkg_match "$pkg" && continue
+        if [ "$HAVE_INST" = "1" ] && ! grep -qxF "$pkg" "$INSTALLED"; then continue; fi
     if [ "$first" = 1 ]; then APPS_JSON="$APPS_JSON\"$pkg\""; first=0; else APPS_JSON="$APPS_JSON,\"$pkg\""; fi
   done < "$APPS_FILE"
+  rm -f "$INSTALLED" 2>/dev/null
   APPS_JSON="$APPS_JSON]"
 fi
 
