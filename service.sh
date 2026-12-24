@@ -106,6 +106,44 @@ net_sig() {
 }
 
 # 开关打开时监视默认网络变化；变化后杀掉当前内核，由主循环重启
+# patch 16: 节点连通检测（轻量）：每 3 分钟经本地代理探测一次，连续 2 次失败重启内核，10 分钟冷却
+health_ok() {
+    [ -n "$BB" ] || return 0
+    for target_url in 'http://cp.cloudflare.com/generate_204' 'http://www.google.com/generate_204'; do
+        if http_proxy=http://127.0.0.1:7890 "$BB" wget -q -T 6 -O /dev/null "$target_url" >/dev/null 2>&1; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+node_watch() {
+    target="$1"
+    fails=0
+    sleep 60
+    while [ -d "/proc/$target" ]; do
+        if net_ready; then
+            if health_ok; then fails=0; else fails=$((fails + 1)); fi
+        else
+            fails=0
+        fi
+        if [ "$fails" -ge 2 ]; then
+            now=$(date +%s 2>/dev/null | tr -dc '0-9'); [ -n "$now" ] || now=0
+            last=$(cat "$DATA/.node_restart_ts" 2>/dev/null | tr -dc '0-9'); [ -n "$last" ] || last=0
+            if [ "$now" -gt 0 ] && [ "$last" -gt 0 ] && [ $((now - last)) -lt 600 ]; then
+                echo "[$(date)] node check failed, restart skipped (cooldown)" >> "$LOG"
+                fails=0
+            else
+                [ "$now" -gt 0 ] && printf '%s' "$now" > "$DATA/.node_restart_ts" 2>/dev/null
+                echo "[$(date)] node check failed twice, restart core" >> "$LOG"
+                kill "$target" 2>/dev/null
+                return 0
+            fi
+        fi
+        sleep 180
+    done
+}
+
 net_watch() {
     target="$1"
     last=""
@@ -218,6 +256,8 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
     fi
     net_watch "$mpid" &
     npid=$!
+    node_watch "$mpid" &
+    nwpid=$!
     sleep 2
     {
         echo "time=$(date)"
@@ -231,6 +271,9 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
     wait "$mpid"
     if [ -n "$npid" ]; then
         kill "$npid" 2>/dev/null
+    fi
+    if [ -n "$nwpid" ]; then
+        kill "$nwpid" 2>/dev/null
     fi
     rm -f "$PIDFILE"
     sleep 3

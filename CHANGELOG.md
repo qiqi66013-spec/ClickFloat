@@ -1,3 +1,8 @@
+## v5.9.10 热修 patch 16
+
+- 新增轻量节点检测 node_watch：内核启动 60 秒后首次、之后每 3 分钟经 127.0.0.1:7890 访问 cp.cloudflare.com/generate_204（失败回退 www.google.com/generate_204）；连续 2 次失败且手机有网时自动重启内核，10 分钟内最多触发一次，成功一次即清零。
+- 仅修改 service.sh；两版同步。
+
 ## v5.9.10 热修 patch 15
 
 - 修复热修后双重重启：热修包含 service.sh / apply-watch.sh / build-config.sh 时，直接单次重启服务让新脚本生效，不再额外 reload + `.restart_pending` 第二次重启。
