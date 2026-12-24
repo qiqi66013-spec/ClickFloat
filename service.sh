@@ -103,18 +103,12 @@ net_ready() {
 health_ok() {
     [ -n "$BB" ] || return 1
     # 只走本地代理做一次轻量 HTTP 请求；不再对整组节点测速，避免周期性卡顿
-    for target_url in 'http://www.gstatic.com/generate_204' 'http://www.google.com/generate_204'; do
+    for target_url in 'http://cp.cloudflare.com/generate_204' 'http://www.google.com/generate_204'; do
         if http_proxy=http://127.0.0.1:7890 "$BB" wget -q -T 6 -O /dev/null "$target_url" >/dev/null 2>&1; then
             return 0
         fi
     done
     return 1
-}
-
-# 本地 Clash API 是否存活：内核卡死/API 未监听时直接失败，不依赖外网与 ping
-api_ok() {
-    [ -n "$BB" ] || return 1
-    "$BB" wget -q -T 4 -O /dev/null "http://127.0.0.1:9095/version" >/dev/null 2>&1
 }
 
 provider_has_nodes() {

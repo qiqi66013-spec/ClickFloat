@@ -1,3 +1,7 @@
+## v5.9.10 热修 patch 11
+
+- 同步普通版 patch 11：关闭 backdrop-filter/重阴影/动画过渡；删除 api_ok 死代码；移除「一键修复问题」与「桌面快捷」；health_ok 改走代理探测；webui.sh 去掉每次调用的 cgroup 写入。
+
 ## v5.9.10 热修 patch 10
 
 - 同步普通版 patch 10：新增「跟随系统主题」开关，随系统浅色/深色实时切换；仅修改 webroot/index.html。

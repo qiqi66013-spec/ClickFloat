@@ -23,13 +23,7 @@ MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
 PIDFILE="$DATA/apply-watch.pid"
 LOG="$DATA/core.log"
-CORE_PIDFILE="$DATA/sing-box.pid"
-CORE_NEEDLE="bin/sing-box"
 PKG_LIST_FILE=${TGPROXY_PKG_LIST:-/data/system/packages.list}
-BB=""
-for b in /data/adb/ksu/bin/busybox /data/adb/magisk/busybox /system/bin/busybox; do
-    if [ -x "$b" ]; then BB="$b"; break; fi
-done
 if [ -f "$PIDFILE" ]; then
     old=$(cat "$PIDFILE" 2>/dev/null)
     if [ -n "$old" ] && [ "$old" != "$$" ] && [ -d "/proc/$old" ]; then
@@ -83,18 +77,6 @@ svc_alive() {
     return 1
 }
 
-core_alive() {
-    cp=$(cat "$CORE_PIDFILE" 2>/dev/null | tr -dc '0-9')
-    [ -n "$cp" ] && [ -d "/proc/$cp" ] || return 1
-    cc=$(timeout 1 dd if="/proc/$cp/cmdline" bs=512 count=1 2>/dev/null | tr '\0' ' ')
-    case "$cc" in *"$CORE_NEEDLE"*) return 0 ;; esac
-    return 1
-}
-
-api_ok_wd() {
-    [ -n "$BB" ] || return 0
-    "$BB" wget -q -T 3 -O /dev/null "http://127.0.0.1:9095/version" >/dev/null 2>&1
-}
 
 installed_pkgs() {
     ilout="$1"
