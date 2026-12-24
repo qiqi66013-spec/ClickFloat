@@ -791,11 +791,8 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
 #app, #app * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #app input, #app textarea, #app [contenteditable], #app [contenteditable] * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 
-/* 模块动画时长倍率（不涉及系统设置）：默认 1 = 原时长 */
-:root { --anim-scale: 1; }
-
-/* ===== v5.9.5 续5：5 列外观行 + inline 面板 + 动画滑条 + 按钮更饱满 ===== */
-#app .appearance-row { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+/* ===== v5.9.5 续5：4 列外观行 + inline 面板 + 按钮更饱满 ===== */
+#app .appearance-row { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 #app .inline-panel { margin-top: 8px; padding: 8px 12px; border-radius: 16px; background: rgba(255,255,255,.35); }
 #app .modal:not(.hidden) .modal-card {  }
 #app .diag-panel:not(.hidden) {  }
@@ -817,9 +814,6 @@ button.primary, button.green, .catbtn.active, #nodeSortBtn.active, #nodeTimeoutB
   font-weight: 700 !important;
   color: #111 !important;
 }
-
-/* 关闭动画：与打开一致，受 --anim-window 缩放 */
-#app .modal.closing .modal-card {  }
 
 /* ===== v5.9.5 流畅度优化 ===== */
 /* 弹窗背景模糊降为 6px（原 10px），更省 GPU */
@@ -932,7 +926,6 @@ body{padding:24px 16px 46px !important;}
 #app #subCard .sub-info h2{
   font-size:11px !important;letter-spacing:1.2px !important;color:#6f7686 !important;font-weight:650 !important;margin:0 0 8px !important;
 }
-#app #subCard #subMeta{font-size:12px !important;line-height:1.55 !important;}
 /* Node box */
 #app .current,#app #current,#app #nodeModalCurrent{
   padding:15px 16px !important;border-radius:20px !important;color:#12151c !important;
@@ -1053,10 +1046,9 @@ body{padding:24px 16px 46px !important;}
 #app .banner.ok{color:#147a4a !important;border-color:rgba(32,178,108,.3) !important;}
 #app .banner.error{color:#b3261e !important;border-color:rgba(255,59,48,.35) !important;}
 #app .restart-status{
-  color:#fff !important;border:1px solid rgba(255,255,255,.45) !important;border-radius:999px !important;
-  background:linear-gradient(180deg,rgba(40,100,210,.88),rgba(10,122,255,.92)) !important;
-  box-shadow:0 12px 30px rgba(10,122,255,.35),inset 0 1px 0 rgba(255,255,255,.5) !important;
-  -webkit-backdrop-filter:blur(18px) saturate(180%) !important;backdrop-filter:blur(18px) saturate(180%) !important;
+  background:transparent !important;border:none !important;border-radius:0 !important;
+  box-shadow:none !important;
+  -webkit-backdrop-filter:none !important;backdrop-filter:none !important;
 }
 #app .diag-panel{
   background:linear-gradient(180deg,rgba(255,255,255,.56),rgba(255,255,255,.32)) !important;
@@ -1067,7 +1059,6 @@ body{padding:24px 16px 46px !important;}
 
 /* ===== Liquid Glass layout (patch 7) ===== */
 #app .brand{display:flex;flex-direction:column;gap:7px;min-width:0;}
-#app .header-sub{margin:0 !important;font-size:11px !important;color:#6f7686 !important;letter-spacing:.3px;line-height:1;font-weight:500;}
 #app .card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px !important;position:relative;z-index:1;}
 #app .card-label{font-size:11px !important;font-weight:650 !important;letter-spacing:1.2px !important;color:#6f7686 !important;}
 #app .tag{font-size:10px !important;font-weight:650 !important;color:#0a7aff !important;padding:4px 9px !important;border-radius:999px !important;background:rgba(10,122,255,.10) !important;border:1px solid rgba(10,122,255,.16) !important;}
@@ -1084,7 +1075,6 @@ body{padding:24px 16px 46px !important;}
 #app .stat-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:12px !important;}
 #app .stat-row span:first-child{color:#6f7686 !important;}
 #app .stat-row span:last-child{font-weight:650 !important;font-variant-numeric:tabular-nums;color:#12151c !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62%;text-align:right;}
-#app #subCard #subMeta{margin-top:14px !important;font-size:11px !important;line-height:1.5 !important;white-space:pre-line;min-height:14px;}
 #app #subCard .actions{display:grid !important;grid-template-columns:1.15fr .85fr !important;gap:10px !important;margin-top:16px !important;position:relative;z-index:2;}
 #app #subCard .actions #subRestartBtn,#app #subCard .actions #subListBtn{
   width:100% !important;min-width:0 !important;height:46px !important;min-height:46px !important;border-radius:999px !important;padding:0 12px !important;font-size:13px !important;font-weight:650 !important;
@@ -1136,7 +1126,10 @@ html #app *,html #app *::before,html #app *::after,.wallpaper,#bgLayer{-webkit-b
 html #app .card,html #app .modal-card,html #app .diag-panel{box-shadow:0 4px 12px rgba(40,65,120,.08)!important}
 html #app button,html #app .appearance-btn,html #app .catbtn,html #app .tol-opt,html #app .app-modes button,html #app .ua-item,html #app .pill,html #app .switch .slider{box-shadow:none!important;filter:none!important}
 html *,html *::before,html *::after{}
-html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!important;scroll-behavior:auto!important}
+html{scroll-behavior:auto!important}
+html.ssq-system-dark #app .restart-status{color:#edf2f7!important;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.6)!important}
+html.ssq-system-dark #app .restart-status.success{color:#6fe39a!important}
+html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
 </style>
 </head>
 <body>
@@ -1146,7 +1139,6 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
   <header>
     <div class="brand">
       <h1>SSQ<span class="edition-tag">普通版</span></h1>
-      <p class="header-sub">本地代理 · KernelSU</p>
     </div>
     <div class="header-actions">
       <span id="statusPill" class="pill hidden"></span>
@@ -1157,7 +1149,6 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
   <section class="card" id="subCard">
     <div class="card-top">
       <span class="card-label">订阅</span>
-      <span class="tag">本地代理</span>
     </div>
     <div class="usage">
       <div class="ring">
@@ -1179,7 +1170,6 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
         <div class="stat-row"><span>到期时间</span><span id="statExpire">--</span></div>
       </div>
     </div>
-    <div id="subMeta" class="meta">读取订阅状态…</div>
     <div class="actions">
       <button id="subRestartBtn" class="green sub-restart-btn" type="button">重启代理</button>
       <button id="subListBtn" class="submanage" type="button">管理订阅</button>
@@ -1467,35 +1457,18 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
       <button id="cardColorBtn" class="appearance-btn" type="button"><span id="cardSwatch" class="swatch"></span>卡片颜色</button>
       <button id="btnColorBtn" class="appearance-btn" type="button"><span id="btnSwatch" class="swatch"></span>按钮颜色</button>
       <button id="opacityToggleBtn" class="appearance-btn" type="button"><span id="opacitySwatch" class="swatch opacity-swatch"></span>透明度</button>
-      <button id="animToggleBtn" class="appearance-btn" type="button"><span id="animSwatch" class="swatch opacity-swatch"></span>过渡动画</button>
     </div>
 
     <div class="row">
       <button id="airportBtn" class="green" type="button">机场地址</button>
       <button id="channelBtn" class="green" type="button">加入频道</button>
+      <button id="switchEditionBtn" class="green" type="button">切换到 eBPF 版</button>
     </div>
     <div class="row row4">
       <button id="updateBtn" class="green" type="button">版本更新</button>
       <button id="subExportBtn" class="green" type="button">导出配置</button>
       <button id="subImportBtn" class="green" type="button">导入配置</button>
     </div>
-    <div class="row">
-      <button id="switchEditionBtn" class="green" type="button">切换到 eBPF 版</button>
-    </div>
-    </div>
-  </div>
-
-  <div id="animModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="animModalTitle">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h2 id="animModalTitle">过渡动画</h2>
-        <button id="animModalClose" class="ghost small" type="button">关闭</button>
-      </div>
-      <div id="animPanel" class="opacity-row">
-        <label>窗口动画缩放 <input id="animWindow" type="range" min="0" max="10" step="0.5" value="0"><span id="animWindowVal">0x</span></label>
-        <label>过渡动画缩放 <input id="animTransition" type="range" min="0" max="10" step="0.5" value="0"><span id="animTransitionVal">0x</span></label>
-        <label>动画程序时长缩放 <input id="animProgram" type="range" min="0" max="10" step="0.5" value="0"><span id="animProgramVal">0x</span></label>
-      </div>
     </div>
   </div>
 
@@ -1636,7 +1609,6 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
   var tested = false;
   var nodesExpanded = false;
   var lastNodeSig = "";
-  var lastSubMetaText = "";
   var currentSubUrl = "";
   var connChecking = false;
   var connLast = 0;
@@ -1982,9 +1954,7 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
   }
 
   function renderSubMeta(p) {
-    var text;
     if (!p) {
-      text = "订阅状态：等待内核启动并下载订阅…";
       if (el("ringPct")) el("ringPct").textContent = "--";
       if (el("ringFg")) el("ringFg").style.strokeDashoffset = "226.2";
       if (el("statUsed")) el("statUsed").textContent = "读取中…";
@@ -1992,14 +1962,10 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
       if (el("statExpire")) el("statExpire").textContent = "--";
     } else {
       var inf = p.subscriptionInfo || {};
-      var parts = [];
       var up = Number(inf.Upload) || 0;
       var down = Number(inf.Download) || 0;
       var total = Number(inf.Total) || 0;
-      if (total > 0) parts.push("流量 " + fmtBytes(up + down) + " / " + fmtBytes(total));
       var exp = Number(inf.Expire) || 0;
-      if (exp > 0) parts.push("到期 " + fmtTime(exp * 1000));
-      text = parts.length ? parts.join("\n") : "订阅状态：已连接";
       var used = up + down;
       var pct = total > 0 ? Math.min(100, Math.max(0, used / total * 100)) : 0;
       if (el("ringPct")) el("ringPct").textContent = total > 0 ? Math.round(pct) + "%" : "--";
@@ -2010,10 +1976,6 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
       if (el("statUsed")) el("statUsed").textContent = total > 0 ? fmtBytes(used) : "--";
       if (el("statLeft")) el("statLeft").textContent = total > 0 ? fmtBytes(Math.max(0, total - used)) : "--";
       if (el("statExpire")) el("statExpire").textContent = exp > 0 ? fmtTime(exp * 1000) : "--";
-    }
-    if (text !== lastSubMetaText) {
-      el("subMeta").textContent = text;
-      lastSubMetaText = text;
     }
   }
 
@@ -2059,10 +2021,6 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
         el("nodeEmpty").hidden = false;
         if (el("current")) el("current").textContent = "当前节点：内核未响应，正在重试…";
       }
-      try {
-        lastSubMetaText = "";
-        if (el("subMeta")) el("subMeta").textContent = "内核未响应，正在自动重试…（可点「重启代理」）";
-      } catch (e2) { }
       scheduleStateRetry(withProvider);
       return false;
     } finally {
@@ -4522,7 +4480,7 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
 </script>
 
 <script>
-/* 透明度/过渡动画 inline 展开 + 三条动画缩放滑条（模块自己的，不动系统） */
+/* 透明度 inline 展开 */
 (function () {
   function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); }
   ready(function () {
@@ -4530,71 +4488,7 @@ html{--anim-window:0!important;--anim-scale:0!important;--anim-program:0!importa
     if (ot) ot.addEventListener('click', function () {
       var m = document.getElementById('opacityModal'); if (m) m.classList.remove('hidden');
     });
-    var at = document.getElementById('animToggleBtn');
-    if (at) at.addEventListener('click', function () {
-      var m = document.getElementById('animModal'); if (m) m.classList.remove('hidden');
-    });
-    var amc = document.getElementById('animModalClose');
-    if (amc) amc.addEventListener('click', function () { var m = document.getElementById('animModal'); if (m) m.classList.add('hidden'); });
-    var am = document.getElementById('animModal');
-    if (am) am.addEventListener('click', function (e) { if (e.target === am) am.classList.add('hidden'); });
-
-    var KEYS = [
-      ['animWindow', 'ssqAnimWindow', '--anim-window'],
-      ['animTransition', 'ssqAnimTransition', '--anim-scale'],
-      ['animProgram', 'ssqAnimProgram', '--anim-program']
-    ];
-    function setOne(k, v) {
-      document.documentElement.style.setProperty(k[2], String(v));
-      var n = document.getElementById(k[0]); if (n) n.value = v;
-      var l = document.getElementById(k[0] + 'Val'); if (l) l.textContent = v + 'x';
-    }
-    KEYS.forEach(function (k) {
-      /* patch 12: 过渡动画全部默认 0 */
-      try { localStorage.setItem(k[1], "0"); } catch (e) { }
-      setOne(k, 0);
-      var n = document.getElementById(k[0]); if (!n) return;
-      n.addEventListener('input', function () {
-        var val = Number(n.value);
-        setOne(k, val);
-        try { localStorage.setItem(k[1], String(val)); } catch (e) { }
-      });
-    });
   });
-})();
-</script>
-
-<script>
-/* 弹窗关闭动画：拦截 .modal 被加 hidden 的一瞬间，先播收回动画再隐藏 */
-(function () {
-  function durMs() {
-    /* patch 12: 动画缩放为 0，关闭弹窗不再等待 */
-    return 0;
-  }
-  var obs = new MutationObserver(function (muts) {
-    muts.forEach(function (m) {
-      var el = m.target;
-      if (!el.classList || !el.classList.contains('hidden') || !el.classList.contains('modal')) return;
-      if (el.dataset.closing === '1') return;
-      var old = m.oldValue || '';
-      if (old.indexOf('hidden') !== -1) return;
-      el.classList.remove('hidden');
-      el.dataset.closing = '1';
-      el.classList.add('closing');
-      setTimeout(function () {
-        el.dataset.closing = '1';
-        el.classList.add('hidden');
-        el.classList.remove('closing');
-        setTimeout(function () { el.dataset.closing = ''; }, 80);
-      }, durMs());
-    });
-  });
-  function attach() {
-    Array.prototype.forEach.call(document.querySelectorAll('.modal'), function (m) {
-      obs.observe(m, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
-    });
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach); else attach();
 })();
 </script>
 <script>

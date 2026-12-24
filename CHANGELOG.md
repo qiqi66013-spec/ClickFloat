@@ -1,3 +1,11 @@
+## v5.9.10 热修 patch 13
+
+- 设置弹窗删除「过渡动画」按钮及弹窗（三条动画缩放滑条、相关 JS / CSS 变量一并移除），外观行剩余 4 个按钮改为 4 列铺满。
+- 「切换到 eBPF 版」按钮移到「加入频道」后面（同一行）。
+- 删除页头「本地代理 · KernelSU」、订阅卡右上「本地代理」徽标、订阅卡下方流量/到期小字（subMeta 及相关 JS 清理）。
+- 底部提示（正在检查更新… 等）去掉蓝底胶囊 / 阴影 / 模糊，改为透明背景纯文字（深色模式同步适配）。
+- 仅修改 webroot/index.html；两版同步。
+
 ## v5.9.10 热修 patch 12
 
 - 过渡动画全部取消并归零：全局所有元素 `animation:none!important; transition:none!important`，`--anim-window/--anim-scale/--anim-program` 固定为 0。
