@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":11,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p11.zip","sha256":"0b651888e2e63ae449804a81af49e446d8ae07198c88c3df75bf4f4dea981e22","reload":1,"note":"流畅度优化+去api_ok/一键修复/桌面快捷+健康检查修复(打开WebUI强制检查热修)"},
-  "ebpf": {"base":"5.9.10","patch":11,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p11.zip","sha256":"b7fc6b431ade7769b0c6b2e787c64752d5d31b33d78535b4e3e8553b1af1aa31","reload":1,"note":"同步流畅度优化+去api_ok/一键修复/桌面快捷+健康检查修复"}
+  "normal": {"base":"5.9.10","patch":12,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p12.zip","sha256":"6ffb054f2bb6de937dc7de62068892280943daef191e6fa025b248403b03e253","reload":1,"note":"过渡动画全部取消并调成0(打开WebUI强制检查热修)"},
+  "ebpf": {"base":"5.9.10","patch":12,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p12.zip","sha256":"41a49d0a1003491584d6c11b211afe5d2948fbe57541551a8015d90ef5b7a1c2","reload":1,"note":"同步过渡动画取消并调成0"}
 }

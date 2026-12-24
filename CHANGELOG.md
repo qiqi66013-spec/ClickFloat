@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 12
+
+- 过渡动画全部取消并归零：全局所有元素 `animation:none!important; transition:none!important`，`--anim-window/--anim-scale/--anim-program` 固定为 0。
+- 普通版「过渡动画」设置里窗口动画缩放/过渡动画缩放/动画程序时长缩放都改为 0x（默认值与初始值均为 0），关闭弹窗不再等待动画计时。
+- 仅修改 webroot/index.html；两版同步。
+
 ## v5.9.10 热修 patch 11
 
 - 流畅度优化：全站关闭 backdrop-filter 背景模糊（普通版 68 处 / eBPF 46 处），去掉 wallpaper 的 filter 与 #bgLayer 的 will-change/translateZ 合成层；取消按钮等重阴影与全部过渡/动画；页面不再在打开 6 秒后自动跑诊断。
