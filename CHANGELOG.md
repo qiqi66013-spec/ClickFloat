@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 9
+
+- 对齐 5.9.8 网络行为：ipv6_enable 缺失时默认关闭 IPv6（普通版 ipv6: false、eBPF dns.strategy: ipv4_only；WebUI get-flags 同步），避免移动网络下 IPv6 解析导致节点超时、Telegram 断网。
+- watch_core 恢复 5.9.8 逻辑：只看网络可用与实际连通性，移除 API 检查造成的误重启；p8 看门狗只在 service.sh 主循环缺失时拉起服务，不再因 API/内核短时抖动重启。
+- net_watch 网卡切换增加二次确认（16 秒）+ 60 秒冷却，wlan 与移动数据抖动不再每次重启内核。
+
 ## v5.9.10 热修 patch 8
 
 - 修复重启代理后过一会儿又内核未响应：apply-watch.sh 增加看门狗，约每 20 秒检查 service.sh、内核进程与 9095 接口，连续两次异常自动 service-ctl restart（90 秒冷却）。

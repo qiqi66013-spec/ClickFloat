@@ -1599,7 +1599,7 @@ case "$cmd" in
         v=$(cat "$AUTO_UPDATE_FILE" 2>/dev/null)
         [ "$v" = "1" ] && echo "auto_update=1" || echo "auto_update=0"
         v=$(cat "$IPV6_FILE" 2>/dev/null | tr -d '\r\n')
-        [ "$v" = "0" ] && echo "ipv6=0" || echo "ipv6=1"
+        [ "$v" = "1" ] && echo "ipv6=1" || echo "ipv6=0"
         v=$(cat "$AD_BLOCK_FILE" 2>/dev/null)
         [ "$v" = "1" ] && echo "ad_block=1" || echo "ad_block=0"
         v=$(cat "$POWER_SAVE_FILE" 2>/dev/null)

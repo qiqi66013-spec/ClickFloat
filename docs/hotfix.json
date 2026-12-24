@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":8,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p8.zip","sha256":"a5fa4825ec5c0719f4faca12b9db76ba621eaea2dfab30c6c6397967f032b1f0","reload":1,"note":"内核看门狗+已卸载应用过滤(p7基线,打开WebUI强制检查热修)"},
-  "ebpf": {"base":"5.9.10","patch":8,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p8.zip","sha256":"8523f98efcd880ab1ba2ed2fc3df070a362bf25860933a077f82114c37548da6","reload":1,"note":"看门狗+已卸载应用过滤(同普通版)"}
+  "normal": {"base":"5.9.10","patch":9,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p9.zip","sha256":"843d3d4c82118a064c4994ac83c10f5c19f52842ce6b33d8acf5c42a61106b61","reload":1,"note":"对齐5.9.8网络行为(IPv6默认关+重启防抖+去API误重启,打开WebUI强制检查热修)"},
+  "ebpf": {"base":"5.9.10","patch":9,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p9.zip","sha256":"b5e00f8775abe56659cc78bcbb9ba69bbf5960fdf78c22d5b4f66591f0e53b89","reload":1,"note":"同步5.9.8网络行为(IPv6默认关+重启防抖+去API误重启)"}
 }

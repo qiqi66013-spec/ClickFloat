@@ -224,10 +224,7 @@ while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
         [ -n "$wd_now" ] || wd_now=0
         if [ "$wd_now" -ge "$wd_until" ]; then
             wd_reason=""
-            if ! svc_alive; then wd_reason="service-missing"
-            elif ! core_alive; then wd_reason="core-missing"
-            elif ! api_ok_wd; then wd_reason="api-down"
-            fi
+            if ! svc_alive; then wd_reason="service-missing"; fi
             if [ -n "$wd_reason" ]; then
                 wd_fail=$((wd_fail + 1))
                 echo "[$(date)] watchdog: $wd_reason ($wd_fail/2)" >> "$LOG" 2>/dev/null
