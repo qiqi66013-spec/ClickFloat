@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 26
+
+- 修复切换到 eBPF 版后功能异常：do-switch-edition 下载发行包会覆盖 webui/build-config/apply-watch/service 等文件，且 cleanup-data 保留 hotfix_state，导致热修误判“已是最新”不再补回，切到 eBPF 后丢失全部累计修复。
+- p26：切版落地发行包后清除 hotfix_state/hotfix_result，立即调用 hotfix_run force 套用目标渠道 p26 全量覆盖包（webui.sh、webroot/index.html、service.sh、service-ctl.sh、build-config.sh、apply-watch.sh、cleanup-data.sh），成功后再重启目标服务；失败则写入 .hotfix_pending 并重启，页面/守护会自动补装。
+- p26：cleanup-data.sh 不再保留 hotfix_state，重装/升级/切版后热修状态会正确归零；不改订阅、规则与设置，仅修切版流程，两版同步。
+
 ## v5.9.10 热修 patch 25
 
 - 修复运行日志窗口“没有记录日志”：之前 get-events 只在内核日志里筛错误/启动等少数事件，正常 TCP/UDP 访问记录被过滤掉，清空日志后窗口只剩状态卡。

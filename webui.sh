@@ -1310,7 +1310,19 @@ case "$cmd" in
         printf 'downloading %s' "$latest" > "$SWITCH_RESULT_FILE"
         res=$(download_and_install "$target" "$latest")
         case "$res" in
-            ok*) printf 'ok %s %s' "$target" "$latest" > "$SWITCH_RESULT_FILE"; restart_service ;;
+            ok*)
+                # 切版发行包不含累计热修；清掉旧 hotfix_state 并立即套用目标渠道最新全量热修包，
+                # 避免旧版 apply-watch/build-config/service 回退后 90 天热修钩子被误判为“已最新”。
+                rm -f "$DATA/hotfix_state" "$DATA/hotfix_result" 2>/dev/null
+                hotfix_run force >/dev/null 2>&1
+                if grep -q '^ok ' "$DATA/hotfix_result" 2>/dev/null; then
+                    printf 'ok %s %s' "$target" "$latest" > "$SWITCH_RESULT_FILE"
+                else
+                    : > "$DATA/.hotfix_pending"
+                    printf 'ok %s %s' "$target" "$latest" > "$SWITCH_RESULT_FILE"
+                    restart_service
+                fi
+                ;;
             *) printf '%s' "$res" > "$SWITCH_RESULT_FILE" ;;
         esac
         exit 0
