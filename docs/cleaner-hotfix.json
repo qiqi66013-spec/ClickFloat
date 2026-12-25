@@ -1,1 +1,1 @@
-{"cleaner":{"version":"2.0","patch":4,"sha256":"78cf61de516aacb880acb5dc46ed49fca6757b3d645b79105b05dc0e56e043df","url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/cleaner-2.0-p4.zip","note":"p4：全局瘦身加入大件清理（插件/离线缓存、终端 rootfs 缓存、Android/data 缓存、系统扩展日志）"}}
+{"cleaner":{"version":"2.0","patch":5,"sha256":"655f23c05eff75e7050fb379fdaa4d51428bc8f5b4b8cef570ce894ca019d72d","url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/cleaner-2.0-p5.zip","note":"p5：全盘检测（内核/系统日志、KernelSU 日志、ramdump、/data/local/tmp、共享存储垃圾文件、旧模块数据手动检测）"}}
