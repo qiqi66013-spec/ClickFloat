@@ -534,7 +534,7 @@ hf_sha256() {
 }
 hf_path_ok() { # 允许热替换的模块文件白名单（module.prop 与 bin/* 永不在内）
     case "$1" in
-        webui.sh|build-config.sh|apply-watch.sh|service.sh|service-ctl.sh|cleanup-data.sh|legacy-clean.sh|config.template.yaml|cn-domains.txt|cn-domains.json|ad-domains.txt) return 0 ;;
+        webui.sh|build-config.sh|apply-watch.sh|service.sh|service-ctl.sh|cleanup-data.sh|legacy-clean.sh|customize.sh|uninstall.sh|config.template.yaml|cn-domains.txt|cn-domains.json|ad-domains.txt) return 0 ;;
         webroot/index.html|webroot/icon.png|webroot/config.mmrl.json) return 0 ;;
     esac
     return 1
@@ -551,6 +551,12 @@ hf_done() {
     hf_result "$1"
     rmdir "$DATA/.hotfix.lock" 2>/dev/null
     rm -rf "$DATA/.hotfix.dir.$$" "$DATA/.hotfix.zip" "$DATA/.hotfix.manifest.$$" 2>/dev/null
+}
+
+post_update_cleanup() {
+    if [ -f "$MODDIR/cleanup-data.sh" ]; then
+        TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/cleanup-data.sh" --update >/dev/null 2>&1
+    fi
 }
 
 hotfix_run() { # $1=force 可选
@@ -655,21 +661,21 @@ hotfix_run() { # $1=force 可选
         if [ -f "$bk/new/list" ]; then while IFS= read -r rel; do rm -f "$MODDIR/$rel" 2>/dev/null; done < "$bk/new/list"; fi
         hf_log "apply failed, rolled back p$patch"; hf_done "error apply p$patch"; return 0
     fi
-    printf '%s:%s' "$cur" "$patch" > "$DATA/hotfix_state" 2>/dev/null
     ui=0
-    while IFS= read -r rel; do [ "$rel" = "webroot/index.html" ] && ui=1; done < "$filelist"
-    hf_log "applied $cur p$patch files=$count ui=$ui reload=${reload:-0} note=$note"
+    while IFS= read -r rel; do [ "$rel" = "webroot/index.html" ] && ui=1; done < "$filelist" 2>/dev/null
     hf_svc_restart=0
     if grep -qx "service.sh" "$filelist" 2>/dev/null || grep -qx "apply-watch.sh" "$filelist" 2>/dev/null || grep -qx "build-config.sh" "$filelist" 2>/dev/null; then
         hf_svc_restart=1
     fi
-    if [ "$hf_svc_restart" = "1" ]; then
-        restart_service
-    elif [ "${reload:-0}" = "1" ] || [ -f "$d/build-config.sh" ] || [ -f "$d/config.template.yaml" ] || [ -f "$d/service.sh" ]; then
-        if [ -s "$SUBURL_FILE" ] && rebuild; then
-            if ! try_singbox_reload; then restart_service; fi
-        fi
+    hf_reconfig=0
+    if [ "${reload:-0}" = "1" ] || [ -f "$d/build-config.sh" ] || [ -f "$d/config.template.yaml" ] || [ -f "$d/service.sh" ]; then
+        hf_reconfig=1
     fi
+    # 每次热更新成功后彻底清空旧数据与模块残留（首次安装状态），随后重启服务让新模块从干净状态运行
+    post_update_cleanup
+    printf '%s:%s' "$cur" "$patch" > "$DATA/hotfix_state" 2>/dev/null
+    hf_log "applied $cur p$patch files=$count ui=$ui reload=${reload:-0} note=$note"
+    restart_service
     hf_done "ok $cur p$patch ui=$ui ts=$(date +%s 2>/dev/null) note=$note"
 }
 
@@ -2025,6 +2031,14 @@ case "$cmd" in
     hotfix-run)
         hotfix_run "${2:-}"
         echo "ok"
+        ;;
+    post-update-cleanup)
+        rev=$(cat "$DATA/.cleanup_rev" 2>/dev/null | tr -d '\r\n')
+        if [ "$rev" != "30" ]; then
+            TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/cleanup-data.sh" --update >/dev/null 2>&1
+            restart_service
+        fi
+        echo ok
         ;;
     request-hotfix)
         mkdir -p "$DATA" 2>/dev/null
