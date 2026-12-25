@@ -3,9 +3,9 @@
 export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
-DATA=/data/adb/tgproxy
+DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
 if [ -f "$MODDIR/service-ctl.sh" ]; then
-    TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/service-ctl.sh" cleanup >/dev/null 2>&1
+    TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/service-ctl.sh" stop-all >/dev/null 2>&1
 fi
 for bin in mihomo sing-box; do
     PIDFILE="$DATA/$bin.pid"
@@ -28,6 +28,6 @@ if [ -d "$DATA" ]; then
         rm -rf "$entry" 2>/dev/null
     done
 fi
-rm -rf /data/adb/modules_update/tgproxy 2>/dev/null
+rm -rf "${TGPROXY_MODULES_UPDATE:-/data/adb/modules_update}/tgproxy" 2>/dev/null
 rm -rf "$MODDIR/webroot"/*.bak "$MODDIR/webroot"/index.html.p*bak "$MODDIR"/*.bak "$MODDIR"/*.tmp "$MODDIR"/.hf_new.* 2>/dev/null
 exit 0

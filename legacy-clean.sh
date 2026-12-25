@@ -1,22 +1,17 @@
 #!/system/bin/sh
-# v2.5: 一次性移除旧版本内置在模块里的那条订阅链接。
-# 只按 SHA-256 匹配删除这一条；用户自己添加的其他订阅会保留。
+# v2.5: 移除旧版本内置在模块里的那条订阅链接（由 cleanup-data 在安装/更新清理阶段调用）。
+# 只按 SHA-256 匹配删除这一条；用户自己添加的其他订阅会保留；不写任何残留标记文件。
 export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
 DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
-MARK="$DATA/.legacy_sub_cleaned"
 HASHFILE="$MODDIR/legacy-default.sha256"
 
-[ -f "$MARK" ] && exit 0
 mkdir -p "$DATA" 2>/dev/null
 
 LEGACY=$(cat "$HASHFILE" 2>/dev/null | tr -d '\r\n')
-if [ -z "$LEGACY" ]; then
-    touch "$MARK" 2>/dev/null
-    exit 0
-fi
+[ -n "$LEGACY" ] || exit 0
 
 if command -v sha256sum >/dev/null 2>&1; then
     SHA="sha256sum"
@@ -53,16 +48,21 @@ fi
 if [ -f "$DATA/sub_list.txt" ]; then
     tmp="$DATA/.sub_list.$$"
     : > "$tmp"
+    changed=0
     while IFS= read -r line || [ -n "$line" ]; do
         line=$(printf '%s' "$line" | tr -d '\r')
         [ -n "$line" ] || continue
         if [ "$(hash_of "$line")" = "$LEGACY" ]; then
+            changed=1
             continue
         fi
         printf '%s\n' "$line" >> "$tmp"
     done < "$DATA/sub_list.txt"
-    mv -f "$tmp" "$DATA/sub_list.txt" 2>/dev/null
+    if [ "$changed" = "1" ]; then
+        mv -f "$tmp" "$DATA/sub_list.txt" 2>/dev/null
+    else
+        rm -f "$tmp" 2>/dev/null
+    fi
 fi
 
-touch "$MARK" 2>/dev/null
 exit 0

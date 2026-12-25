@@ -83,8 +83,7 @@ chmod 755 "$BIN" 2>/dev/null
 rm -f "$MODDIR/bin/sing-box" "$MODDIR/cn-domains.json" "$MODDIR/index.html" 2>/dev/null
 mkdir -p /sdcard/Download/DSH-Go 2>/dev/null
 
-# v2.9: 清理旧版本内置的那条订阅链接（只删内置的那条，自己添加的保留）
-[ -f "$MODDIR/legacy-clean.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/legacy-clean.sh" >/dev/null 2>&1
+# 旧内置订阅清理只在安装/更新/卸载清理阶段执行，启动时不再生成 .legacy_sub_cleaned 标记
 
 
 # 网络是否可用（开机后可能还要等几秒才有网）

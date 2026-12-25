@@ -82,8 +82,7 @@ fi
 mkdir -p "$DATA" 2>/dev/null
 ensure_cn_domains() { [ -s "$CN_DOMAINS_FILE" ] || cp "$MODDIR/cn-domains.txt" "$CN_DOMAINS_FILE" 2>/dev/null; }
 ensure_cn_domains
-# 升级后首次使用时也清理旧内置订阅
-[ -f "$MODDIR/legacy-clean.sh" ] && TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/legacy-clean.sh" >/dev/null 2>&1
+# 旧内置订阅清理已并入 cleanup-data.sh（安装/更新时执行），启动/打开页面不再生成标记文件
 
 pgrep_f() {
     for b in /data/adb/ksu/bin/busybox /data/adb/magisk/busybox /system/bin/busybox; do
@@ -2082,7 +2081,7 @@ case "$cmd" in
         echo "ok"
         ;;
     post-update-cleanup)
-        rev=$(cat "$DATA/.cleanup_rev" 2>/dev/null | tr -d '\r\n')
+        rev=$(cat "$MODDIR/.cleanup_rev" 2>/dev/null | tr -d '\r\n')
         if [ "$rev" != "30" ]; then
             TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/cleanup-data.sh" --update >/dev/null 2>&1
             restart_service
