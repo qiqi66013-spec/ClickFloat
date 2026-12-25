@@ -32,6 +32,7 @@ POWER_SAVE_FILE="$DATA/power_save_speed"
 NEW_APP_POLICY_FILE="$DATA/new_app_policy"
 UPDATE_STATUS_FILE="$DATA/auto_update_status"
 UPDATE_RESULT_FILE="$DATA/auto_update_result.txt"
+PROXY_ENABLED_FILE="$DATA/proxy_enabled"
 SWITCH_RESULT_FILE="$DATA/switch_result.txt"
 SUB_ERROR_MARK="$DATA/sub_error_mark"
 CFG="$DATA/config.json"
@@ -125,6 +126,36 @@ restart_service() {
     fi
     kill_core
     return 0
+}
+
+restart_service_bg() {
+    if [ -f "$MODDIR/service-ctl.sh" ]; then
+        if command -v setsid >/dev/null 2>&1; then
+            setsid sh "$MODDIR/service-ctl.sh" restart </dev/null >/dev/null 2>&1 &
+        else
+            sh "$MODDIR/service-ctl.sh" restart </dev/null >/dev/null 2>&1 &
+        fi
+        return 0
+    fi
+    restart_service >/dev/null 2>&1 &
+    return 0
+}
+
+proxy_enabled_state() {
+    pv=$(cat "$PROXY_ENABLED_FILE" 2>/dev/null | tr -dc '0-9')
+    case "$pv" in 0) echo 0 ;; *) echo 1 ;; esac
+}
+
+proxy_core_pid() {
+    pp=""
+    if [ -s "$PIDFILE" ]; then pp=$(tr -dc '0-9' < "$PIDFILE" 2>/dev/null); fi
+    if [ -n "$pp" ] && [ -d "/proc/$pp" ]; then
+        pcmd=$(tr '\0' ' ' < "/proc/$pp/cmdline" 2>/dev/null)
+        case "$pcmd" in
+            *tgproxy/bin/mihomo*|*tgproxy/bin/sing-box*) echo "$pp"; return 0 ;;
+        esac
+    fi
+    return 1
 }
 
 
@@ -445,6 +476,10 @@ try_singbox_reload() {
 # 立即热应用：重建配置并让 sing-box 原地重载（TUN 按新名单重建，约 0.3 秒）。
 # 成功则清掉待处理标记；失败（比如内核没在运行）才交给后台 watcher 重启兜底。
 apply_config_now() {
+    if [ "$(proxy_enabled_state)" = "0" ]; then
+        rm -f "$DATA/.restart_pending" "$DATA/.apply_pending"
+        return 0
+    fi
     if [ -s "$SUBURL_FILE" ] && rebuild && try_singbox_reload; then
         rm -f "$DATA/.restart_pending" "$DATA/.apply_pending"
         evt_log "配置应用" "配置已重建并热重载生效"
@@ -1628,12 +1663,17 @@ case "$cmd" in
                 if core_alive "$cp"; then cur_pid="$cp"; fi
             fi
             if [ -n "$last_pid" ] && [ "$cur_pid" != "$last_pid" ]; then
-                evt_log "内核关闭" "内核进程已退出（PID $last_pid）"
-                if [ -z "$cur_pid" ]; then
-                    if [ -s "$SUBURL_FILE" ]; then
-                        evt_log "代理断网" "内核已退出，代理暂时断开"
-                    else
-                        evt_log "代理关闭" "当前没有订阅，代理已关闭"
+                pe_now=$(cat "$PROXY_ENABLED_FILE" 2>/dev/null | tr -dc '0-9')
+                if [ "$pe_now" = "0" ]; then
+                    evt_log "代理关闭" "用户已手动关闭代理，代理已停止运行"
+                else
+                    evt_log "内核关闭" "内核进程已退出（PID $last_pid）"
+                    if [ -z "$cur_pid" ]; then
+                        if [ -s "$SUBURL_FILE" ]; then
+                            evt_log "代理断网" "内核已退出，代理暂时断开"
+                        else
+                            evt_log "代理关闭" "当前没有订阅，代理已关闭"
+                        fi
                     fi
                 fi
                 last_pid=""
@@ -1689,7 +1729,31 @@ case "$cmd" in
             [ "$st" = "success" ] && rm -f "$DATA/net_restart_status"
         fi
         ;;
+    proxy-status)
+        if pp=$(proxy_core_pid); then echo "on $pp"; else echo "off"; fi
+        ;;
+    start-now)
+        printf '1' > "$PROXY_ENABLED_FILE" 2>/dev/null
+        evt_log "操作记录" "用户打开代理，正在启动代理"
+        rm -f "$DATA/.restart_pending" "$DATA/.apply_pending" "$DATA/net_restart_status" "$DATA/net_restart_wait"
+        if ! proxy_core_pid >/dev/null 2>&1; then
+            sp=""
+            if [ -s "$DATA/service.lock/pid" ]; then sp=$(tr -dc '0-9' < "$DATA/service.lock/pid" 2>/dev/null); fi
+            if [ -z "$sp" ] || [ ! -d "/proc/$sp" ]; then
+                restart_service_bg
+            fi
+        fi
+        echo ok
+        ;;
+    stop-now)
+        printf '0' > "$PROXY_ENABLED_FILE" 2>/dev/null
+        evt_log "操作记录" "用户关闭代理，正在停止代理运行"
+        rm -f "$DATA/.restart_pending" "$DATA/.apply_pending" "$DATA/net_restart_status" "$DATA/net_restart_wait"
+        restart_service_bg
+        echo ok
+        ;;
     restart-now)
+        printf '1' > "$PROXY_ENABLED_FILE" 2>/dev/null
         evt_log "操作记录" "用户点击“重启代理”，正在重启服务与内核"
         rm -f "$DATA/.restart_pending" "$DATA/.apply_pending" "$DATA/net_restart_status" "$DATA/net_restart_wait"
         if command -v setsid >/dev/null 2>&1; then
@@ -1796,6 +1860,11 @@ case "$cmd" in
         fi
         ;;
     apply-async)
+        if [ "$(proxy_enabled_state)" = "0" ]; then
+            rm -f "$DATA/.restart_pending" "$DATA/.apply_pending"
+            evt_log "配置应用" "代理已关闭，配置将在打开代理时自动应用"
+            exit 0
+        fi
         for cg in /sys/fs/cgroup/cgroup.procs /dev/memcg/cgroup.procs /dev/cpuset/cgroup.procs /dev/cpuctl/cgroup.procs /dev/blkio/cgroup.procs /dev/freezer/cgroup.procs; do
             if [ -w "$cg" ]; then echo $$ > "$cg" 2> /dev/null; fi
         done
@@ -1941,6 +2010,11 @@ case "$cmd" in
         exit 0
         ;;
     apply)
+        if [ "$(proxy_enabled_state)" = "0" ]; then
+            rm -f "$DATA/.apply_pending" "$DATA/.restart_pending"
+            echo ok
+            exit 0
+        fi
         wc -l < "$DATA/core.log" > "$SUB_ERROR_MARK" 2>/dev/null || true
         if ! rebuild; then
             echo "config error"

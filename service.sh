@@ -221,6 +221,15 @@ if [ -f "$MODDIR/apply-watch.sh" ]; then
 fi
 
 while [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; do
+    # 用户手动关闭代理后保持停止：不自动拉起内核，等待网页开关重新打开
+    if [ -f "$DATA/proxy_enabled" ]; then
+        pe=$(tr -dc '0-9' < "$DATA/proxy_enabled" 2>/dev/null)
+        if [ "$pe" = "0" ]; then
+            rm -f "$PIDFILE" 2>/dev/null
+            sleep 2
+            continue
+        fi
+    fi
     if [ ! -x "$BIN" ]; then
         echo "missing sing-box binary" >> "$LOG"
         sleep 5

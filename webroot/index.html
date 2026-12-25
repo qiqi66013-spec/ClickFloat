@@ -786,6 +786,10 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
   .log-tag.t-warn { background: #ffe1df; color: #b91c1c; }
   html.ssq-system-dark .log-stat { background: rgba(40,50,64,.82); border-color: rgba(255,255,255,.14); color: #edf2f7; }
   html.ssq-system-dark .log-stat b { color: #aab5c2; }
+#app #subCard .actions #subRestartBtn.proxy-off{
+  background:linear-gradient(180deg,#9aa4b2,#6b7280 55%,#4b5563) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 10px 24px rgba(45,55,72,.25) !important;
+}
 </style>
 </head>
 <body>
@@ -804,7 +808,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       <div class="sub-info">
         <h2>订阅</h2>
       </div>
-      <button id="subRestartBtn" class="green sub-restart-btn" type="button">重启代理</button>
+      <button id="subRestartBtn" class="green sub-restart-btn" type="button">读取中…</button>
       <button id="subListBtn" class="submanage" type="button">管理订阅</button>
     </div>
   </section>
@@ -945,7 +949,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       <div id="subModalMsg" class="hint"></div>
       <div class="hidden">
         <button id="refreshBtn" type="button">更新订阅</button>
-        <button id="restartBtn" type="button">重启代理</button>
+        <button id="restartBtn" type="button">打开代理</button>
         <select id="subUa">
           <option value="ClashMetaForAndroid/2.11.38">Clash Meta for Android</option>
           <option value="clash-verge/v2.0.0">Clash Verge</option>
@@ -3292,25 +3296,57 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       }, 3000);
     }
   }
-  var restartingCore = false;
+  var proxyRunning = null, proxyToggling = false;
+  function renderProxyBtn() {
+    var b = el("subRestartBtn");
+    if (!b) return;
+    if (proxyRunning === true) {
+      b.textContent = "关闭代理";
+      b.classList.remove("proxy-off");
+      b.setAttribute("aria-label", "关闭代理");
+    } else {
+      b.textContent = "打开代理";
+      b.classList.add("proxy-off");
+      b.setAttribute("aria-label", "打开代理");
+    }
+  }
+  async function refreshProxyToggle() {
+    try {
+      var r = await shell("proxy-status");
+      var out = (r.out || "").trim();
+      proxyRunning = out.indexOf("on") === 0;
+    } catch (e) { }
+    renderProxyBtn();
+  }
   async function restartCore() {
-    if (restartingCore) return;
-    restartingCore = true;
-    showRestartStatus("正在重启中哟，等奴家一下下啦🥰🥰", false, false);
-    if (el("subRestartBtn")) el("subRestartBtn").disabled = true;
+    if (proxyToggling) return;
+    proxyToggling = true;
+    var wantOn = proxyRunning !== true;
+    var b = el("subRestartBtn");
+    if (b) b.disabled = true;
+    showRestartStatus(wantOn ? "正在打开代理…" : "正在关闭代理…", false, false);
     try {
       await sleep(30);
-      var rr = await shell("restart-now");
+      var rr = await shell(wantOn ? "start-now" : "stop-now");
       if ((rr.out || "").trim() !== "ok") throw new Error((rr.out || "").trim() || "请求失败");
-      await sleep(4200);
-      showRestartStatus("哥哥，我好啦😘😘", true, true);
-      window.setTimeout(function () { if (!busy) { loadState(true); refreshConnectionStatus(true); } }, 3500);
+      var okState = false;
+      for (var i = 0; i < 20; i++) {
+        await sleep(400);
+        var st = await shell("proxy-status");
+        var on = (st.out || "").trim().indexOf("on") === 0;
+        if (on === wantOn) { okState = true; break; }
+      }
+      if (!okState) throw new Error("状态未切换");
+      proxyRunning = wantOn;
+      renderProxyBtn();
+      showRestartStatus(wantOn ? "代理已打开，正在运行" : "代理已关闭，已停止运行", true, true);
+      window.setTimeout(function () { if (!busy) { loadState(true); refreshConnectionStatus(true); } }, 2500);
     } catch (e) {
-      showRestartStatus("重启失败", false, true);
-      el("subModalMsg").textContent = "重启失败：" + (e && e.message ? e.message : e);
+      showRestartStatus(wantOn ? "打开代理失败" : "关闭代理失败", false, true);
+      if (el("subModalMsg")) el("subModalMsg").textContent = "操作失败：" + (e && e.message ? e.message : e);
     } finally {
-      restartingCore = false;
-      if (el("subRestartBtn")) el("subRestartBtn").disabled = false;
+      proxyToggling = false;
+      if (b) b.disabled = false;
     }
   }
 
@@ -4165,6 +4201,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     requestHotfixAuto();
     try { runDetachedShell("event-watch-start"); } catch (e) { }
     loadLanInfo();
+    refreshProxyToggle();
     loadState(true);
     /* patch 11: 取消页面打开 6 秒后的自动诊断，减少一次耗时 root 调用 */
     window.setInterval(pollNetRestart, 30000);
@@ -4175,6 +4212,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       if (busy || anyModalOpen()) return;
       loadState(false);
       refreshConnectionStatus(false);
+      refreshProxyToggle();
     });
   }
 
