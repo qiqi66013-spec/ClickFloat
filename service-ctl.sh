@@ -140,7 +140,14 @@ start_service() {
 
 case "${1:-}" in
     cleanup)
-        # 卸载：彻底停止本模块所有进程并删除全部数据与旧残留
+        # 启动/更新清理只停止本模块后台进程，保留数据、热修账本与清理版本标记
+        kill_service_loops 1
+        kill_watcher 1
+        sleep 1
+        kill_cores
+        ;;
+    stop-all)
+        # 卸载：停止本模块所有进程（含 WebUI），数据清理由 uninstall.sh 执行
         kill_service_loops 1
         kill_watcher 1
         if [ -n "$PGREP" ]; then
@@ -151,16 +158,6 @@ case "${1:-}" in
         kill_cores
         sleep 1
         kill_cores
-        if [ -d "$DATA" ]; then
-            KEEP=" sub_url.txt sub_list.txt sub_names.txt sub_ua.txt tun_apps.txt app_proxy.txt app_direct.txt rule_apps.txt "
-            for entry in "$DATA"/* "$DATA"/.[!.]* "$DATA"/..?*; do
-                [ -e "$entry" ] || [ -L "$entry" ] || continue
-                name=${entry##*/}
-                case "$KEEP" in *" $name "*) continue ;; esac
-                rm -rf "$entry" 2>/dev/null
-            done
-        fi
-        rm -rf /data/adb/modules_update/tgproxy 2>/dev/null
         ;;
     restart)
         # 重启时连旧的 service 循环（即使它是本次调用的祖先进程，比如由 apply-watch 触发）

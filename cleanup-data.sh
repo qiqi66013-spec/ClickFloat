@@ -19,9 +19,9 @@ cat > "$MODDIR/uninstall.sh" <<'UNINSTALL_EOF'
 export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
-DATA=/data/adb/tgproxy
+DATA=${TGPROXY_DATA:-/data/adb/tgproxy}
 if [ -f "$MODDIR/service-ctl.sh" ]; then
-    TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/service-ctl.sh" cleanup >/dev/null 2>&1
+    TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/service-ctl.sh" stop-all >/dev/null 2>&1
 fi
 for bin in mihomo sing-box; do
     PIDFILE="$DATA/$bin.pid"
@@ -44,7 +44,7 @@ if [ -d "$DATA" ]; then
         rm -rf "$entry" 2>/dev/null
     done
 fi
-rm -rf /data/adb/modules_update/tgproxy 2>/dev/null
+rm -rf "${TGPROXY_MODULES_UPDATE:-/data/adb/modules_update}/tgproxy" 2>/dev/null
 rm -rf "$MODDIR/webroot"/*.bak "$MODDIR/webroot"/index.html.p*bak "$MODDIR"/*.bak "$MODDIR"/*.tmp "$MODDIR"/.hf_new.* 2>/dev/null
 exit 0
 UNINSTALL_EOF
@@ -53,7 +53,7 @@ fi
 
 # 1) 模块目录按当前版本白名单彻底清理
 if [ -d "$MODDIR" ]; then
-    COMMON=" module.prop CHANGELOG.md README.md README.txt LICENSE THIRD-PARTY-NOTICES.md build.gradle module.yaml ad-domains.txt apply-watch.sh build-config.sh cleanup-data.sh customize.sh legacy-clean.sh legacy-default.sha256 service-ctl.sh service.sh uninstall.sh webui.sh .gitignore "
+    COMMON=" module.prop CHANGELOG.md README.md README.txt LICENSE THIRD-PARTY-NOTICES.md build.gradle module.yaml ad-domains.txt apply-watch.sh build-config.sh cleanup-data.sh customize.sh legacy-clean.sh legacy-default.sha256 service-ctl.sh service.sh uninstall.sh webui.sh .cleanup_rev .gitignore "
     if [ "$CH" = "ebpf" ]; then
         VALID="$COMMON bin/sing-box cn-domains.txt cn-domains.json webroot/config.mmrl.json webroot/icon.png webroot/index.html "
     else
@@ -75,6 +75,11 @@ if [ -d "$MODDIR" ]; then
     done
 fi
 
+# 清理旧版本内置订阅（按历史默认 hash 匹配；不写残留标记文件）
+if [ -f "$MODDIR/legacy-clean.sh" ]; then
+    TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/legacy-clean.sh" >/dev/null 2>&1
+fi
+
 # 2) 数据目录彻底清理：只保留订阅和代理应用设置
 if [ -d "$DATA" ]; then
     SETTINGS=" sub_url.txt sub_list.txt sub_names.txt sub_ua.txt tun_apps.txt app_proxy.txt app_direct.txt rule_apps.txt "
@@ -92,5 +97,5 @@ if [ -d "$DATA" ]; then
     rm -f "$DATA/all_apps.txt" "$DATA/sub_url.prev" "$DATA/switch_result.txt" 2>/dev/null
 fi
 [ -d "$DATA" ] || mkdir -p "$DATA" 2>/dev/null
-printf '30' > "$DATA/.cleanup_rev" 2>/dev/null
+[ -d "$MODDIR" ] && printf '30' > "$MODDIR/.cleanup_rev" 2>/dev/null
 exit 0

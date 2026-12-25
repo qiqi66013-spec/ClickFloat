@@ -3,7 +3,8 @@
 - 每次热更新 / 自动更新 / 安装重装 / 卸载都彻底清理旧模块残留，模块文件与运行状态恢复首次安装般干净；只保留订阅配置和“代理应用”设置（订阅地址/列表/名称/UA，tun_apps、app_proxy、app_direct、rule_apps），其他旧设置、配置、缓存、日志、备份、临时文件、旧锁/pid/状态全部清除。
 - 模块目录每次按当前渠道白名单清理：删除旧页面备份（index.html.p*bak）、错版内核/规则、未知旧文件、空目录与失效软链；卸载脚本自动更新。
 - 数据目录：安装/重装保留上述设置并清空其他；热更新保留上述设置+热修账本/运行锁后清空其他并重启服务，重新生成 config、拉取订阅；卸载保留上述设置并清空其他数据、进程与模块残留。
-- 两版同步，改动 cleanup-data.sh、service-ctl.sh、uninstall.sh、webui.sh、webroot/index.html。
+- 修复 p30 回归：service.sh 启动调用的 service-ctl cleanup 现在只停后台进程，不再误删 hotfix_state/hotfix_result；卸载改用 stop-all 停全部进程并清数据；旧订阅清理并入 cleanup-data 且不再写 .legacy_sub_cleaned 残留；清理版本标记移入模块目录，数据目录只保留订阅、代理应用设置与必要热修账本/运行状态。
+- 两版同步，改动 cleanup-data.sh、service-ctl.sh、uninstall.sh、service.sh、legacy-clean.sh、webui.sh、webroot/index.html。
 
 ## v5.9.10 热修 patch 29
 
