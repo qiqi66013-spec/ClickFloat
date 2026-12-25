@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":25,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p25.zip","sha256":"59669de41e11322b70cddd7d1d152443240fcc967cb35c060ff09e963ebc9b89","reload":0,"note":"p25修复运行日志没有记录日志：解析内核 core.log 的真实 TCP/UDP 访问记录（来源→域名；规则；节点），清空后只显示新访问，旧记录不回弹；含p24检查更新去卡顿、p23清空修复"},
-  "ebpf": {"base":"5.9.10","patch":25,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p25.zip","sha256":"a45b768eead7825eb4e17e50d864947e17e1f5732f9ed1162943973a2ccf7df4","reload":0,"note":"同步 p25 运行日志访问记录修复"}
+  "normal": {"base":"5.9.10","patch":26,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p26.zip","sha256":"733f224ad190388da5138559dfcaff0a83bffb7d1690af7e741c6b3177959dc6","reload":0,"note":"p26修复切换eBPF版后功能异常：切版清旧热修状态并立即套用最新全量热修（webui/页面/service/build-config/apply-watch/cleanup-data），不再回退旧文件；含p25日志记录、p24检查更新去卡顿、p23清空日志"},
+  "ebpf": {"base":"5.9.10","patch":26,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p26.zip","sha256":"c8268781e2d5b7a8591fb8c467e236675ff615764ac91b1990fc0af16a39c4a5","reload":0,"note":"同步 p26 切版全量热修修复"}
 }
