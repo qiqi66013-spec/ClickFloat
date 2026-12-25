@@ -1,1 +1,1 @@
-{"cleaner":{"version":"2.0","patch":3,"sha256":"10d60191ee0a081ce9fd7e77f44ab1c4ba4320e77ed37ff88a329ac6f0c59fae","url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/cleaner-2.0-p3.zip","note":"p3：首启清除 v1.3 旧缓存 + 折叠头计数微调"}}
+{"cleaner":{"version":"2.0","patch":4,"sha256":"78cf61de516aacb880acb5dc46ed49fca6757b3d645b79105b05dc0e56e043df","url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/cleaner-2.0-p4.zip","note":"p4：全局瘦身加入大件清理（插件/离线缓存、终端 rootfs 缓存、Android/data 缓存、系统扩展日志）"}}
