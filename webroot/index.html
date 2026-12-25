@@ -4619,6 +4619,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     });
     requestHotfixAuto();
     try { runDetachedShell("event-watch-start"); } catch (e) { }
+    try { shell("post-update-cleanup"); } catch (e) { }
     loadLanInfo();
     refreshProxyToggle();
     loadState(true);

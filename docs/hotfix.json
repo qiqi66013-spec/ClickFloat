@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":29,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p29.zip","sha256":"8a4b3a9063493ffc017300cfc419896ee2731a250f5e6c7cbc62710978027cec","reload":0,"note":"p29去掉版本切换按钮并禁用后端切版命令；含p28保存应用规则TUN PATCH修复、p27代理打开关闭开关、p26全量热修"},
-  "ebpf": {"base":"5.9.10","patch":29,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p29.zip","sha256":"570a780d0a3021d1b2d7b386fe6144f92692e6fc9665543d933924714ed69603","reload":0,"note":"p29去掉版本切换按钮并禁用后端切版命令；含p27代理开关"}
+  "normal": {"base":"5.9.10","patch":30,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p30.zip","sha256":"78d82987d1220cba82da02e72a4838a6e7de5f3e8d2ed57c64aa14fcf988e2d7","reload":0,"note":"p30每次热更新/自动更新/安装重装/卸载彻底清理旧模块残留，仅保留订阅和代理应用设置，其余缓存/配置/日志/备份/旧状态全部清空，更新后如首次安装；含p29去掉版本切换"},
+  "ebpf": {"base":"5.9.10","patch":30,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p30.zip","sha256":"5970da50efc340ebef9248dec2227ae21089dc758eced85ff0dadc28e018ce1c","reload":0,"note":"p30每次热更新/安装重装/卸载彻底清理旧残留，仅保留订阅和代理应用设置；含p29去掉版本切换"}
 }
