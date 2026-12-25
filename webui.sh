@@ -1323,9 +1323,9 @@ case "$cmd" in
         fi
         ;;
     request-switch-edition)
-        rm -f "$SWITCH_RESULT_FILE" "$DATA/.switch_edition_pending"
-        : > "$DATA/.switch_edition_pending"
-        echo "ok"
+        rm -f "$DATA/.switch_edition_pending"
+        printf '版本切换功能已移除' > "$SWITCH_RESULT_FILE"
+        echo "版本切换功能已移除"
         ;;
     get-switch-result)
         if [ -s "$SWITCH_RESULT_FILE" ]; then
@@ -1365,37 +1365,8 @@ case "$cmd" in
         exit 0
         ;;
     do-switch-edition)
-        if ! take_update_lock; then
-            printf 'error 已有更新任务在运行，请稍后再试' > "$SWITCH_RESULT_FILE"
-            exit 0
-        fi
-        trap release_update_lock 0
-        ch=$(current_channel)
-        if [ "$ch" = "ebpf" ]; then target=normal; else target=ebpf; fi
-        printf 'checking' > "$SWITCH_RESULT_FILE"
-        latest=$(fetch_latest_ver "$target")
-        if [ -z "$latest" ]; then
-            printf 'error 获取版本失败（网络不可用）' > "$SWITCH_RESULT_FILE"
-            exit 0
-        fi
-        printf 'downloading %s' "$latest" > "$SWITCH_RESULT_FILE"
-        res=$(download_and_install "$target" "$latest")
-        case "$res" in
-            ok*)
-                # 切版发行包不含累计热修；清掉旧 hotfix_state 并立即套用目标渠道最新全量热修包，
-                # 避免旧版 apply-watch/build-config/service 回退后 90 天热修钩子被误判为“已最新”。
-                rm -f "$DATA/hotfix_state" "$DATA/hotfix_result" 2>/dev/null
-                hotfix_run force >/dev/null 2>&1
-                if grep -q '^ok ' "$DATA/hotfix_result" 2>/dev/null; then
-                    printf 'ok %s %s' "$target" "$latest" > "$SWITCH_RESULT_FILE"
-                else
-                    : > "$DATA/.hotfix_pending"
-                    printf 'ok %s %s' "$target" "$latest" > "$SWITCH_RESULT_FILE"
-                    restart_service
-                fi
-                ;;
-            *) printf '%s' "$res" > "$SWITCH_RESULT_FILE" ;;
-        esac
+        rm -f "$DATA/.switch_edition_pending"
+        printf 'error 版本切换功能已移除' > "$SWITCH_RESULT_FILE"
         exit 0
         ;;
     request-diagnose)

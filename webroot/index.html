@@ -1400,7 +1400,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     </div>
   </div>
 
-  <section class="card" id="settingsCard" data-tip="点击打开设置：网络开关、外观、自动更新、IPv6、广告拦截、容差、新装应用策略、版本切换等。">
+  <section class="card" id="settingsCard" data-tip="点击打开设置：网络开关、外观、自动更新、IPv6、广告拦截、容差、新装应用策略、等。">
     <div class="section-head" id="settingsEntry">
       <h2>设置</h2>
       <button id="openSettingsBtn" class="green small" type="button">打开设置</button>
@@ -1515,7 +1515,6 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     <div class="row">
       <button id="airportBtn" class="green" type="button">机场地址</button>
       <button id="channelBtn" class="green" type="button">加入频道</button>
-      <button id="switchEditionBtn" class="green" type="button">切换到 eBPF 版</button>
     </div>
     <div class="row row4">
       <button id="updateBtn" class="green" type="button">版本更新</button>
@@ -1784,7 +1783,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
 
   function setBusy(v) {
     busy = v;
-    ["saveBtn", "refreshBtn", "openSettingsBtn", "switchEditionBtn", "toleranceBtn", "subExportBtn", "subImportBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn", "connBtn", "toolBtn", "connRefreshBtn", "toolExportBtn", "toolImportBtn", "toolDiagBtn"].forEach(function (id) {
+    ["saveBtn", "refreshBtn", "openSettingsBtn", "toleranceBtn", "subExportBtn", "subImportBtn", "restartBtn", "appBtn", "subListBtn", "testBtn", "injectTgBtn", "airportBtn", "saveUaBtn", "netAutoRestart", "hotspotProxy", "tabMain", "tabSettings", "ruleBtn", "ruleSaveBtn", "ruleTestBtn", "nodeSortBtn", "nodeTimeoutBtn", "connBtn", "toolBtn", "connRefreshBtn", "toolExportBtn", "toolImportBtn", "toolDiagBtn"].forEach(function (id) {
       var b = el(id);
       if (b) b.disabled = v;
     });
@@ -2520,14 +2519,6 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       if (b) b.classList.toggle("active", v === p[1]);
     });
   }
-  function syncEditionButton() {
-    var b = el("switchEditionBtn");
-    if (!b) return;
-    var meta = document.querySelector('meta[name="ssq-channel"]');
-    var cur = meta && meta.content === "ebpf" ? "ebpf" : "normal";
-    b.textContent = cur === "ebpf" ? "切换到普通版（mihomo）" : "切换到 eBPF 版（sing-box）";
-    b.setAttribute("data-target", cur === "ebpf" ? "normal" : "ebpf");
-  }
   async function loadFlags() {
     var __epoch = flagsEpoch;
     try {
@@ -2563,7 +2554,6 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       if (ps) ps.checked = flagsState.power_save === "1";
       if (el("toleranceLabel")) el("toleranceLabel").textContent = flagsState.tolerance;
       syncNewAppPolicyButtons();
-      syncEditionButton();
     } catch (e) { }
   }
 
@@ -2593,36 +2583,6 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     } catch (e) { }
   }
 
-  async function switchEditionNow() {
-    if (busy) return;
-    var btn = el("switchEditionBtn");
-    var target = btn ? btn.getAttribute("data-target") : "ebpf";
-    var name = target === "ebpf" ? "eBPF 版（sing-box）" : "普通版（mihomo）";
-    if (!window.confirm("将下载并安装 " + name + "，保留 /data/adb/tgproxy 里的订阅和设置，确定切换？")) return;
-    setBusy(true);
-    showRestartStatus("正在切换版本…", false, false);
-    try {
-      var r = await shell("request-switch-edition");
-      if ((r.out || "").trim() !== "ok") throw new Error((r.out || "").trim() || "请求失败");
-      var done = "";
-      for (var i = 0; i < 160; i++) {
-        await sleep(3000);
-        var s = await shell("get-switch-result");
-        var txt = (s.out || "").trim();
-        if (!txt || txt === "pending" || txt === "checking") continue;
-        if (txt.indexOf("downloading") === 0) { showRestartStatus("正在下载 " + name + "…", false, false); continue; }
-        done = txt;
-        break;
-      }
-      if (done.indexOf("ok") === 0) showRestartStatus("已切换到 " + name + "，正在重启代理…", true, true);
-      else if (done) showRestartStatus("切换失败：" + done.replace(/^error\s*/, ""), false, true);
-      else showRestartStatus("切换超时，请稍后重试", false, true);
-    } catch (e) {
-      showRestartStatus("切换失败：" + (e && e.message ? e.message : e), false, true);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   function openSettingsModal() {
     if (busy) return;
@@ -4591,7 +4551,6 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     if (el("newAppDirectBtn")) el("newAppDirectBtn").addEventListener("click", function () { setNewAppPolicy("direct"); });
     if (el("newAppProxyBtn")) el("newAppProxyBtn").addEventListener("click", function () { setNewAppPolicy("proxy"); });
     if (el("newAppRuleBtn")) el("newAppRuleBtn").addEventListener("click", function () { setNewAppPolicy("rule"); });
-    if (el("switchEditionBtn")) el("switchEditionBtn").addEventListener("click", switchEditionNow);
     if (el("subExportBtn")) el("subExportBtn").addEventListener("click", function () { openToolModal(); exportBackup(); });
     if (el("subImportBtn")) el("subImportBtn").addEventListener("click", function () { openToolModal(); el("toolMsg").textContent = "把导出的配置文本粘贴到上面，再点「导入备份」。"; el("toolBox").focus(); });
     el("updateBtn").addEventListener("click", openUpdatePage);

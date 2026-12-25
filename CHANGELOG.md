@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 29
+
+- 去掉 WebUI 设置里的「切换版本」按钮，普通版 / eBPF 版不再显示或触发版本切换入口。
+- 后端 request-switch-edition / do-switch-edition 已禁用：直接返回“版本切换功能已移除”，不会创建切换标记、下载或覆盖模块；其他更新（热修、自动更新、代理开关）不受影响；普通版保留 p28 的 TUN PATCH 修复。
+- 仅修改 webui.sh 与 webroot/index.html，reload=0，不重启内核。两版同步。
+
 ## v5.9.10 热修 patch 28
 
 - 修复「保存应用规则后断网」：保存/切换应用名单只改 TUN 的 include-package，原来走整份 PUT /configs?force=true 热重载，会把代理组全部重建，「♻️ 自动选择」url-test 组掉回列表第一个节点（当前是不可用的英国-AI），十几秒后健康检查才切回可用节点。
