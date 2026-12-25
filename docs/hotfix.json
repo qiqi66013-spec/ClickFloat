@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":26,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p26.zip","sha256":"733f224ad190388da5138559dfcaff0a83bffb7d1690af7e741c6b3177959dc6","reload":0,"note":"p26修复切换eBPF版后功能异常：切版清旧热修状态并立即套用最新全量热修（webui/页面/service/build-config/apply-watch/cleanup-data），不再回退旧文件；含p25日志记录、p24检查更新去卡顿、p23清空日志"},
-  "ebpf": {"base":"5.9.10","patch":26,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p26.zip","sha256":"c8268781e2d5b7a8591fb8c467e236675ff615764ac91b1990fc0af16a39c4a5","reload":0,"note":"同步 p26 切版全量热修修复"}
+  "normal": {"base":"5.9.10","patch":27,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p27.zip","sha256":"c354e098651957bbe5743e4b60ded62be515d117996132e8aa8dc43fa933c792","reload":0,"note":"p27把重启代理按钮改为打开/关闭代理开关：关闭后内核停止并保持不自动重启，打开即恢复；含p26切版全量热修、p25日志记录、p24检查更新去卡顿"},
+  "ebpf": {"base":"5.9.10","patch":27,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p27.zip","sha256":"207a0be3124e88bd0c03302a5f6313865140c5601196fa1b9ac599a6942e4667","reload":0,"note":"同步 p27 代理打开/关闭开关"}
 }

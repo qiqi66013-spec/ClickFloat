@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 27
+
+- 把「重启代理」按钮改为代理打开/关闭开关：运行中显示「关闭代理」，点击后停止内核并保持停止；已关闭显示「打开代理」，点击后重新启动代理。
+- 新增 proxy-status / start-now / stop-now 命令和持久标记 proxy_enabled；关闭后 service 循环不再自动拉起 mihomo/sing-box，watchdog 也不会误重启，配置保存/应用不会偷偷恢复内核；打开后服务循环自动启动内核。
+- 关闭代理时运行日志记录“代理关闭”，打开后记录内核重启/代理重启；cleanup-data 保留 proxy_enabled，切换版本/重装后保持开关状态。仅改 webui.sh、webroot/index.html、service.sh、cleanup-data.sh，两版同步。
+
 ## v5.9.10 热修 patch 26
 
 - 修复切换到 eBPF 版后功能异常：do-switch-edition 下载发行包会覆盖 webui/build-config/apply-watch/service 等文件，且 cleanup-data 保留 hotfix_state，导致热修误判“已是最新”不再补回，切到 eBPF 后丢失全部累计修复。
