@@ -472,6 +472,43 @@ try_mihomo_reload() {
     return 1
 }
 
+TUN_PATCH_HEAD='{"tun":{"enable":true,"stack":"gvisor","auto-route":true,"auto-detect-interface":true,"dns-hijack":["any:53","tcp://any:53"],"strict-route":true,"include-android-user":[0],"include-package":['
+
+# 只改 TUN 的 include-package：PATCH /configs 只重建 TUN listener，不重建代理组，
+# 不会重置「自动选择」当前节点；整份 PUT /configs 会把 url-test 组重建成列表第一个节点，
+# 若第一个节点不可用会出现十几秒断网。
+tun_patch_body() {
+    if ! grep -q '^tun:' "$CFG" 2>/dev/null; then
+        printf '{"tun":{"enable":false}}'
+        return 0
+    fi
+    pkgs=$(awk '
+        /^tun:/ { intun=1; next }
+        intun && /^[^ ]/ { exit }
+        intun && /^  include-package:/ { inp=1; next }
+        intun && inp && /^    - / {
+            v=substr($0,7)
+            if (v ~ /^[A-Za-z0-9._]+$/) { if (n++) printf ","; printf "\"%s\"", v }
+            next
+        }
+        intun && inp { exit }
+    ' "$CFG" 2>/dev/null)
+    [ -n "$pkgs" ] || return 1
+    printf '%s%s]}}' "$TUN_PATCH_HEAD" "$pkgs"
+}
+try_tun_patch() {
+    [ -s "$CFG" ] || return 1
+    body=$(tun_patch_body) || return 1
+    [ -n "$body" ] || return 1
+    len=${#body}
+    raw=$(printf 'PATCH /configs HTTP/1.0\r\nHost: %s:%s\r\nContent-Type: application/json\r\nContent-Length: %s\r\n\r\n%s' "$API_HOST" "$API_PORT" "$len" "$body" | $NC -w 10 "$API_HOST" "$API_PORT" 2>/dev/null)
+    status=$(printf '%s' "$raw" | tr -d '\r' | sed -n '1p')
+    case "$status" in
+        *" 200"*|*" 201"*|*" 204"*) return 0 ;;
+    esac
+    return 1
+}
+
 # 立即热应用：重建配置并让 mihomo 原地重载（TUN 按新名单重建，约 0.3 秒）。
 # 成功则清掉待处理标记；失败（比如内核没在运行）才交给后台 watcher 重启兜底。
 apply_config_now() {
@@ -1831,7 +1868,12 @@ case "$cmd" in
             cat "$APP_PROXY_FILE" 2>/dev/null
             cat "$RULE_APPS_FILE" 2>/dev/null
         } | awk 'NF && !seen[$0]++' > "$APPS_FILE"
-        apply_config_now
+        if [ -s "$SUBURL_FILE" ] && rebuild && try_tun_patch; then
+            rm -f "$DATA/.restart_pending" "$DATA/.apply_pending"
+            evt_log "配置应用" "应用名单已生效（仅重建 TUN，未重载节点）"
+        else
+            apply_config_now
+        fi
         echo ok
         ;;
     save-app-modes)
@@ -1868,12 +1910,15 @@ case "$cmd" in
             if [ -w "$cg" ]; then echo $$ > "$cg" 2> /dev/null; fi
         done
         echo -1000 > "/proc/$$/oom_score_adj" 2> /dev/null
-        if [ -s "$SUBURL_FILE" ] && rebuild && try_mihomo_reload; then
+        if [ -s "$SUBURL_FILE" ] && rebuild && try_tun_patch; then
+            rm -f "$DATA/.restart_pending" "$DATA/.apply_pending"
+            evt_log "配置应用" "应用名单已保存，TUN 名单已即时更新"
+        elif [ -s "$SUBURL_FILE" ] && try_mihomo_reload; then
             rm -f "$DATA/.restart_pending" "$DATA/.apply_pending"
             evt_log "配置应用" "应用名单已保存，后台热重载生效"
         else
             : > "$DATA/.apply_pending"
-            evt_log "配置应用" "应用名单已保存，后台热重载失败，已交给后台重试"
+            evt_log "配置应用" "应用名单已保存，TUN 更新失败，已交给后台重试"
         fi
         ;;
     get-apps)
@@ -1895,7 +1940,12 @@ case "$cmd" in
             done < "$f"
             mv -f "$tmp" "$f"
         done
-        apply_config_now
+        if [ -s "$SUBURL_FILE" ] && rebuild && try_tun_patch; then
+            rm -f "$DATA/.restart_pending" "$DATA/.apply_pending"
+            evt_log "配置应用" "应用已移除并更新 TUN 名单（未重载节点）"
+        else
+            apply_config_now
+        fi
         echo ok
         ;;
     set-apps)

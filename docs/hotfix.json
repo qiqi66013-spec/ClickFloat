@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":27,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p27.zip","sha256":"c354e098651957bbe5743e4b60ded62be515d117996132e8aa8dc43fa933c792","reload":0,"note":"p27把重启代理按钮改为打开/关闭代理开关：关闭后内核停止并保持不自动重启，打开即恢复；含p26切版全量热修、p25日志记录、p24检查更新去卡顿"},
+  "normal": {"base":"5.9.10","patch":28,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p28.zip","sha256":"6f96e33f2119bf4076a446cd41807616864a595d0b7acc41fc9a8b54b676da56","reload":0,"note":"p28保存应用规则不再整份热重载：改用 PATCH /configs 只更新 tun.include-package（只重建 TUN，不重置自动选择节点），修复保存应用规则后断网十几秒；eBPF版沿用原逻辑；含p27代理开关、p26切版全量热修"},
   "ebpf": {"base":"5.9.10","patch":27,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p27.zip","sha256":"207a0be3124e88bd0c03302a5f6313865140c5601196fa1b9ac599a6942e4667","reload":0,"note":"同步 p27 代理打开/关闭开关"}
 }

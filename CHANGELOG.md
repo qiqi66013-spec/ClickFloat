@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 28
+
+- 修复「保存应用规则后断网」：保存/切换应用名单只改 TUN 的 include-package，原来走整份 PUT /configs?force=true 热重载，会把代理组全部重建，「♻️ 自动选择」url-test 组掉回列表第一个节点（当前是不可用的英国-AI），十几秒后健康检查才切回可用节点。
+- 改为：保存应用名单（set-app-modes / save-app-modes / remove-app-now）重建 config 后先用 PATCH /configs 只更新 tun（include-package），只重建 TUN listener，不重建代理组、不重置当前节点选择；PATCH 失败才回退原来的整份热重载 / 后台重试。
+- 仅修改 webui.sh（普通版，mihomo 内核）；eBPF 版（sing-box）无此 API，沿用原逻辑不改，热修补丁只发普通版 p28。
+
 ## v5.9.10 热修 patch 27
 
 - 把「重启代理」按钮改为代理打开/关闭开关：运行中显示「关闭代理」，点击后停止内核并保持停止；已关闭显示「打开代理」，点击后重新启动代理。
