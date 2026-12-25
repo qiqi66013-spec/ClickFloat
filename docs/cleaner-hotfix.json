@@ -1,1 +1,1 @@
-{"cleaner":{"version":"2.0","patch":5,"sha256":"655f23c05eff75e7050fb379fdaa4d51428bc8f5b4b8cef570ce894ca019d72d","url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/cleaner-2.0-p5.zip","note":"p5：全盘检测（内核/系统日志、KernelSU 日志、ramdump、/data/local/tmp、共享存储垃圾文件、旧模块数据手动检测）"}}
+{"cleaner":{"version":"2.0","patch":6,"sha256":"d3c0bcfbe45d1bff5b49582a4767d6e2be1a67c3bafc8544df37fad88d4af555","url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/cleaner-2.0-p6.zip","note":"p6：补齐 OTA 包 / gsi-ota / MT2 回收站、已停用应用数据(手动)、pm trim-caches；修复 p5 任务输出临时文件名 $$ 被吞"}}
