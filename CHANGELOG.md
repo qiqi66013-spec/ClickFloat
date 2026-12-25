@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 31
+
+- 修复点开「运行日志」卡顿：get-events 不再对 core.log 做多轮全量 tail/grep/awk，改为仅取最近日志切片并单趟 awk 解析；状态读取减少子进程。
+- 前端打开日志弹窗立即显示加载态，再延迟执行 get-events；日志列表改用 DocumentFragment 一次插入并最多显示最近 400 条，关闭弹窗会丢弃过期读取结果。
+- 仅修改 webui.sh 与 webroot/index.html，reload=0，两版同步，包含累计热修脚本全量覆盖。
+
 ## v5.9.10 热修 patch 30
 
 - 每次热更新 / 自动更新 / 安装重装 / 卸载都彻底清理旧模块残留，模块文件与运行状态恢复首次安装般干净；只保留订阅配置和“代理应用”设置（订阅地址/列表/名称/UA，tun_apps、app_proxy、app_direct、rule_apps），其他旧设置、配置、缓存、日志、备份、临时文件、旧锁/pid/状态全部清除。

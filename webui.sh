@@ -1453,9 +1453,13 @@ case "$cmd" in
         else
             printf '@STATUS|内核状态|未运行\n'
         fi
-        em_ch=$(current_channel 2>/dev/null)
-        em_ver=$(current_version 2>/dev/null)
-        if [ "$em_ch" = "ebpf" ]; then em_chname="eBPF 版（sing-box）"; else em_chname="普通版（mihomo）"; fi
+        em_ver=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1 | tr -d '\r')
+        em_chname="普通版（mihomo）"
+        em_ch_name=$(sed -n 's/^name=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)
+        case "$em_ch_name" in
+            *eBPF*) em_chname="eBPF 版（sing-box）" ;;
+            *) if [ -x "$MODDIR/bin/sing-box" ] && [ ! -x "$MODDIR/bin/mihomo" ]; then em_chname="eBPF 版（sing-box）"; fi ;;
+        esac
         printf '@STATUS|当前版本|%s · %s\n' "${em_ver:-未知}" "$em_chname"
         em_hs=$(cat "$DATA/hotfix_state" 2>/dev/null | tr -d '\r\n')
         if [ -n "$em_hs" ]; then
@@ -1485,104 +1489,129 @@ case "$cmd" in
             }' 2>/dev/null
         fi
         if [ -f "$DATA/core.log" ]; then
-            tail -n "+$((base_core + 1))" "$DATA/core.log" 2>/dev/null | grep -av '^time=' 2>/dev/null | tail -n 120 | awk '
-            BEGIN {
-                m["Jan"]="01"; m["Feb"]="02"; m["Mar"]="03"; m["Apr"]="04"; m["May"]="05"; m["Jun"]="06";
-                m["Jul"]="07"; m["Aug"]="08"; m["Sep"]="09"; m["Oct"]="10"; m["Nov"]="11"; m["Dec"]="12";
-            }
-            /^\[/ {
-                line=$0; sub(/^\[/,"",line);
-                ci=index(line, "]");
-                if (ci > 0) { ts=substr(line,1,ci-1); msg=substr(line,ci+1); sub(/^ /,"",msg); } else { ts=""; msg=line; }
-                outts="时间未知";
-                if (ts != "") {
-                    n=split(ts, a, /[ ]+/);
-                    ym=a[6]; mm=m[a[2]]; dd=a[3]; tt=a[4];
-                    if (ym != "" && mm != "" && dd != "" && tt != "") {
-                        if (length(dd)==1) dd="0" dd;
-                        outts=ym "-" mm "-" dd " " tt;
-                    }
-                }
-                typ=""; det="";
-                if (msg ~ /^watchdog: service-missing \(1\/2\)/) { typ="服务守护"; det="后台服务未运行（第 1 次检查）"; }
-                else if (msg ~ /^watchdog: service-missing \(2\/2\)/) { typ="服务守护"; det="后台服务未运行（第 2 次检查），即将重启服务"; }
-                else if (msg ~ /^watchdog: restart service/) { typ="服务守护"; det="后台服务缺失，已自动重启服务"; }
-                else if (msg ~ /^watchdog: pruned uninstalled/) { typ="应用清理"; det="已从代理名单移除已卸载应用"; }
-                else if (msg ~ /^phone-protect: cleaned/) { typ="电话保护"; det="已从代理名单移除电话/短信应用"; }
-                else if (msg ~ /^network changed:/) { det=msg; sub(/^network changed: /,"",det); sub(/, restart core.*$/,"",det); typ="网络切换"; det="默认网络切换：" det "，已自动重启内核"; }
-                else if (msg ~ /^(node check failed twice|health check failed twice)/) { typ="节点检测"; det="连续两次检测无法联网，已自动重启内核"; }
-                else if (msg ~ /^(node check failed|health check failed), restart skipped/) { typ="节点检测"; det="节点检测失败，当前处于冷却中，暂不重启"; }
-                else if (msg ~ /^build config failed/) { typ="配置生成"; det="配置生成失败"; }
-                else if (msg ~ /^missing .* binary/) { typ="内核文件"; det="缺少内核文件：" msg; }
-                else if (msg ~ /^hotfix: core still in app cgroup/) { typ="热修更新"; det="内核仍在应用分组，已请求重启服务"; }
-                else if (msg ~ /^config error/) { typ="配置生成"; det="配置校验失败"; }
-                else if (msg ~ /^no subscription url/) { typ="代理关闭"; det="当前没有订阅地址，未启动内核"; }
-                if (typ != "") printf "%s|%s|%s\n", outts, typ, det;
-            }' 2>/dev/null
-            {
-                tail -n "+$((base_core + 1))" "$DATA/core.log" 2>/dev/null | grep -aF 'level=error' 2>/dev/null | tail -n 60
-                tail -n "+$((base_core + 1))" "$DATA/core.log" 2>/dev/null | grep -aF 'sub pull error' 2>/dev/null | tail -n 20
-                tail -n "+$((base_core + 1))" "$DATA/core.log" 2>/dev/null | grep -aF 'initial proxy provider sub error' 2>/dev/null | tail -n 20
-                tail -n "+$((base_core + 1))" "$DATA/core.log" 2>/dev/null | grep -aF 'Start initial configuration in progress' 2>/dev/null | tail -n 25
-            } | awk '
-            /^time="/ {
-                if (seen[$0]++) next;
-                ts=substr($0, 7, 19); gsub(/T/, " ", ts);
-                msg="";
-                if (match($0, /msg="[^"]*"/)) msg=substr($0, RSTART+5, RLENGTH-6);
-                if ($0 ~ /sub pull error|initial proxy provider sub error|proxy provider.*error/) { printf "%s|订阅异常|订阅拉取或节点加载失败\n", ts; next; }
-                if (index($0, "level=error") > 0) {
-                    det=msg;
-                    if (det ~ /^fswatch: watcher removed/) det="系统应用监听已移除（不影响代理）";
-                    else if (det ~ /dial .*error:/ || det ~ /error: dial/) det="节点连接失败：" det;
-                    else if (det == "") det="内核错误";
-                    else det="内核异常：" det;
-                    printf "%s|异常|%s\n", ts, det;
-                    next;
-                }
-                if (msg == "Start initial configuration in progress") { printf "%s|配置加载|内核开始加载配置（配置重建或热重载）\n", ts; next; }
-            }' 2>/dev/null
-            tail -n "+$((base_core + 1))" "$DATA/core.log" 2>/dev/null | grep -aE 'msg="\[(TCP|UDP)\]' 2>/dev/null | tail -n 60 | awk '
-            {
-                ts=substr($0, 7, 19); gsub(/T/, " ", ts);
-                msg="";
-                if (match($0, /msg="[^"]*"/)) msg=substr($0, RSTART+5, RLENGTH-6);
-                proto=""; body=msg;
-                if (body ~ /^\[TCP\] /) { proto="TCP"; body=substr(body, 7); }
-                else if (body ~ /^\[UDP\] /) { proto="UDP"; body=substr(body, 7); }
-                else next;
-                detail=body;
-                if (index(body, " --> ") > 0) {
-                    li=index(body, " --> ");
-                    src=substr(body, 1, li-1);
-                    rest=substr(body, li+5);
-                    rule=""; node=""; dst=rest;
-                    if (index(rest, " match ") > 0) {
-                        mi=index(rest, " match ");
-                        dst=substr(rest, 1, mi-1);
-                        rr=substr(rest, mi+7);
-                        if (index(rr, " using ") > 0) {
-                            ui=index(rr, " using ");
-                            rule=substr(rr, 1, ui-1);
-                            node=substr(rr, ui+7);
-                        } else rule=rr;
-                    } else if (index(rest, " using ") > 0) {
-                        ui=index(rest, " using ");
-                        dst=substr(rest, 1, ui-1);
-                        node=substr(rest, ui+7);
-                    }
-                    detail=src " → " dst;
-                    if (rule != "") detail=detail "；规则 " rule;
-                    if (node != "") detail=detail "；节点 " node;
-                }
-                printf "%s|连接记录|%s %s\n", ts, proto, detail;
-            }' 2>/dev/null
-            tail -n "+$((base_core + 1))" "$DATA/core.log" 2>/dev/null | grep -aE '^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:]+.*(inbound/|outbound/)' 2>/dev/null | tail -n 30 | awk '
-            {
-                ts=substr($0, 1, 19);
-                msg=substr($0, 21);
-                printf "%s|连接记录|%s\n", ts, msg;
-            }' 2>/dev/null
+            em_take=4000
+            if [ "$base_core" -gt 0 ]; then
+                em_total=$(wc -l < "$DATA/core.log" 2>/dev/null | tr -dc '0-9')
+                [ -n "$em_total" ] || em_total=0
+                em_take=$((em_total - base_core))
+                if [ "$em_take" -lt 0 ]; then em_take=$em_total; fi
+                if [ "$em_take" -gt 4000 ]; then em_take=4000; fi
+            fi
+            if [ "$em_take" -gt 0 ]; then
+                tail -n "$em_take" "$DATA/core.log" 2>/dev/null | awk '
+function emit_json(line,   ts,msg,det) {
+  if (seen_json[line]++) return;
+  ts=substr(line,7,19); gsub(/T/," ",ts);
+  msg="";
+  if (match(line, /msg="[^"]*"/)) msg=substr(line,RSTART+5,RLENGTH-6);
+  if (line ~ /sub pull error|initial proxy provider sub error|proxy provider.*error/) {
+    printf "%s|订阅异常|订阅拉取或节点加载失败\n", ts; return;
+  }
+  if (index(line,"level=error") > 0) {
+    det=msg;
+    if (det ~ /^fswatch: watcher removed/) det="系统应用监听已移除（不影响代理）";
+    else if (det ~ /dial .*error:/ || det ~ /error: dial/) det="节点连接失败：" det;
+    else if (det == "") det="内核错误";
+    else det="内核异常：" det;
+    printf "%s|异常|%s\n", ts, det; return;
+  }
+  if (msg == "Start initial configuration in progress") {
+    printf "%s|配置加载|内核开始加载配置（配置重建或热重载）\n", ts; return;
+  }
+}
+function emit_conn(line,   ts,msg,proto,body,detail,li,src,rest,rule,node,dst,mi,rr,ui) {
+  ts=substr(line,7,19); gsub(/T/," ",ts);
+  msg="";
+  if (match(line, /msg="[^"]*"/)) msg=substr(line,RSTART+5,RLENGTH-6);
+  proto=""; body=msg;
+  if (body ~ /^\[TCP\] /) { proto="TCP"; body=substr(body,7); }
+  else if (body ~ /^\[UDP\] /) { proto="UDP"; body=substr(body,7); }
+  else return;
+  detail=body;
+  if (index(body," --> ") > 0) {
+    li=index(body," --> ");
+    src=substr(body,1,li-1);
+    rest=substr(body,li+5);
+    rule=""; node=""; dst=rest;
+    if (index(rest," match ") > 0) {
+      mi=index(rest," match ");
+      dst=substr(rest,1,mi-1);
+      rr=substr(rest,mi+7);
+      if (index(rr," using ") > 0) {
+        ui=index(rr," using ");
+        rule=substr(rr,1,ui-1);
+        node=substr(rr,ui+7);
+      } else rule=rr;
+    } else if (index(rest," using ") > 0) {
+      ui=index(rest," using ");
+      dst=substr(rest,1,ui-1);
+      node=substr(rest,ui+7);
+    }
+    detail=src " → " dst;
+    if (rule != "") detail=detail "；规则 " rule;
+    if (node != "") detail=detail "；节点 " node;
+  }
+  printf "%s|连接记录|%s %s\n", ts, proto, detail;
+}
+function emit_svc(line,   ts,msg,outts,n,a,ym,mm,dd,tt,typ,det,ci,raw) {
+  if (line !~ /^\[/) return;
+  raw=line; sub(/^\[/,"",raw);
+  ci=index(raw,"]");
+  if (ci > 0) { ts=substr(raw,1,ci-1); msg=substr(raw,ci+1); sub(/^ /,"",msg); } else { ts=""; msg=raw; }
+  outts="时间未知";
+  if (ts != "") {
+    n=split(ts,a,/[ ]+/);
+    ym=a[6]; mm=mon[a[2]]; dd=a[3]; tt=a[4];
+    if (ym != "" && mm != "" && dd != "" && tt != "") {
+      if (length(dd)==1) dd="0" dd;
+      outts=ym "-" mm "-" dd " " tt;
+    }
+  }
+  typ=""; det="";
+  if (msg ~ /^watchdog: service-missing \(1\/2\)/) { typ="服务守护"; det="后台服务未运行（第 1 次检查）"; }
+  else if (msg ~ /^watchdog: service-missing \(2\/2\)/) { typ="服务守护"; det="后台服务未运行（第 2 次检查），即将重启服务"; }
+  else if (msg ~ /^watchdog: restart service/) { typ="服务守护"; det="后台服务缺失，已自动重启服务"; }
+  else if (msg ~ /^watchdog: pruned uninstalled/) { typ="应用清理"; det="已从代理名单移除已卸载应用"; }
+  else if (msg ~ /^phone-protect: cleaned/) { typ="电话保护"; det="已从代理名单移除电话/短信应用"; }
+  else if (msg ~ /^network changed:/) { det=msg; sub(/^network changed: /,"",det); sub(/, restart core.*$/,"",det); typ="网络切换"; det="默认网络切换：" det "，已自动重启内核"; }
+  else if (msg ~ /^(node check failed twice|health check failed twice)/) { typ="节点检测"; det="连续两次检测无法联网，已自动重启内核"; }
+  else if (msg ~ /^(node check failed|health check failed), restart skipped/) { typ="节点检测"; det="节点检测失败，当前处于冷却中，暂不重启"; }
+  else if (msg ~ /^build config failed/) { typ="配置生成"; det="配置生成失败"; }
+  else if (msg ~ /^missing .* binary/) { typ="内核文件"; det="缺少内核文件：" msg; }
+  else if (msg ~ /^hotfix: core still in app cgroup/) { typ="热修更新"; det="内核仍在应用分组，已请求重启服务"; }
+  else if (msg ~ /^config error/) { typ="配置生成"; det="配置校验失败"; }
+  else if (msg ~ /^no subscription url/) { typ="代理关闭"; det="当前没有订阅地址，未启动内核"; }
+  if (typ != "") printf "%s|%s|%s\n", outts, typ, det;
+}
+BEGIN {
+  mon["Jan"]="01"; mon["Feb"]="02"; mon["Mar"]="03"; mon["Apr"]="04"; mon["May"]="05"; mon["Jun"]="06";
+  mon["Jul"]="07"; mon["Aug"]="08"; mon["Sep"]="09"; mon["Oct"]="10"; mon["Nov"]="11"; mon["Dec"]="12";
+}
+{
+  line=$0;
+  if (line ~ /^time="/) {
+    if (line ~ /msg="\[(TCP|UDP)\]/) { nc++; conns[nc]=line; }
+    if (index(line,"level=error") > 0) { ne++; errs[ne]=line; }
+    if (index(line,"sub pull error") > 0) { ns++; subs[ns]=line; }
+    if (index(line,"initial proxy provider sub error") > 0) { ni++; inits[ni]=line; }
+    if (index(line,"Start initial configuration in progress") > 0) { nt++; starts[nt]=line; }
+  } else if (line ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:]+.*(inbound\/|outbound\/)/) {
+    nb++; sbs[nb]=line;
+  } else {
+    nsvc++; svcs[nsvc]=line;
+  }
+}
+END {
+  st=nsvc-120+1; if (st<1) st=1; for (i=st;i<=nsvc;i++) emit_svc(svcs[i]);
+  st=ne-60+1; if (st<1) st=1; for (i=st;i<=ne;i++) emit_json(errs[i]);
+  st=ns-20+1; if (st<1) st=1; for (i=st;i<=ns;i++) emit_json(subs[i]);
+  st=ni-20+1; if (st<1) st=1; for (i=st;i<=ni;i++) emit_json(inits[i]);
+  st=nt-25+1; if (st<1) st=1; for (i=st;i<=nt;i++) emit_json(starts[i]);
+  st=nc-60+1; if (st<1) st=1; for (i=st;i<=nc;i++) emit_conn(conns[i]);
+  st=nb-30+1; if (st<1) st=1; for (i=st;i<=nb;i++) printf "%s|连接记录|%s\n", substr(sbs[i],1,19), substr(sbs[i],21);
+}
+                ' 2>/dev/null
+            fi
         fi
         ;;
     clear-events)

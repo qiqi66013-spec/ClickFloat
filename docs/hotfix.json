@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":30,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p30.zip","sha256":"6533dd6dcbbdc94e0a760ed19fc7bac9dad86c5c36b3659d6ddb9a1862da0fea","reload":0,"note":"p30每次热更新/自动更新/安装重装/卸载彻底清理旧模块残留，仅保留订阅和代理应用设置，其余缓存/配置/日志/备份/旧状态全部清空，更新后如首次安装；含p29去掉版本切换"},
-  "ebpf": {"base":"5.9.10","patch":30,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p30.zip","sha256":"1aaa7624675e3989a6cf7605379b64f5265e307d133462933c665055ac261421","reload":0,"note":"p30每次热更新/安装重装/卸载彻底清理旧残留，仅保留订阅和代理应用设置；含p29去掉版本切换"}
+  "normal": {"base":"5.9.10","patch":31,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p31.zip","sha256":"f8bcad1e278d36985e4d32b36af43634ea992baad191a769a163beab6fe3265b","reload":0,"note":"p31修复点开运行日志卡顿：单趟解析最近日志+前端延迟加载/分片渲染/最多400条；含p30清理修复与p29去版本切换"},
+  "ebpf": {"base":"5.9.10","patch":31,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p31.zip","sha256":"f3d4be747c5a9c4cec6d115cf815e12fc287943063f3e9fb2f5ade5b02443f40","reload":0,"note":"p31修复点开运行日志卡顿：单趟解析最近日志+前端延迟加载/分片渲染；两版同步"}
 }

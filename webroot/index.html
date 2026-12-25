@@ -2089,8 +2089,11 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       if (bu) return -1;
       return at < bt ? 1 : (at > bt ? -1 : 0);
     });
+    var totalEntries = entries.length;
+    var displayLimit = 400;
+    var displayEntries = totalEntries > displayLimit ? entries.slice(0, displayLimit) : entries;
     if (box) {
-      statuses.push({ label: "记录条数", value: "共 " + entries.length + " 条" });
+      statuses.push({ label: "记录条数", value: totalEntries > displayLimit ? ("共 " + totalEntries + " 条（显示最近 " + displayLimit + " 条）") : ("共 " + totalEntries + " 条") });
       for (var si = 0; si < statuses.length; si++) {
         var sc = document.createElement("div");
         sc.className = "log-stat";
@@ -2102,8 +2105,9 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
         box.appendChild(sc);
       }
     }
-    for (var ei = 0; ei < entries.length; ei++) {
-      var en = entries[ei];
+    var frag = document.createDocumentFragment();
+    for (var ei = 0; ei < displayEntries.length; ei++) {
+      var en = displayEntries[ei];
       var item = document.createElement("div");
       item.className = "log-item";
       var tm = document.createElement("span");
@@ -2116,20 +2120,28 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       dt.className = "log-detail";
       dt.textContent = en.detail;
       item.appendChild(tm); item.appendChild(tg); item.appendChild(dt);
-      list.appendChild(item);
+      frag.appendChild(item);
     }
-    if (!entries.length) {
+    list.appendChild(frag);
+    if (!totalEntries) {
       var empty = document.createElement("div");
       empty.className = "empty-row";
       empty.textContent = "暂无日志记录；代理关闭、重启、断网、内核/热修/配置变化，以及新的代理访问都会自动记录。";
       list.appendChild(empty);
     }
   }
+  var logReqSeq = 0;
   async function loadEventLog() {
+    var modal = el("logModal");
+    if (modal && modal.classList.contains("hidden")) return;
+    var seq = ++logReqSeq;
     try {
       var r = await shell("get-events");
+      if (seq !== logReqSeq) return;
+      if (modal && modal.classList.contains("hidden")) return;
       renderEventLog(r.out || "");
     } catch (e) {
+      if (seq !== logReqSeq) return;
       var list = el("logList");
       if (list) {
         while (list.firstChild) list.removeChild(list.firstChild);
@@ -2151,9 +2163,9 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       d.textContent = "正在读取日志…";
       list.appendChild(d);
     }
-    loadEventLog();
+    window.setTimeout(function () { loadEventLog(); }, 30);
   }
-  function closeLogModal() { el("logModal").classList.add("hidden"); }
+  function closeLogModal() { logReqSeq++; el("logModal").classList.add("hidden"); }
   async function clearEventLog() {
     try { await shell("clear-events"); } catch (e) { }
     loadEventLog();
