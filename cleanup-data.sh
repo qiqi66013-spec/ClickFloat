@@ -1,7 +1,7 @@
 #!/system/bin/sh
-# SSQ：彻底清理旧模块残留，只保留订阅与“代理应用”设置，其余全部清除
-# install 模式（customize/download_and_install/重装）：只保留订阅+代理应用设置，其余数据全部清空
-# --update 模式（热更新/页面补清理）：额外保留热修账本与运行 pid/锁，清空其余旧数据并重启服务
+# SSQ：彻底清理旧模块残留，只保留订阅、代理应用与规则设置，其余全部清除
+# install 模式（customize/download_and_install/重装）：只保留订阅+代理应用+规则设置，其余数据全部清空
+# --update 模式（热更新/页面补清理）：额外保留热修账本与运行 pid/锁，清空其余旧数据并重启服务（订阅、代理应用、规则设置都保留）
 export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
@@ -15,7 +15,7 @@ if grep -q '^name=.*eBPF' "$MODDIR/module.prop" 2>/dev/null; then CH=ebpf; fi
 if [ -d "$MODDIR" ]; then
 cat > "$MODDIR/uninstall.sh" <<'UNINSTALL_EOF'
 #!/system/bin/sh
-# 卸载：彻底停止本模块进程，只保留订阅与代理应用设置，其余数据/残留全部删除
+# 卸载：彻底停止本模块进程，只保留订阅、代理应用与规则设置，其余数据/残留全部删除
 export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
 MODDIR=${TGPROXY_MODDIR:-${0%/*}}
 [ -d "$MODDIR" ] || MODDIR=/data/adb/modules/tgproxy
@@ -36,7 +36,7 @@ if [ -x /data/adb/ksu/bin/busybox ]; then
     /data/adb/ksu/bin/busybox pgrep -f "/tgproxy/webui.sh" 2>/dev/null | while IFS= read -r pid; do [ -n "$pid" ] && kill -9 "$pid" 2>/dev/null; done
 fi
 if [ -d "$DATA" ]; then
-    KEEP=" sub_url.txt sub_list.txt sub_names.txt sub_ua.txt tun_apps.txt app_proxy.txt app_direct.txt rule_apps.txt "
+    KEEP=" sub_url.txt sub_list.txt sub_names.txt sub_ua.txt tun_apps.txt app_proxy.txt app_direct.txt rule_apps.txt rule_direct.txt rule_proxy.txt rule_reject.txt rule_cn_direct dns_safe "
     for entry in "$DATA"/* "$DATA"/.[!.]* "$DATA"/..?*; do
         [ -e "$entry" ] || [ -L "$entry" ] || continue
         name=${entry##*/}
@@ -82,7 +82,7 @@ fi
 
 # 2) 数据目录彻底清理：只保留订阅和代理应用设置
 if [ -d "$DATA" ]; then
-    SETTINGS=" sub_url.txt sub_list.txt sub_names.txt sub_ua.txt tun_apps.txt app_proxy.txt app_direct.txt rule_apps.txt "
+    SETTINGS=" sub_url.txt sub_list.txt sub_names.txt sub_ua.txt tun_apps.txt app_proxy.txt app_direct.txt rule_apps.txt rule_direct.txt rule_proxy.txt rule_reject.txt rule_cn_direct dns_safe "
     if [ "$MODE" = "update" ]; then
         KEEP="$SETTINGS mihomo.pid sing-box.pid apply-watch.pid service.lock .event_watch.pid .update.lock .hotfix.lock hotfix_state hotfix_result hotfix_last "
     else
@@ -97,5 +97,5 @@ if [ -d "$DATA" ]; then
     rm -f "$DATA/all_apps.txt" "$DATA/sub_url.prev" "$DATA/switch_result.txt" 2>/dev/null
 fi
 [ -d "$DATA" ] || mkdir -p "$DATA" 2>/dev/null
-[ -d "$MODDIR" ] && printf '30' > "$MODDIR/.cleanup_rev" 2>/dev/null
+[ -d "$MODDIR" ] && printf '31' > "$MODDIR/.cleanup_rev" 2>/dev/null
 exit 0

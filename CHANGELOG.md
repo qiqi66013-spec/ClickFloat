@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 33
+
+- 清理白名单加入规则设置：rule_direct.txt、rule_proxy.txt、rule_reject.txt、rule_cn_direct、dns_safe 与已有订阅／代理应用设置一起保留；热更新、热修、重装、卸载都不再清掉「规则设置」里保存的自定义直连／代理／拒绝域名与两个开关。
+- cleanup-data.sh 的安装／卸载保留列表同步更新，.cleanup_rev 升到 31（webui.sh post-update-cleanup 按 31 判断），两版同步。
+- 仅修改 cleanup-data.sh 与 webui.sh，reload=0，不重启内核；热修包为累计脚本全量覆盖。
+
 ## v5.9.10 热修 patch 32
 
 - 修复「规则设置」输入域名后点「保存并应用」卡顿：后端 set-rules / set-rule-switch 写完规则文件立刻返回，重建配置 + 内核热重载交给后台 apply-rules-async（与「代理应用」保存同一模式），前端不再同步等 rebuild + reload。

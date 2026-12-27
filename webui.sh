@@ -2101,7 +2101,7 @@ END {
         ;;
     post-update-cleanup)
         rev=$(cat "$MODDIR/.cleanup_rev" 2>/dev/null | tr -d '\r\n')
-        if [ "$rev" != "30" ]; then
+        if [ "$rev" != "31" ]; then
             TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/cleanup-data.sh" --update >/dev/null 2>&1
             restart_service
         fi
