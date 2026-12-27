@@ -1,3 +1,10 @@
+## v5.9.10 热修 patch 32
+
+- 修复「规则设置」输入域名后点「保存并应用」卡顿：后端 set-rules / set-rule-switch 写完规则文件立刻返回，重建配置 + 内核热重载交给后台 apply-rules-async（与「代理应用」保存同一模式），前端不再同步等 rebuild + reload。
+- 规则写入 rule_write_list 改为整文件 tr+awk 一趟规范化与校验（去空白、去 +./*./ 前缀与尾部点、非法字符仍报 invalid 且整体不落盘），不再逐行 fork tr/sed，规则多时也快。
+- 前端保存/开关后先显示「正在应用…」，再轮询 rules-apply-result：成功显示「已生效」，失败提示后台重试中。
+- 仅修改 webui.sh 与 webroot/index.html，reload=0，不重启内核；两版同步，热修包为累计脚本全量覆盖。
+
 ## v5.9.10 热修 patch 31
 
 - 修复点开「运行日志」卡顿：get-events 不再对 core.log 做多轮全量 tail/grep/awk，改为仅取最近日志切片并单趟 awk 解析；状态读取减少子进程。

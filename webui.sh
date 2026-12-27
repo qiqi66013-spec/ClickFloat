@@ -439,22 +439,25 @@ rule_encode_file() {
     return 1
 }
 
+# p32：整文件 tr+awk 一趟规范化与校验（等价原逐行 sed 逻辑，去掉逐行 fork tr/sed）
 rule_write_list() {
     out="$1"; b64="$2"; tmp="$DATA/.rule.$$"; raw="$DATA/.rule.raw.$$"
     : > "$tmp"
     if [ -n "$b64" ]; then
         decode_b64 "$b64" > "$raw" 2>/dev/null || { rm -f "$tmp" "$raw"; return 1; }
         printf '\n' >> "$raw"
-        while IFS= read -r line; do
-            line=$(printf '%s' "$line" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-            [ -n "$line" ] || continue
-            line=$(printf '%s' "$line" | sed 's/^+\.//;s/^\*\.//;s/^\.//;s/\.$//')
-            rule_valid "$line" || { rm -f "$tmp" "$raw"; return 1; }
-            printf '%s\n' "$line" >> "$tmp"
-        done < "$raw"
+        tr -d '\r' < "$raw" | awk '
+            {
+                line = $0
+                sub(/^[ \t]+/, "", line); sub(/[ \t]+$/, "", line)
+                if (line == "") next
+                sub(/^\+\./, "", line); sub(/^\*\./, "", line); sub(/^\./, "", line); sub(/\.$/, "", line)
+                if (line == "" || line ~ /[^A-Za-z0-9._:\/-]/) exit 1
+                print line
+            }' > "$tmp" || { rm -f "$tmp" "$raw"; return 1; }
     fi
     rm -f "$raw"
-    mv -f "$tmp" "$out" || { rm -f "$tmp" "$raw"; return 1; }
+    mv -f "$tmp" "$out" 2>/dev/null || { rm -f "$tmp"; return 1; }
     return 0
 }
 
@@ -1821,8 +1824,16 @@ END {
             dns) printf '%s' "$v" > "$DATA/dns_safe" ;;
             *) echo "bad switch"; exit 1 ;;
         esac
-        apply_config_now
+        evt_log "配置应用" "规则开关已保存，正在后台应用"
+        rm -f "$DATA/.rules_apply_result" 2>/dev/null
         echo ok
+        if [ -s "$SUBURL_FILE" ]; then
+            if command -v setsid >/dev/null 2>&1; then
+                TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" setsid sh "$MODDIR/webui.sh" apply-rules-async < /dev/null > /dev/null 2>&1 &
+            else
+                ( TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" apply-rules-async < /dev/null > /dev/null 2>&1 & )
+            fi
+        fi
         ;;
     set-rules)
         cn=${2:-0}; d=${3:-}; p=${4:-}; r=${5:-}; dns=${6:-0}; ap=${7:-}; ad=${8:-}
@@ -1835,8 +1846,16 @@ END {
         printf '%s' "$cn" > "$RULE_CN_FILE"
         [ "$dns" = "1" ] || dns=0
         printf '%s' "$dns" > "$DATA/dns_safe"
-        apply_config_now
+        evt_log "配置应用" "规则已保存，正在后台应用"
+        rm -f "$DATA/.rules_apply_result" 2>/dev/null
         echo ok
+        if [ -s "$SUBURL_FILE" ]; then
+            if command -v setsid >/dev/null 2>&1; then
+                TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" setsid sh "$MODDIR/webui.sh" apply-rules-async < /dev/null > /dev/null 2>&1 &
+            else
+                ( TGPROXY_MODDIR="$MODDIR" TGPROXY_DATA="$DATA" sh "$MODDIR/webui.sh" apply-rules-async < /dev/null > /dev/null 2>&1 & )
+            fi
+        fi
         ;;
     rule-test)
         d=$(printf '%s' "${2:-}" | tr 'A-Z' 'a-z' | tr -d '\r')
@@ -1925,6 +1944,26 @@ END {
             : > "$DATA/.apply_pending"
             evt_log "配置应用" "应用名单已保存，TUN 更新失败，已交给后台重试"
         fi
+        ;;
+    apply-rules-async)
+        if [ "$(proxy_enabled_state)" = "0" ]; then
+            rm -f "$DATA/.restart_pending" "$DATA/.apply_pending"
+            printf 'ok %s' "$(date +%s)" > "$DATA/.rules_apply_result" 2>/dev/null
+            evt_log "配置应用" "代理已关闭，规则将在打开代理时自动应用"
+            exit 0
+        fi
+        for cg in /sys/fs/cgroup/cgroup.procs /dev/memcg/cgroup.procs /dev/cpuset/cgroup.procs /dev/cpuctl/cgroup.procs /dev/blkio/cgroup.procs /dev/freezer/cgroup.procs; do
+            if [ -w "$cg" ]; then echo $$ > "$cg" 2>/dev/null; fi
+        done
+        echo -1000 > "/proc/$$/oom_score_adj" 2>/dev/null
+        if apply_config_now; then
+            printf 'ok %s' "$(date +%s)" > "$DATA/.rules_apply_result" 2>/dev/null
+        else
+            printf 'fail %s' "$(date +%s)" > "$DATA/.rules_apply_result" 2>/dev/null
+        fi
+        ;;
+    rules-apply-result)
+        cat "$DATA/.rules_apply_result" 2>/dev/null
         ;;
     get-apps)
         cat "$APPS_FILE" 2>/dev/null
