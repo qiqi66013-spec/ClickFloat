@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":32,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p32.zip","sha256":"692b407a13c93ff85b1f80473e43fb90bd54fddf087d9c9d924ff75dd9ef0906","reload":0,"note":"p32修复规则设置保存卡顿：写规则后立即返回，后台异步重建+热重载；规则写入改单趟awk"},
-  "ebpf": {"base":"5.9.10","patch":32,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p32.zip","sha256":"ed66283f6e4570ff2cff1acab6fa29bf3789f59d1112770bccd7ce84e00bbfff","reload":0,"note":"p32修复规则设置保存卡顿：写规则后立即返回，后台异步重建+热重载；两版同步"}
+  "normal": {"base":"5.9.10","patch":33,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p33.zip","sha256":"d8c381de24bede4789ecfcb47283f2aa767aff7017a6353f5855e0b231ad747a","reload":0,"note":"p33清理白名单保留规则设置：规则域名/开关热修重装卸载都不再清掉"},
+  "ebpf": {"base":"5.9.10","patch":33,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p33.zip","sha256":"159a059cca7ca2fb807e512350bd7139936f7e63dcb19dd2f7291be771a114a2","reload":0,"note":"p33清理白名单保留规则设置（两版同步）"}
 }
