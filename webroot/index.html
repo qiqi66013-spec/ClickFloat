@@ -790,6 +790,23 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
   background:linear-gradient(180deg,#9aa4b2,#6b7280 55%,#4b5563) !important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 10px 24px rgba(45,55,72,.25) !important;
 }
+
+/* ===== p34 性能：真正关闭毛玻璃 =====
+   patch 11 的 html #app *{backdrop-filter:none!important} 优先级低于后面的
+   #app .card{blur(28px)!important} / #app .modal-card{blur(6px)!important} / #app .pill{blur(20px)!important}，
+   导致卡片/弹窗/气泡仍在对整屏做 backdrop 模糊。这里用 3 个 id 的选择器强制全部关掉（含伪元素）。 */
+#app:not(#ssqPerf):not(#ssqPerf),
+#app:not(#ssqPerf):not(#ssqPerf) *,
+#app:not(#ssqPerf):not(#ssqPerf) *::before,
+#app:not(#ssqPerf):not(#ssqPerf) *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#app:not(#ssqPerf):not(#ssqPerf) .card,
+#app:not(#ssqPerf):not(#ssqPerf) .modal-card,
+#app:not(#ssqPerf):not(#ssqPerf) .diag-panel {
+  box-shadow: 0 2px 8px rgba(40,65,120,.08) !important;
+}
 </style>
 </head>
 <body>

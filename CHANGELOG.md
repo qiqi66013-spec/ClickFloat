@@ -1,3 +1,8 @@
+## v5.9.10 热修 patch 34
+
+- 修复界面卡顿：patch 11 的 `html #app *{backdrop-filter:none!important}` 优先级低于后面的 `#app .card{blur(28px)!important}`、`#app .modal-card{blur(6px)!important}`、`#app .pill{blur(20px)!important}`，卡片、弹窗、气泡仍在对整屏做 backdrop 模糊；p34 用更高优先级选择器（3 个 id）强制关闭全部 backdrop-filter（含伪元素），并收掉卡片大阴影。
+- 仅修改 webroot/index.html，reload=0 不重启内核；两版同步，热修包为累计脚本全量覆盖。
+
 ## v5.9.10 热修 patch 33
 
 - 清理白名单加入规则设置：rule_direct.txt、rule_proxy.txt、rule_reject.txt、rule_cn_direct、dns_safe 与已有订阅／代理应用设置一起保留；热更新、热修、重装、卸载都不再清掉「规则设置」里保存的自定义直连／代理／拒绝域名与两个开关。
