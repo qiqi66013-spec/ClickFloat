@@ -1322,14 +1322,39 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     el("ruleModal").classList.add("hidden");
   }
 
+  var ruleApplyTimer = null;
+  function pollRulesApplied(okText, failText) {
+    if (ruleApplyTimer) { window.clearTimeout(ruleApplyTimer); ruleApplyTimer = null; }
+    var tries = 0;
+    function tick() {
+      tries++;
+      shell("rules-apply-result").then(function (r) {
+        var out = (r.out || "").trim();
+        if (out.indexOf("ok") === 0) {
+          el("ruleMsg").textContent = okText;
+        } else if (out.indexOf("fail") === 0) {
+          el("ruleMsg").textContent = failText;
+          if (tries < 8) ruleApplyTimer = window.setTimeout(tick, 800);
+        } else if (tries < 10) {
+          ruleApplyTimer = window.setTimeout(tick, 500);
+        }
+      }, function () {
+        if (tries < 10) ruleApplyTimer = window.setTimeout(tick, 500);
+      });
+    }
+    ruleApplyTimer = window.setTimeout(tick, 500);
+  }
+
   async function setRuleSwitch(which, on) {
     var r = await shell("set-rule-switch '" + which + "' '" + (on ? "1" : "0") + "'");
     var out = (r.out || "").trim();
     if (out !== "ok") throw new Error(out || "保存失败");
     scheduleApply();
     var label = which === "cn" ? "国内直连" : "DNS 防泄漏";
-    el("ruleMsg").textContent = label + (on ? "已开启" : "已关闭") + "，已立即生效";
-    showBanner(label + (on ? "已开启" : "已关闭") + "，已立即生效。", "ok");
+    var stateTxt = on ? "已开启" : "已关闭";
+    el("ruleMsg").textContent = label + stateTxt + "，正在应用…";
+    showBanner(label + stateTxt + "，正在应用。", "ok");
+    pollRulesApplied(label + stateTxt + "，已立即生效", label + stateTxt + "，应用失败，后台重试中");
   }
 
   async function saveRules() {
@@ -1348,8 +1373,9 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       var out = (r.out || "").trim();
       if (out !== "ok") throw new Error(out || r.err || "保存失败");
       scheduleApply();
-      el("ruleMsg").textContent = "规则已保存并立即生效";
-      showBanner("规则已保存并立即生效。", "ok");
+      el("ruleMsg").textContent = "规则已保存，正在应用…";
+      showBanner("规则已保存并正在应用。", "ok");
+      pollRulesApplied("规则已保存并已生效", "规则已保存，应用失败，后台重试中");
     } catch (e) {
       el("ruleMsg").textContent = "保存失败：" + (e && e.message ? e.message : e);
     } finally {
