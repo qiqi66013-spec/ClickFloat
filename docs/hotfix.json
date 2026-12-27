@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":33,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p33.zip","sha256":"58b226c43914242d2b1d0ff97d3b9f50c7823673800afca1c87df7942fe44ee0","reload":0,"note":"p33清理白名单保留规则设置：规则域名/开关热修重装卸载都不再清掉"},
-  "ebpf": {"base":"5.9.10","patch":33,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p33.zip","sha256":"65e5a5bc9ff41f7265c6cd7bd31d5d1b64859fa4ce9e156a98a93fab709fce75","reload":0,"note":"p33清理白名单保留规则设置（两版同步）"}
+  "normal": {"base":"5.9.10","patch":34,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p34.zip","sha256":"47eb553bf1db0960b38eb5a664b0aa4aca1c71b41fca5466eeab7100ce527f87","reload":0,"note":"p34关闭残留毛玻璃(卡片/弹窗/气泡)进一步提速：高优先级覆盖 backdrop-filter"},
+  "ebpf": {"base":"5.9.10","patch":34,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p34.zip","sha256":"244a42c0a1876b51c9730e919cc5118d1149b8bc40053668f3315ccb3b801b49","reload":0,"note":"p34关闭残留毛玻璃(卡片/弹窗/气泡)进一步提速（两版同步）"}
 }
