@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 35
+
+- 缓解打开 WebUI 卡顿：首屏只发必要 root 命令，`event-watch-start`、`post-update-cleanup`、`loadLanInfo`、`requestHotfixAuto` 分别延后 0.6–2.4 秒错峰执行，避免打开瞬间把 ksu.exec 串行队列塞满导致点按钮没反应。
+- 「检查更新」轮询由 20 次 x 500ms 改为 8 次 x 900ms，并推迟到 2.6 秒后再发起；首屏连接状态检测由 50ms 推迟到 1.5 秒。
+- 仅修改 webroot/index.html，reload=0 不重启内核；两版同步，热修包为累计脚本全量覆盖。
+
 ## v5.9.10 热修 patch 34
 
 - 修复界面卡顿：patch 11 的 `html #app *{backdrop-filter:none!important}` 优先级低于后面的 `#app .card{blur(28px)!important}`、`#app .modal-card{blur(6px)!important}`、`#app .pill{blur(20px)!important}`，卡片、弹窗、气泡仍在对整屏做 backdrop 模糊；p34 用更高优先级选择器（3 个 id）强制关闭全部 backdrop-filter（含伪元素），并收掉卡片大阴影。

@@ -1809,7 +1809,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       if (nodeStateSig() !== lastNodeSig) renderNodes();
       window.setTimeout(function () {
         if (!busy) refreshConnectionStatus(false);
-      }, 50);
+      }, 1500);
       return true;
     } catch (e) {
       setStatus(false);
@@ -3593,8 +3593,8 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       var req = await shell("request-update-check");
       if ((req.out || "").trim() !== "ok") throw new Error("请求失败");
       var text = "";
-      for (var i = 0; i < 20; i++) {
-        await sleep(500);
+      for (var i = 0; i < 8; i++) {
+        await sleep(900);
         var r = await shell("get-update-check");
         text = (r.out || "").trim();
         if (text && text.indexOf("pending") < 0) break;
@@ -4210,12 +4210,13 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
       window.setTimeout(function () {
         if (flagsState.auto_update === "1") maybeAutoUpdate();
         else checkForUpdate();
-      }, 1200);
+      }, 2600);
     });
-    requestHotfixAuto();
-    try { runDetachedShell("event-watch-start"); } catch (e) { }
-    try { shell("post-update-cleanup"); } catch (e) { }
-    loadLanInfo();
+    /* p35：首屏只发必要命令，其余 root 调用错峰排队，避免打开页面瞬间把 ksu.exec 队列塞满导致点击没反应 */
+    window.setTimeout(function () { requestHotfixAuto(); }, 600);
+    window.setTimeout(function () { try { runDetachedShell("event-watch-start"); } catch (e) { } }, 1400);
+    window.setTimeout(function () { try { shell("post-update-cleanup"); } catch (e) { } }, 2000);
+    window.setTimeout(function () { loadLanInfo(); }, 2400);
     refreshProxyToggle();
     loadState(true);
     /* patch 11: 取消页面打开 6 秒后的自动诊断，减少一次耗时 root 调用 */
