@@ -807,6 +807,24 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
 #app:not(#ssqPerf):not(#ssqPerf) .diag-panel {
   box-shadow: 0 2px 8px rgba(40,65,120,.08) !important;
 }
+
+/* ===== p36 删除全部特效：扁平纯色，无渐变/无阴影/无模糊/无动画 ===== */
+html, body { background: #e7ecf6 !important; background-image: none !important; }
+#app:not(#ssqPerf):not(#ssqPerf),
+#app:not(#ssqPerf):not(#ssqPerf) *,
+#app:not(#ssqPerf):not(#ssqPerf) *::before,
+#app:not(#ssqPerf):not(#ssqPerf) *::after {
+  background-image: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+.wallpaper, #bgLayer { display: none !important; }
+#bgColorBtn, #cardColorBtn, #btnColorBtn, #opacityToggleBtn, #opacityModal { display: none !important; }
 </style>
 </head>
 <body>
@@ -3680,6 +3698,7 @@ html.ssq-system-dark #app .restart-status.loading{color:#ff9a9a!important}
     return ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255);
   }
   function applyThemeState(t) {
+    return; /* p36 已删除外观特效 */
     t = t || themeState;
     document.documentElement.style.setProperty("--bg", t.bg);
     var brgb = hexToRgb(t.btnColor || "#6fcf97");
