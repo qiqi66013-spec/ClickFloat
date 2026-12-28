@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 37
+
+- 回退 p36 的全扁平化（恢复原有渐变/阴影观感，画面变化最小；毛玻璃仍保持关闭）。
+- 删掉没用的外观特效入口：「背景图片 / 卡片颜色 / 按钮颜色 / 透明度」整行隐藏，颜色选择弹窗与透明度弹窗（透明度/模糊/悬浮力度等滑条）一并隐藏。
+- 仅修改 webroot/index.html，reload=0 不重启内核；两版同步，热修包为累计脚本全量覆盖。
+
 ## v5.9.10 热修 patch 36
 
 - 删除全部视觉特效：去掉渐变背景（卡片/按钮/弹窗的 linear-gradient / radial-gradient）、所有 box-shadow / text-shadow、filter 模糊、动画与过渡；背景层 wallpaper / #bgLayer 隐藏。
