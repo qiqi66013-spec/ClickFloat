@@ -1,3 +1,9 @@
+## v5.9.10 热修 patch 36
+
+- 删除全部视觉特效：去掉渐变背景（卡片/按钮/弹窗的 linear-gradient / radial-gradient）、所有 box-shadow / text-shadow、filter 模糊、动画与过渡；背景层 wallpaper / #bgLayer 隐藏。
+- 外观特效入口一并移除：隐藏「背景图片 / 卡片颜色 / 按钮颜色 / 透明度」按钮与透明度弹窗，applyThemeState 置空（不再写内联背景图/透明度变量）。
+- 仅修改 webroot/index.html，reload=0 不重启内核；两版同步，热修包为累计脚本全量覆盖。
+
 ## v5.9.10 热修 patch 35
 
 - 缓解打开 WebUI 卡顿：首屏只发必要 root 命令，`event-watch-start`、`post-update-cleanup`、`loadLanInfo`、`requestHotfixAuto` 分别延后 0.6–2.4 秒错峰执行，避免打开瞬间把 ksu.exec 串行队列塞满导致点按钮没反应。

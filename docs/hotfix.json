@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":35,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p35.zip","sha256":"5bf08b99f5ee7567cb5cf7bb5d24e7e86e3e1ce08d452a66bc68554953859d43","reload":0,"note":"p35缓解打开WebUI卡顿：首屏root命令错峰+更新检查轮询降频"},
-  "ebpf": {"base":"5.9.10","patch":35,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p35.zip","sha256":"57b0110c18da86c24d05e64e5cf891f2d7658027cdd5a5ed35e8116e5c48a890","reload":0,"note":"p35缓解打开WebUI卡顿：首屏root命令错峰+更新检查轮询降频（两版同步）"}
+  "normal": {"base":"5.9.10","patch":36,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p36.zip","sha256":"88c11771f952ce3edbc093655b7871261beb4e6fe445d408c51d348f12f77921","reload":0,"note":"p36删除全部视觉特效：渐变/阴影/模糊/动画全去掉，扁平纯色"},
+  "ebpf": {"base":"5.9.10","patch":36,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p36.zip","sha256":"e0d4fbced779fa5a8337239450726b8c26e62c6c8fabe3a62f5c980d186ec7fb","reload":0,"note":"p36删除全部视觉特效：渐变/阴影/模糊/动画全去掉（两版同步）"}
 }
