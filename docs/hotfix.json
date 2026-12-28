@@ -1,4 +1,4 @@
 {
-  "normal": {"base":"5.9.10","patch":36,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p36.zip","sha256":"88c11771f952ce3edbc093655b7871261beb4e6fe445d408c51d348f12f77921","reload":0,"note":"p36删除全部视觉特效：渐变/阴影/模糊/动画全去掉，扁平纯色"},
-  "ebpf": {"base":"5.9.10","patch":36,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p36.zip","sha256":"e0d4fbced779fa5a8337239450726b8c26e62c6c8fabe3a62f5c980d186ec7fb","reload":0,"note":"p36删除全部视觉特效：渐变/阴影/模糊/动画全去掉（两版同步）"}
+  "normal": {"base":"5.9.10","patch":37,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-normal-5.9.10-p37.zip","sha256":"7a7993629c95b874caf77efbbc9d8579b3fdc7f3baad78ab8b3a7c8533e42744","reload":0,"note":"p37回退全扁平化+删掉没用外观入口（背景图片/卡片颜色/按钮颜色/透明度弹窗）"},
+  "ebpf": {"base":"5.9.10","patch":37,"url":"https://qiqi66013-spec.github.io/ClickFloat/hotfix/hotfix-ebpf-5.9.10-p37.zip","sha256":"9cd6db070bab03ac28ec9dcfce78c1a03917d6b31e243406a45c07036972c660","reload":0,"note":"p37回退全扁平化+删掉没用外观入口（两版同步）"}
 }
